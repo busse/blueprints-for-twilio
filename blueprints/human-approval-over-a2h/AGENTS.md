@@ -8,6 +8,13 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 This repo shows a person approving an automated assistant's request outside policy, for a fictional chimney sweep, Quillfeather Chimney Sweeps, on Cloudflare Workers and Supabase, in TypeScript. A request becomes a proposal with evidence, a deadline, and a default, and a supervisor decides it with a passkey. The database refuses any decision without the Worker's attestation that a passkey assertion verified. The Makefile is the single entrypoint.
 
+## Know before you use it
+
+Tell the developer these before you plan to use the blueprint in their project.
+
+- It doesn't include the Agent Connect SDK, and it calls no Twilio service. You call it from your own agent.
+- The database can't check a passkey's signature itself. The Worker checks it and vouches for it under a key the two share, so protect that key.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

@@ -8,6 +8,12 @@ The `blueprints/agent-connect-on-workers` folder of [busse/blueprints-for-twilio
 
 Bramblewick Bike Repair is a fictional company. All data in this repo is synthetic. The code was cut from Visitline, the working demo, which is a multi-tenant appointment assistant whose voice channel ran on a real Twilio account on December 10, 2026. This blueprint itself hasn't run on a real account yet.
 
+## Know before you use it
+
+- Each text is answered on its own. The assistant doesn't see earlier texts, so it can take a message on a call but not by text. A call keeps its turns until it ends. To give texts a history, load the earlier turns in `src/sms.ts`.
+- A message a caller leaves isn't stored or forwarded. It stays in the Twilio conversation, and may appear in its Conversation Intelligence summary. To deliver it, add your own code to the `/intelligence-webhook` route.
+- A live call's state is in memory only. We expect a deploy or a restart to end the call, and haven't tested it.
+
 ## Architecture
 
 A caller texts or calls the shop's Twilio phone number. Twilio Conversation Orchestrator groups the messages into a conversation, links a Twilio Conversation Memory store, and sends the finished conversation to Twilio Conversation Intelligence for a summary. A text message reaches the Worker as a Conversation Orchestrator webhook, and the Agent Connect SDK sends the reply through the Conversation Orchestrator Actions API. A call reaches the Worker as a voice webhook, and Conversation Relay opens a WebSocket that the call's Durable Object holds until the call ends.
@@ -106,7 +112,7 @@ Cloudflare Workers and Durable Objects. `make dev` runs the Worker on your machi
 - A [Twilio account](https://www.twilio.com/try-twilio) with a phone number that can take voice calls and SMS
 - For texts to US phones, a number registered for A2P (application-to-person) 10DLC messaging or a verified toll-free number. Calls work without it.
 - The Predictive and Generative AI/ML Features Addendum, accepted in the Twilio Console
-- [Node.js](https://nodejs.org) 24 or later, which includes npm
+- [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
 - [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), for `make tunnel`. A quick tunnel needs no Cloudflare account.
 - A [Cloudflare account](https://dash.cloudflare.com/sign-up), only for `make deploy`
@@ -121,7 +127,7 @@ Twilio rejects a webhook URL that isn't a public HTTPS address, and it checks th
 ## Quick start
 
 ```sh
-git clone <your fork's URL> && cd <your fork>   # Once the blueprint has its own repository
+git clone https://github.com/busse/blueprints-for-twilio.git && cd blueprints-for-twilio/blueprints/agent-connect-on-workers
 make help                # List every target in workflow order
 make setup-environment   # Check prerequisites, install dependencies, create .env
 # Set section 1 of .env: Account SID, auth token, phone number, project name
@@ -184,7 +190,7 @@ The fact sheet is in `src/assistant.ts`. There's no database.
 
 1. Call the number, ask about the hours, then leave a message.
 2. If the number is registered for messaging, text "Where are you?" and check that the reply gives the address.
-3. Text "Do you repair e-bike motors?" and check that the reply says no and offers to take a message.
+3. Text "Do you repair e-bike motors?" and check that the reply says no.
 4. Look for the end-of-conversation summary for that call in the Twilio Console under Conversation Intelligence. The call's conversation closes when the call ends, so the summary should follow soon after, and the Worker's log shows its `POST /intelligence-webhook`. Nobody has checked yet how soon it arrives with this blueprint, where it appears, or what it holds. In Visitline, a summary arrived 2 seconds after the call's receipt. A configuration made before this setting existed waits 30 minutes after the call. Run `make update-webhooks` to bring it up to date.
 
 ## What the test proves

@@ -12,6 +12,10 @@ The operators here are created with the Conversation Intelligence v3 API ([Creat
 
 Quarrystone Adjusting and Cobalt Fen Claims are fictional insurance claims firms. Fernwhistle Roofing and Heronsgate Roofing are fictional contractors. All data in this repo is synthetic.
 
+## Know before you use it
+
+- It doesn't include the Agent Connect SDK, or a phone or text channel. You connect `handleTurn` to your own agent.
+
 ## Architecture
 
 A conversation ends, and Conversation Intelligence runs two custom language operators on it. Their results post to the Worker, signed. The Worker finds the firm from the conversation id, reads the results with a strict reader, and records a flag when the fixed rule fires. A supervisor rules on the flag and picks guidance from a fixed list. In the next conversation, the assistant reads that guidance, its open-slot search offers only times that fit, and the database refuses a booking that doesn't.
@@ -88,7 +92,7 @@ Cloudflare Workers for the webhook, and Supabase (Postgres and Supabase Auth) fo
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) 24 or later, which includes npm
+- [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
 - [Docker](https://docs.docker.com/get-docker/), running
 - The [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
@@ -119,7 +123,7 @@ The tests reset the scenario's rows, so run `make db-reset` before you run the l
 
 The [workshop guide](docs/workshop-guide.md) walks through each step with a time estimate. In short:
 
-1. Copy this directory, or clone the repo, and change to this directory.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/supervision-loop`. If you already have a copy, change to its directory.
 2. Run `make setup`.
 3. Start Docker, then run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
 4. Run `make dev` and leave it running.

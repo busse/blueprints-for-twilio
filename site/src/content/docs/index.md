@@ -7,7 +7,7 @@ head:
     content: Blueprints for Twilio
 hero:
   title: Blueprints <span class="hero-title-relation">for Twilio</span>
-  tagline: <span class="hero-byline">by the Bussetech Software Studio, led by <a href="https://www.linkedin.com/in/chrisbusse">Chris Busse</a><br><span class="hero-independent">Independent of Twilio</span></span> Your AI agent can answer the phone. What happens when a customer asks for something it shouldn't decide, or when you sign your second client? Six working projects, built with Twilio Agent Connect, show you how to handle what comes next.
+  tagline: <span class="hero-byline">by the Bussetech Software Studio, led by <a href="https://www.linkedin.com/in/chrisbusse">Chris Busse</a><br><span class="hero-independent">Independent of Twilio</span></span> Your AI agent can answer the phone. What happens when a customer asks for something it shouldn't decide, or when you sign your second client? Six working projects for Twilio Agent Connect show you how to handle what comes next.
   image:
     html: <video class="hero-film" controls playsinline preload="none" width="1080" height="1080" poster="/film/blueprints-explainer-poster.jpg" aria-label="What each blueprint does, how they fit together, and how to use them. 1 minute 44 seconds, with sound."><source src="/film/blueprints-explainer.mp4" type="video/mp4"><track kind="captions" src="/film/blueprints-explainer.en.vtt" srclang="en" label="English"></video>
   actions:
@@ -85,7 +85,7 @@ The code is open under the [MIT license](/license/), so you can use it in your o
 
 ## See them work together
 
-Visitline is a demo that uses all six. It schedules inspections for insurance claims. A customer calls to move a visit to Saturday, the rules say a person has to decide, and the request reaches a supervisor on this page.
+Visitline is a demo that puts all six patterns together. It schedules inspections for insurance claims. A customer calls to move a visit to Saturday, the rules say a person has to decide, and the request reaches a supervisor on this page.
 
 ![The Approvals page in Visitline, with a request to move an inspection to a Saturday, why it needs a person, what the policyholder asked for, and the assistant's recommendation.](./console-approval.png)
 

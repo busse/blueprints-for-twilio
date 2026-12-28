@@ -8,6 +8,11 @@ The `blueprints/per-conversation-receipts` folder of [busse/blueprints-for-twili
 
 Thistledown Piano Tuning is a fictional business. All data in this repo is synthetic.
 
+## Know before you use it
+
+- It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](docs/architecture.md) shows where the calls go.
+- It doesn't include the Agent Connect SDK. You call the meter from your own agent.
+
 ## Architecture
 
 In a platform blueprint such as Twilio Agent Connect on Cloudflare Workers, the code that answers each text (the turn handler) feeds a meter as a conversation happens: each model call's reported usage, each text in and out, and each Twilio Conversation Memory recall. When the conversation ends, the meter's figures are priced under the price list version in effect that day and written once, as one receipt, to a D1 database. The report reads receipts and totals them. The usage report compares receipts with Twilio's usage records, to show what receipts can't see.
@@ -81,7 +86,7 @@ Node.js and Miniflare on your machine, with receipts in a local D1 database (SQL
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) 24 or later, which includes npm
+- [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
 
 ## Quick start
@@ -93,6 +98,7 @@ make help                 # List every target in workflow order
 make setup                # Check Node.js and install dependencies
 make conversation         # A scripted conversation that moves a tuning, with its receipt
 make chat                 # Or type your own messages, then see the receipt
+make reset                # Delete those, so the totals below match this page
 make load-fixtures        # Add the claim test's five recorded conversations
 make report               # Cost per outcome and per saved appointment, as recorded
 make report VERSION=2026-12-10                 # The same receipts under another price list
@@ -104,7 +110,7 @@ make check                # Type check, then every test
 
 The [workshop guide](docs/workshop-guide.md) walks through each step with a time estimate. In short:
 
-1. Copy this directory, or clone the repo, and change to this directory.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/per-conversation-receipts`. If you already have a copy, change to its directory.
 2. Run `make setup`.
 3. Run `make conversation`.
 

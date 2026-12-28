@@ -68,5 +68,5 @@ help: ## List every target with a one-line description, in workflow order
 	@printf "\nWorkflow\n"
 	@printf "  1. make setup\n"
 	@printf "  2. make conversation, or make chat to type your own\n"
-	@printf "  3. make load-fixtures, then make report and make report VERSION=2026-12-10\n"
+	@printf "  3. make reset, make load-fixtures, then make report and make report VERSION=2026-12-10\n"
 	@printf "  4. make usage-report FROM=2026-12-11 TO=2026-12-11\n\n"

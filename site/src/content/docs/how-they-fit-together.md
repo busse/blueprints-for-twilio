@@ -1,9 +1,9 @@
 ---
 title: How they fit together
-description: Visitline, the working demo that uses all six blueprints, what its assistant may do alone, and which blueprint each part comes from.
+description: Visitline, the working demo that puts all six patterns together, what its assistant may do alone, and which blueprint each part comes from.
 ---
 
-Visitline is the working demo that uses all six blueprints. It's a multi-tenant appointment assistant for property and casualty claims inspections, built on Cloudflare Workers and Supabase, and it answers policyholders by text message and by phone through Twilio Agent Connect. The text channel is built and tested automatically against fakes, and switching it on is left to you, with your own carrier registration for US application-to-person messaging. No text has reached a real phone.
+Visitline is the working demo that puts all six patterns together. It's a multi-tenant appointment assistant for property and casualty claims inspections, built on Cloudflare Workers and Supabase, and it answers policyholders by text message and by phone through Twilio Agent Connect. The text channel is built and tested automatically against fakes, and switching it on is left to you, with your own carrier registration for US application-to-person messaging. No text has reached a real phone.
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 

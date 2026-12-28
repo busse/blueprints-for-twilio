@@ -9,6 +9,12 @@ This pattern blueprint shows how one deployment of Twilio Agent Connect serves s
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
+## Know before you use it
+
+- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/multi-tenant-agent-connect/WRITEUP.md) compares them.
+- It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](/blueprints/agent-connect-on-cloudflare-workers/).
+- Each text is answered on its own, with no earlier texts passed to the model.
+
 ## Scenario
 
 Juniper Row Dental and Ashgrove Animal Clinic use the same assistant, run by one software vendor from one Worker. A client texts their own clinic's number to ask when their next appointment is, or what they asked the clinic to note last time. One client, Wren Hollis, is on the books at both clinics, with a different appointment and different notes at each. Each clinic answers Wren from its own records and its own memory store only.
@@ -40,7 +46,7 @@ The boundary picture is this blueprint's claim. Everything inside a dashed box b
 
 You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Line Tools, `xcode-select --install`), Docker, and the Supabase CLI. You don't need a Twilio account, since a fake Twilio runs inside the Worker on the local path. The blueprint's workshop guide times the path at about 30 minutes, from one run by an automated agent.
 
-1. Copy `blueprints/multi-tenant-agent-connect` and change to it.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/multi-tenant-agent-connect`.
 2. Run `make setup`.
 3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54470 to 54479, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.

@@ -9,13 +9,18 @@ This pattern blueprint shows how an automated assistant asks a person to approve
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
+## Know before you use it
+
+- It doesn't include the Agent Connect SDK, and it calls no Twilio service. You call it from your own agent.
+- The database can't check a passkey's signature itself. The Worker checks it and vouches for it under a key the two share, so protect that key.
+
 ## Scenario
 
 Fennimore Hask asks Quillfeather Chimney Sweeps, a fictional business, to move his Wednesday chimney inspection to Saturday at 10am. Quillfeather doesn't book weekends without a supervisor's approval. The assistant files a proposal with his own words as evidence and tells him a supervisor has 4 hours to decide, and that the visit stays as booked if nobody does. Leopold Ostrander, a supervisor, approves it with his passkey, and the assistant tells Fennimore the visit moved.
 
 ## Claim
 
-The database itself refuses a decision without a valid passkey assertion, whatever page or client calls it. A challenge is single use and bound to one proposal, one decision, one person, and one business. Two concurrent requests with the same assertion decide once. The person who filed a proposal can't decide it. A proposal past its deadline takes its default.
+The database refuses a decision unless the Worker vouches, under a key the two share, that a valid passkey signed it, whatever page or client calls it. A challenge is single use and bound to one proposal, one decision, one person, and one business. Two concurrent requests with the same assertion decide once. The person who filed a proposal can't decide it. A proposal past its deadline takes its default.
 
 ## What it runs on
 
@@ -41,7 +46,7 @@ Follow the numbered steps down the lanes. The decision crosses three lanes befor
 
 You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Line Tools), and either Docker with the Supabase CLI or a Mac with Apple silicon, where the database also runs without them. Chrome or Chromium runs the passkey ceremony with no device. You don't need a Twilio account. The blueprint's workshop guide times the path at about 30 minutes.
 
-1. Copy `blueprints/human-approval-over-a2h` and change to it.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/human-approval-over-a2h`.
 2. Run `make setup`.
 3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54490 to 54499, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.

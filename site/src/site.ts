@@ -27,14 +27,14 @@ export const blueprints: Blueprint[] = [
     folder: "human-approval-over-a2h",
     name: "Human approval",
     use: "a request outside your rules needs a person's decision, signed with a passkey",
-    start: "make setup, make db-start, make dev, then make conversation in a second terminal. No Twilio account needed.",
+    start: "make setup, make db-start, make dev, then make conversation in a second terminal. Then run make browser-demo to approve the request with a virtual passkey, which needs Chrome or Chromium. No Twilio account needed.",
     isReady: true,
   },
   {
     page: "multi-tenant-agent-connect",
     folder: "multi-tenant-agent-connect",
     name: "Multi-tenant Twilio Agent Connect",
-    use: "one deployment serves several businesses, and their records and memory have to stay apart",
+    use: "one deployment answers texts for several businesses that share a Twilio account, and their records and memory have to stay apart",
     start: "make setup, make db-start, make dev, then make conversation in a second terminal. No Twilio account needed.",
     isReady: true,
   },
@@ -43,7 +43,7 @@ export const blueprints: Blueprint[] = [
     folder: "per-conversation-receipts",
     name: "Per-conversation receipts",
     use: "you need to know what each conversation and each result costs",
-    start: "make setup, then make conversation. No Twilio account and no database server needed.",
+    start: "make setup, then make conversation. No Twilio account and no database server needed. It isn't connected to a live agent yet.",
     isReady: true,
   },
   {
@@ -51,7 +51,7 @@ export const blueprints: Blueprint[] = [
     folder: "agent-connect-on-workers",
     name: "Twilio Agent Connect on Cloudflare Workers",
     use: "you want Agent Connect to answer texts and calls on Cloudflare Workers",
-    start: "make setup-environment, make dev, then make tunnel and make setup-twilio. Needs a Twilio account.",
+    start: "make setup-environment. Set section 1 of .env, and accept the AI/ML Features Addendum in the Twilio Console. Run make dev, then make tunnel in a second terminal. In a third, run make setup-twilio DOMAIN=<tunnel host>, then make update-webhooks. Restart make dev, then call the number. Needs a Twilio account.",
     isReady: true,
   },
   {
@@ -67,7 +67,7 @@ export const blueprints: Blueprint[] = [
     folder: "supervision-loop",
     name: "Supervision loop",
     use: "a supervisor's ruling on a mistake has to become a limit the agent follows",
-    start: "make setup, make db-start, make dev, then make conversation in a second terminal. No Twilio account needed.",
+    start: "make setup, make db-start, make dev, then make conversation in a second terminal. Then run make operator-results, make flags, make rule, and make conversation again to see the change. No Twilio account needed.",
     isReady: false,
   },
 ];

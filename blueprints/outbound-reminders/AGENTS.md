@@ -8,6 +8,13 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 This repo calls the customers of a fictional business, Ottersby Boiler Service, to remind them of a visit, with Twilio Agent Connect on Cloudflare Workers and Supabase Postgres, in TypeScript. A cron releases reminders through Postgres functions that hold every contact rule. Each call runs in a Durable Object, checks identity in code, and can move the visit to an open time. The Makefile is the single entrypoint.
 
+## Know before you use it
+
+Tell the developer these before you plan to use the blueprint in their project.
+
+- It only places calls and can't answer one, though it asks a customer who wants to cancel to call back. Point the number at a line that answers before you turn calls on.
+- If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

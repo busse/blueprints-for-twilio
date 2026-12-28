@@ -8,6 +8,12 @@ The `blueprints/multi-tenant-agent-connect` folder of [busse/blueprints-for-twil
 
 Juniper Row Dental and Ashgrove Animal Clinic are fictional businesses. All data in this repo is synthetic. The code was cut from Visitline, the working demo, which serves four fictional claims inspection firms from one deployment.
 
+## Know before you use it
+
+- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](WRITEUP.md) compares them.
+- It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
+- Each text is answered on its own, with no earlier texts passed to the model.
+
 ## Architecture
 
 A client texts their firm's Twilio number. Conversation Orchestrator posts the message to the Worker, signed. The Worker decides the firm from the number that was texted, signs in to Supabase as that firm's agent account, and hands the message to that firm's own Agent Connect instance. The assistant's two tools are bound to the firm before the model runs: one reads the firm's appointments through row-level security, and one recalls the firm's Conversation Memory store.
@@ -84,7 +90,7 @@ Cloudflare Workers, Supabase (Postgres and Supabase Auth), and the `twilio-agent
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) 24 or later, which includes npm
+- [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
 - [Docker](https://docs.docker.com/get-docker/), running. `make setup` only warns when it's missing, and `make db-start` fails without it.
 - The [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
@@ -109,7 +115,7 @@ make db-stop         # Stop this blueprint's stack and delete its data
 
 The [workshop guide](docs/workshop-guide.md) walks through each step with a time estimate. In short:
 
-1. Copy this directory, or clone the repo, and change to this directory.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/multi-tenant-agent-connect`. If you already have a copy, change to its directory.
 2. Run `make setup`.
 3. Start Docker, then run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
 4. Run `make dev` and leave it running.

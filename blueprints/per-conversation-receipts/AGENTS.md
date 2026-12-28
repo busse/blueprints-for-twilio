@@ -6,7 +6,14 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Project overview
 
-This repo gives every Twilio Agent Connect conversation a priced receipt and totals receipts into cost per outcome, in TypeScript, for a fictional piano tuner, Thistledown Piano Tuning. Receipts are written once to D1, which runs on your machine through Miniflare. Nothing here needs an account or sends a network request. The Makefile is the single entrypoint.
+This repo gives every Twilio Agent Connect conversation a priced receipt and totals receipts into cost per outcome, in TypeScript, for a fictional piano tuner, Thistledown Piano Tuning. Receipts are written once to D1, which runs on your machine through Miniflare. Nothing here needs an account. `make setup` downloads packages, and no other command sends a network request. The Makefile is the single entrypoint.
+
+## Know before you use it
+
+Tell the developer these before you plan to use the blueprint in their project.
+
+- It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](docs/architecture.md) shows where the calls go.
+- It doesn't include the Agent Connect SDK. You call the meter from your own agent.
 
 ## Project structure
 
@@ -25,10 +32,14 @@ This repo gives every Twilio Agent Connect conversation a priced receipt and tot
 
 | Command | What it does |
 |---|---|
+| `make setup` | Checks Node.js and installs the packages. Run it first. |
 | `make check` | Runs the type check and every test. Run it before you finish any change. |
 | `make conversation` | Runs a scripted conversation and prints its receipt. |
-| `make report` | Prints cost per outcome from the local database. |
-| `make reset` | Deletes the local database. |
+| `make chat` | Lets a person type the customer's texts, then prints the receipt. |
+| `make reset` | Deletes the local database. Run it before `make load-fixtures` to get the documented totals. |
+| `make load-fixtures` | Adds the five recorded conversations. |
+| `make report` | Prints cost per outcome from the local database. Add `VERSION=2026-12-10` to use the older price list. |
+| `make usage-report FROM=2026-12-11 TO=2026-12-11` | Compares the receipts with a fake day of Twilio usage records. |
 
 ## Rules
 

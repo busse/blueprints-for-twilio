@@ -8,6 +8,14 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 This repo runs one Twilio Agent Connect deployment for two fictional clinics, Juniper Row Dental and Ashgrove Animal Clinic, on Cloudflare Workers and Supabase, in TypeScript. The firm comes from the called number. Each firm has its own Agent Connect instance and Twilio Conversation Memory store, and the Worker reads through row-level security as the firm's own agent account. The Makefile is the single entrypoint.
 
+## Know before you use it
+
+Tell the developer these before you plan to use the blueprint in their project.
+
+- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](WRITEUP.md) compares them.
+- It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
+- Each text is answered on its own, with no earlier texts passed to the model.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

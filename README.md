@@ -4,7 +4,7 @@ By the Bussetech Software Studio, led by [Chris Busse](https://www.linkedin.com/
 
 Blueprints for Twilio is a series of six small reference projects for developers building voice and text agents with Twilio Agent Connect, and Visitline, the working demo they were cut from. One blueprint connects Agent Connect to Cloudflare Workers. The other five each solve a problem that comes after the first call works, like serving many businesses from one deployment or asking a person to approve a change.
 
-The six blueprints are in `blueprints/`, and Visitline, which uses all six, is the rest of this repository. To run Visitline on your own machine, start with [Set up](#set-up). To try one blueprint, open its directory under `blueprints/` and follow its README. [What a person has tested](docs/testing-status.md) lists every feature and how far it has been tested. The documentation site is at [blueprints.chrisbusse.com](https://blueprints.chrisbusse.com), with a short film. To pick up a blueprint with an AI coding tool, start at [Build with AI](https://blueprints.chrisbusse.com/build-with-ai/). [CHANGELOG.md](CHANGELOG.md) lists what each change added.
+The six blueprints are in `blueprints/`, and Visitline, which puts all six patterns together, is the rest of this repository. To run Visitline on your own machine, start with [Set up](#set-up). To try one blueprint, open its directory under `blueprints/` and follow its README. [What a person has tested](docs/testing-status.md) lists every feature and how far it has been tested. The documentation site is at [blueprints.chrisbusse.com](https://blueprints.chrisbusse.com), with a short film. To pick up a blueprint with an AI coding tool, start at [Build with AI](https://blueprints.chrisbusse.com/build-with-ai/). [CHANGELOG.md](CHANGELOG.md) lists what each change added.
 
 This project is independent and is not affiliated with or endorsed by Twilio, and Twilio didn't publish it. The source is open under the MIT license, in [LICENSE](LICENSE), at [github.com/busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio). Twilio, Twilio Agent Connect, Twilio Conversation Memory, Twilio Conversation Orchestrator, Twilio Conversation Intelligence, Conversation Relay, TwiML, Segment, and all related logos are trademarks of Twilio Inc. or its affiliates.
 
@@ -45,7 +45,7 @@ A person has tested Visitline on real phone calls to one firm's number on a real
 
 ## Set up
 
-You need these installed:
+Get the code with `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio`. You need these installed:
 
 - Node.js 24 (the version CI uses)
 - Docker, running, and the [Supabase CLI](https://supabase.com/docs/guides/cli). On a Mac with Apple silicon, you can run the app without either (step 2).
@@ -294,7 +294,7 @@ This looks for a short list of writing habits, such as contrast slogans, in the 
 
 ## Blueprints
 
-A blueprint is a small reference project with one repo, one scenario, and one write-up that uses Twilio Agent Connect. Each blueprint is cut from working code in this repo and trimmed to one scenario. A workflow can copy each one to its own repository, and it's switched off until those repositories exist ([docs/publishing.md](docs/publishing.md)). All six are in `blueprints/`. Four are in the first release, and two follow when they've been tried on a real Twilio account:
+A blueprint is a small reference project with one scenario and one write-up, for developers who use Twilio Agent Connect. Three include its SDK: Workers, multi-tenant, and outbound reminders. The other three are patterns you call from your own agent. Each blueprint is cut from working code in this repo and trimmed to one scenario. A workflow can copy each one to its own repository, and it's switched off until those repositories exist ([docs/publishing.md](docs/publishing.md)). All six are in `blueprints/`. Four are in the first release, and two follow when they've been tried on a real Twilio account:
 
 | Blueprint | Release | Type | What its test proves |
 |---|---|---|---|
