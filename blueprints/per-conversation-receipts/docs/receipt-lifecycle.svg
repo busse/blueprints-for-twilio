@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 658" width="720" height="658" role="img" aria-labelledby="receipt-lifecycle-title receipt-lifecycle-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 676" width="720" height="676" role="img" aria-labelledby="receipt-lifecycle-title receipt-lifecycle-desc">
   <title id="receipt-lifecycle-title">The life of a receipt</title>
-  <desc id="receipt-lifecycle-desc">Six stages from top to bottom. 1, the meter is created with the model and the start time. 2, it counts each text in and out, each model call's usage as the provider reported it, and each memory recall, once for each text. 3, it's finished with the end time, and a figure nobody reported stays null. 4, the figures are priced under the price list version in effect on the end date, in whole micro-dollars, and a null figure costs nothing and marks the receipt partial, so the report calls its totals incomplete. 5, the receipt is written once as one row in D1, and triggers refuse every update, delete, and replacement. 6, the reports read it as cost per outcome, and can re-estimate it under any version.</desc>
+  <desc id="receipt-lifecycle-desc">Six stages from top to bottom. 1, the meter is created for one model, at the first text. 2, it counts each text in and out, each model call's usage as the provider reported it, and each memory recall, and its figures are saved in D1 after each text. 3, it's finished at the last text, and a figure nobody reported stays null. 4, the figures are priced under the price list version in effect on the end date, in whole micro-dollars, and a null figure costs nothing and marks the receipt partial, so the report calls its totals incomplete. 5, the receipt is written once as one row in D1, and triggers refuse every update, delete, and replacement. 6, the reports read it as cost per outcome, and can re-estimate it under any version.</desc>
   <style>
     text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     .t { font-size: 15px; font-weight: 600; }
@@ -83,53 +83,54 @@
     <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
     <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
   </defs>
-  <rect class="bg" x="0" y="0" width="720" height="658" rx="12"/>
+  <rect class="bg" x="0" y="0" width="720" height="676" rx="12"/>
   <rect class="code" x="140" y="20" width="330" height="58" rx="6"/>
   <text x="305" y="45" text-anchor="middle" class="t ink">Meter created</text>
-  <text x="305" y="64" text-anchor="middle" class="s muted">createMeter(model, start time)</text>
+  <text x="305" y="64" text-anchor="middle" class="s muted">for one model, at the first text</text>
   <circle class="step" cx="122" cy="49" r="11"/><text x="122" y="53.5" text-anchor="middle" class="small t step-text">1</text>
   <path class="line" d="M305,78 L305,102" marker-end="url(#head)"/>
-  <rect class="code" x="140" y="104" width="330" height="76" rx="6"/>
+  <rect class="code" x="140" y="104" width="330" height="94" rx="6"/>
   <text x="305" y="129" text-anchor="middle" class="t ink">Counting</text>
   <text x="305" y="148" text-anchor="middle" class="s muted">each text in and out, each model call's</text>
-  <text x="305" y="166" text-anchor="middle" class="s muted">usage as reported, each memory recall</text>
-  <circle class="step" cx="122" cy="142" r="11"/><text x="122" y="146.5" text-anchor="middle" class="small t step-text">2</text>
-  <path class="line" d="M305,180 L305,204" marker-end="url(#head)"/>
-  <rect class="code" x="140" y="206" width="330" height="76" rx="6"/>
-  <text x="305" y="231" text-anchor="middle" class="t ink">Finished</text>
-  <text x="305" y="250" text-anchor="middle" class="s muted">finish(end time). A figure nobody</text>
-  <text x="305" y="268" text-anchor="middle" class="s muted">reported stays null.</text>
-  <circle class="step" cx="122" cy="244" r="11"/><text x="122" y="248.5" text-anchor="middle" class="small t step-text">3</text>
-  <path class="line" d="M305,282 L305,306" marker-end="url(#head)"/>
-  <rect class="code" x="140" y="308" width="330" height="94" rx="6"/>
-  <text x="305" y="333" text-anchor="middle" class="t ink">Priced</text>
-  <text x="305" y="352" text-anchor="middle" class="s muted">under the price list version in</text>
-  <text x="305" y="370" text-anchor="middle" class="s muted">effect on the end date, in whole</text>
-  <text x="305" y="388" text-anchor="middle" class="s muted">micro-dollars</text>
-  <circle class="step" cx="122" cy="355" r="11"/><text x="122" y="359.5" text-anchor="middle" class="small t step-text">4</text>
-  <path class="line" d="M305,402 L305,426" marker-end="url(#head)"/>
-  <path class="database" d="M140,435 V497 A165,7 0 0 0 470,497 V435 A165,7 0 0 0 140,435 Z"/><path class="database" d="M140,435 A165,7 0 0 0 470,435"/>
-  <text x="305" y="455.5" text-anchor="middle" class="t ink">Written once</text>
-  <text x="305" y="474.5" text-anchor="middle" class="s muted">one row in D1. Triggers refuse</text>
-  <text x="305" y="492.5" text-anchor="middle" class="s muted">any change or replacement.</text>
-  <circle class="step" cx="122" cy="466" r="11"/><text x="122" y="470.5" text-anchor="middle" class="small t step-text">5</text>
-  <path class="line" d="M305,504 L305,528" marker-end="url(#head)"/>
-  <rect class="code" x="140" y="530" width="330" height="76" rx="6"/>
-  <text x="305" y="555" text-anchor="middle" class="t ink">Read</text>
-  <text x="305" y="574" text-anchor="middle" class="s muted">cost per outcome, re-estimated</text>
-  <text x="305" y="592" text-anchor="middle" class="s muted">under any version if you ask</text>
-  <circle class="step" cx="122" cy="568" r="11"/><text x="122" y="572.5" text-anchor="middle" class="small t step-text">6</text>
+  <text x="305" y="166" text-anchor="middle" class="s muted">usage as reported, each memory recall.</text>
+  <text x="305" y="184" text-anchor="middle" class="s muted">Saved in D1 after each text.</text>
+  <circle class="step" cx="122" cy="151" r="11"/><text x="122" y="155.5" text-anchor="middle" class="small t step-text">2</text>
+  <path class="line" d="M305,198 L305,222" marker-end="url(#head)"/>
+  <rect class="code" x="140" y="224" width="330" height="76" rx="6"/>
+  <text x="305" y="249" text-anchor="middle" class="t ink">Finished</text>
+  <text x="305" y="268" text-anchor="middle" class="s muted">at the last text. A figure nobody</text>
+  <text x="305" y="286" text-anchor="middle" class="s muted">reported stays null.</text>
+  <circle class="step" cx="122" cy="262" r="11"/><text x="122" y="266.5" text-anchor="middle" class="small t step-text">3</text>
+  <path class="line" d="M305,300 L305,324" marker-end="url(#head)"/>
+  <rect class="code" x="140" y="326" width="330" height="94" rx="6"/>
+  <text x="305" y="351" text-anchor="middle" class="t ink">Priced</text>
+  <text x="305" y="370" text-anchor="middle" class="s muted">under the price list version in</text>
+  <text x="305" y="388" text-anchor="middle" class="s muted">effect on the end date, in whole</text>
+  <text x="305" y="406" text-anchor="middle" class="s muted">micro-dollars</text>
+  <circle class="step" cx="122" cy="373" r="11"/><text x="122" y="377.5" text-anchor="middle" class="small t step-text">4</text>
+  <path class="line" d="M305,420 L305,444" marker-end="url(#head)"/>
+  <path class="database" d="M140,453 V515 A165,7 0 0 0 470,515 V453 A165,7 0 0 0 140,453 Z"/><path class="database" d="M140,453 A165,7 0 0 0 470,453"/>
+  <text x="305" y="473.5" text-anchor="middle" class="t ink">Written once</text>
+  <text x="305" y="492.5" text-anchor="middle" class="s muted">one row in D1. Triggers refuse</text>
+  <text x="305" y="510.5" text-anchor="middle" class="s muted">any change or replacement.</text>
+  <circle class="step" cx="122" cy="484" r="11"/><text x="122" y="488.5" text-anchor="middle" class="small t step-text">5</text>
+  <path class="line" d="M305,522 L305,546" marker-end="url(#head)"/>
+  <rect class="code" x="140" y="548" width="330" height="76" rx="6"/>
+  <text x="305" y="573" text-anchor="middle" class="t ink">Read</text>
+  <text x="305" y="592" text-anchor="middle" class="s muted">cost per outcome, re-estimated</text>
+  <text x="305" y="610" text-anchor="middle" class="s muted">under any version if you ask</text>
+  <circle class="step" cx="122" cy="586" r="11"/><text x="122" y="590.5" text-anchor="middle" class="small t step-text">6</text>
   <path class="line" d="M470,130 L510,130 L510,160 L472,160" marker-end="url(#head)"/>
   <text x="518" y="140" text-anchor="start" class="small muted halo">each text</text>
-  <rect class="warn" x="500" y="316" width="204" height="102" rx="6"/>
-  <text x="510" y="335" text-anchor="start" class="s ink">A null figure costs</text>
-  <text x="510" y="353" text-anchor="start" class="s ink">nothing and marks the</text>
-  <text x="510" y="371" text-anchor="start" class="s ink">receipt partial, so the</text>
-  <text x="510" y="389" text-anchor="start" class="s ink">report calls its totals</text>
-  <text x="510" y="407" text-anchor="start" class="s ink">incomplete.</text>
-  <path class="line" d="M500,350 L472,350" marker-end="url(#head)"/>
-  <rect class="code" x="16" y="628" width="26" height="18" rx="6"/>
-  <text x="49" y="642" text-anchor="start" class="small ink">Our code</text>
-  <path class="database" d="M127,635 V639 A13,7 0 0 0 153,639 V635 A13,7 0 0 0 127,635 Z"/><path class="database" d="M127,635 A13,7 0 0 0 153,635"/>
-  <text x="160" y="642" text-anchor="start" class="small ink">Database</text>
+  <rect class="warn" x="500" y="334" width="204" height="102" rx="6"/>
+  <text x="510" y="353" text-anchor="start" class="s ink">A null figure costs</text>
+  <text x="510" y="371" text-anchor="start" class="s ink">nothing and marks the</text>
+  <text x="510" y="389" text-anchor="start" class="s ink">receipt partial, so the</text>
+  <text x="510" y="407" text-anchor="start" class="s ink">report calls its totals</text>
+  <text x="510" y="425" text-anchor="start" class="s ink">incomplete.</text>
+  <path class="line" d="M500,368 L472,368" marker-end="url(#head)"/>
+  <rect class="code" x="16" y="646" width="26" height="18" rx="6"/>
+  <text x="49" y="660" text-anchor="start" class="small ink">Our code</text>
+  <path class="database" d="M127,653 V657 A13,7 0 0 0 153,657 V653 A13,7 0 0 0 127,653 Z"/><path class="database" d="M127,653 A13,7 0 0 0 153,653"/>
+  <text x="160" y="660" text-anchor="start" class="small ink">Database</text>
 </svg>

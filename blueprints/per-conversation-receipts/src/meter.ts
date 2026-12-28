@@ -95,41 +95,61 @@ export const characterCount = (text: string): number => [...text].length;
 const sumKnown = (total: number | null, next: number | null | undefined): number | null =>
   total === null || next === null || next === undefined ? null : total + next;
 
-export const createMeter = (input: { modelName: string; startedAt: Date }) => {
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let cacheReadTokens: number | null = 0;
-  let cacheWriteTokens: number | null = 0;
-  let outboundSegments = 0;
-  let inboundSegments: number | null = 0;
-  let orchestratorCharacters: number | null = 0;
-  let memoryRecalls = 0;
-  let turns = 0;
-  let modelMs = 0;
+/** A meter's running figures between two texts: plain data, so it can be saved as JSON. It holds no message text and no phone number. */
+export type RunningFigures = ConversationUsage & Omit<ConversationTiming, "endedAt">;
+
+/** Every figure known, at 0. Or, for a conversation that was already open when metering began, every usage figure unknown. */
+export const firstFigures = (input: { modelName: string; startedAt: Date; earlierUsage?: "none" | "unknown" }): RunningFigures => {
+  const usage = input.earlierUsage === "unknown" ? null : 0;
+  return {
+    modelName: input.modelName,
+    startedAt: input.startedAt.toISOString(),
+    turns: 0,
+    modelMs: 0,
+    inputTokens: usage,
+    cacheReadTokens: usage,
+    cacheWriteTokens: usage,
+    outputTokens: usage,
+    outboundSegments: usage,
+    inboundSegments: usage,
+    orchestratorCharacters: usage,
+    memoryRecalls: usage,
+  };
+};
+
+/** A meter that carries on from saved figures. A figure that was unknown stays unknown, whatever is added to it. */
+export const restoreMeter = (saved: RunningFigures) => {
+  const figures = { ...saved };
   return {
     modelCall: (usage: ProviderUsage, milliseconds: number): void => {
-      inputTokens += usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
-      outputTokens += usage.output_tokens;
-      cacheReadTokens = sumKnown(cacheReadTokens, usage.cache_read_input_tokens);
-      cacheWriteTokens = sumKnown(cacheWriteTokens, usage.cache_creation_input_tokens);
-      modelMs += milliseconds;
+      figures.inputTokens = sumKnown(figures.inputTokens, usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0));
+      figures.outputTokens = sumKnown(figures.outputTokens, usage.output_tokens);
+      figures.cacheReadTokens = sumKnown(figures.cacheReadTokens, usage.cache_read_input_tokens);
+      figures.cacheWriteTokens = sumKnown(figures.cacheWriteTokens, usage.cache_creation_input_tokens);
+      figures.modelMs += milliseconds;
     },
     /** An inbound text. Pass null when the channel doesn't have the text, and the figures it feeds become unknown. */
     inboundText: (text: string | null): void => {
-      turns += 1;
-      inboundSegments = sumKnown(inboundSegments, text === null ? null : estimateSegments(text));
-      orchestratorCharacters = sumKnown(orchestratorCharacters, text === null ? null : characterCount(text));
+      figures.turns += 1;
+      figures.inboundSegments = sumKnown(figures.inboundSegments, text === null ? null : estimateSegments(text));
+      figures.orchestratorCharacters = sumKnown(figures.orchestratorCharacters, text === null ? null : characterCount(text));
     },
     outboundText: (text: string): void => {
-      outboundSegments += estimateSegments(text);
-      orchestratorCharacters = sumKnown(orchestratorCharacters, characterCount(text));
+      figures.outboundSegments = sumKnown(figures.outboundSegments, estimateSegments(text));
+      figures.orchestratorCharacters = sumKnown(figures.orchestratorCharacters, characterCount(text));
     },
     memoryRecall: (): void => {
-      memoryRecalls += 1;
+      figures.memoryRecalls = sumKnown(figures.memoryRecalls, 1);
     },
-    finish: (endedAt: Date): MeteredConversation => ({
-      usage: { modelName: input.modelName, inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens, outboundSegments, inboundSegments, orchestratorCharacters, memoryRecalls },
-      timing: { startedAt: input.startedAt.toISOString(), endedAt: endedAt.toISOString(), turns, modelMs },
-    }),
+    /** The running figures, to save until the next text. */
+    figures: (): RunningFigures => ({ ...figures }),
+    finish: (endedAt: Date): MeteredConversation => {
+      const { startedAt, turns, modelMs, ...usage } = figures;
+      return { usage, timing: { startedAt, endedAt: endedAt.toISOString(), turns, modelMs } };
+    },
   };
 };
+
+export type Meter = ReturnType<typeof restoreMeter>;
+
+export const createMeter = (input: { modelName: string; startedAt: Date }): Meter => restoreMeter(firstFigures(input));

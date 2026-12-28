@@ -4,7 +4,7 @@ This page is for a developer who has run the blueprint and wants its receipts in
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
-On December 28, 2026, an AI coding tool moved this pattern into a small fictional Node.js project with its own SQLite database. This page is written from what it had to work out, and from checking each step against the code. The saving design below isn't in this blueprint's code, and nothing here has run on a real Twilio account.
+On December 28, 2026, an AI coding tool moved this pattern into a small fictional Node.js project with its own SQLite database. This page is written from what it had to work out, and from checking each step against the code. The blueprint couldn't save the meter's figures then, and that project had to add it. Now it can. Nothing here has run on a real Twilio account.
 
 ## Before you start
 
@@ -20,9 +20,11 @@ On December 28, 2026, an AI coding tool moved this pattern into a small fictiona
 | `src/meter.ts` | Copy it. Change `OUTCOMES` and `savesAppointment` to your outcomes. Keep the SMS segment estimate, which the meter needs. `modelCall` expects usage as the Anthropic Messages API reports it, with cached tokens left out of `input_tokens`, so convert another provider's figures first. |
 | `src/prices.ts` | Copy the current version, and check every price against its source. Add lines for your model, under the exact name you give the meter. Start the version on or before the day of your first receipt, because `recordReceipt` refuses a day with no version. |
 | `src/costs.ts` | Copy it. It has no platform dependency. |
-| `src/receipts.ts` | Copy it if you use Cloudflare D1. On another database, rewrite its two queries, and keep the `StoredReceipt` type, which the report uses. |
+| `src/receipts.ts` | Copy it if you use Cloudflare D1. On another database, rewrite its INSERT and its SELECT, and keep the `StoredReceipt` type, which the report uses. |
+| `src/open-conversations.ts` | Copy it if you use Cloudflare D1. On another database, keep its steps and rewrite its queries. |
 | `src/report.ts` | Copy it, and rename "saved appointment" to your own result. |
 | `migrations/0001_receipts.sql` | Copy it if your database is D1 or another SQLite, and change the allowed outcomes. On another kind of database, rewrite the table and its three triggers so they refuse the same things. |
+| `migrations/0002_open_conversations.sql` | Copy it on D1 or another SQLite. On another kind of database, rewrite the table. |
 | `LICENSE` | Keep the MIT notice with the code you copy. |
 
 The imports have no file extensions, so run the code with a bundler or `tsx`, or add the extensions.
@@ -38,30 +40,30 @@ The blueprint handles text messages only. For another channel, change the `chann
 
 ## Keep the meter's figures between texts
 
-Each text usually reaches your code as its own request, and the meter keeps its figures in memory. Your project has to save them after each text and load them before the next one.
+Each text usually reaches your code as its own request. Call `meterText` once for each text, and it adds that text's usage to figures saved in D1. On the last text, pass an ending, and it writes the receipt and removes the saved figures together. [architecture.md](architecture.md#how-the-meter-plugs-into-a-platform-blueprint) shows the call.
 
-1. Give the meter a way to return all its running figures, and a way to start from saved ones. The figures are the model name, the start time, the turns, the model's time, and every count in the table of [receipt fields](architecture.md#what-a-receipt-holds).
-2. Save null as null. A figure that was unknown before a save has to be unknown after it.
-3. Save the conversation, its figures, and its receipt together, so all of them are saved or none are. `recordReceipt` runs its own INSERT. On D1, move its pricing and INSERT into a function that returns the prepared statement, and pass that with your other writes to one `database.batch()`. Keep `recordReceipt` as a small function that runs the statement, because the claim test calls it. On another database, run it inside your transaction.
-4. Handle one conversation's texts one at a time, from loading to saving, with a queue or a lock for each conversation. If two overlapping texts load the same conversation, the slower save erases what the faster one added, and a transaction alone doesn't always prevent that.
-5. Decide what happens to a text that arrives after the receipt is written. The receipt can't change, so start a new conversation with a new id.
+Plan for these:
+
+- `meterText` can run your `count` function again when two texts overlap. Call the model and send the reply before it, and only count inside it.
+- A text delivered twice is counted twice. If your platform can deliver a webhook more than once, drop the repeat before you answer it.
+- A text that arrives after the receipt is refused with an error, because the receipt can't change. Start a new conversation with a new id.
+- Your own record of the conversation is saved separately. If your code stops between the two saves, the receipt can miss a text. To prevent that, change `meterText` so that your own writes go in the same `database.batch()` as the figures and the receipt.
+- If `meterText` throws, log it and let the webhook succeed, since the reply is already sent. Don't retry it without checking. If the database saved the text and only its answer was lost, a retry counts the text twice. On a last text, "already has its receipt" can mean that the first try worked.
+- A receipt prices one model. If you change models while conversations are open, `meterText` refuses the new name for them, so keep the old model until they end.
+
+On another database, keep three rules. Save null as null. Save figures only if nobody else has saved since you read them, or handle one conversation's texts one at a time. Write the receipt and remove the figures in one transaction.
 
 ## Decide these three cases
 
 ### Conversations already open when you switch receipts on
 
-Their earlier usage was never counted, so mark every usage figure as unknown. Their receipts are then partial. The blueprint requires a number for input tokens, output tokens, and outbound segments, so this takes a change in four places:
+Their earlier usage was never counted, so pass `earlierUsage: "unknown"` with those conversations, on every text. All eight usage figures are then null and stay null, and the receipt is partial with a total of 0. It tells you that the conversation happened and how it ended, and not what it cost.
 
-1. In `src/costs.ts`, allow null for those three. In `quantityOf`, return null for the input line when the input tokens are null. In `checkUsage`, skip the comparison with cached tokens then. Don't use `?? 0` there, because it prices the unknown figure as 0 and marks the receipt complete.
-2. In `src/meter.ts`, let a meter restored from an already open conversation hold null for those three and the memory recalls, and keep them null when more is added, as `sumKnown` does for the cache figures. A new conversation still starts at 0. In JavaScript, `null + 5` is 5, which turns an unknown figure into a count.
-3. In `src/receipts.ts`, allow null in the row type.
-4. In the migration, allow null in those three columns.
-
-The start time, the turns, and the model's time can't be null. Use the real start time and number of turns if your project has them. Otherwise, note that the turns and the model's time count from the switch. The table refuses a receipt with 0 turns, so if an old conversation ends with no text after the switch and you don't know its turns, end it without a receipt and count it separately.
+The start time, the turns, and the model's time can't be null. Pass the real start time if your project has it. The turns and the model's time count from the switch. If an old conversation ends with no text after the switch, `meterText` refuses the receipt, so count that conversation separately.
 
 ### Conversations that never end
 
-A receipt is written when a conversation ends, so one that goes quiet never gets a receipt. Either end it after a set time, or show open conversations and their cost so far beside the report.
+A receipt is written when a conversation ends, so one that goes quiet never gets a receipt. Either end it after a set time, by calling `meterText` with an ending and a `count` function that adds nothing, or show open conversations and their cost so far beside the report. The `open_conversations` table has no times of its own, so keep the time of each conversation's last text in your project. A text that arrives while you end its conversation is either counted on the receipt or refused as late.
 
 ### Picture messages
 
@@ -75,17 +77,13 @@ Keep a test's name when you keep its promise, so you can tell which promise each
 |---|---|
 | The four in `test/claim.test.ts` on pricing, totals, missing figures, and second receipts | Yes, with your own conversations. Work out the expected totals by hand. |
 | "changes the estimate under another price list version without rewriting a receipt" | It checks two promises: re-pricing, and that a receipt can't change. To keep re-pricing, your price list needs a second version for the test to name. If you leave out re-pricing, keep the second promise under a new name. |
+| `test/open-conversations.test.ts` | Yes. It imports the piano tuner's conversation from `local/assistant.ts`, so replace that import with a conversation of yours, and change the price list version, the dates, and the outcomes it names. Its `withOverlap` helper makes two texts overlap the same way every time. |
 | The meter and price list tests in `test/units.test.ts` | Yes, for the parts you kept. Change the dates in the version test to match your price list. |
 | The usage report and local conversation tests in `test/units.test.ts` | No. They test the demonstration, and the file imports it, so copy the tests you need one at a time. |
 
 `test/claim.test.ts` opens its database with `local/database.ts` and reads `fixtures/recorded-conversations.json`. On D1, copy `local/database.ts` and install `miniflare` and `@cloudflare/workers-types`. On another database, write your own `openDatabase` that runs the migration, and rewrite the test's direct database calls. Its `rowid` check is only for SQLite.
 
-Then add tests for what's new in your project:
-
-- The figures survive two separate requests, and closing and reopening the database.
-- Two overlapping texts lose no usage.
-- If the receipt can't be saved, nothing else is.
-- A conversation that was already open gets a partial receipt, and its input, output, and outbound lines each say `not_measured`.
+Then add tests for what's new in your project, such as a webhook that's delivered twice.
 
 ## Check that the promise came across
 
