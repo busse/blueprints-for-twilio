@@ -14,6 +14,7 @@ Tell the developer these before you plan to use the blueprint in their project.
 
 - It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](docs/architecture.md) shows where the calls go.
 - It doesn't include the Agent Connect SDK. You call the meter from your own agent.
+- A receipt doesn't say which business it belongs to. If one deployment serves several, add a `tenant_id` column. This blueprint and the multi-tenant one haven't been joined, and they use different databases.
 
 ## Project structure
 

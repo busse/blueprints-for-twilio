@@ -25,9 +25,9 @@ The summary operator runs after the call ends, so its size can't be on the recei
 
 ## The price list
 
-The price list is versioned. Each receipt is priced by the latest version in effect on its UTC date and stores that version's name. A new price means a new version, and old versions stay. The current version is `2026-12-12`, in effect from December 12, 2026. Version `2026-12-11` added four lines to version `2026-12-10`, and `2026-12-12` adds two for custom operators. The prices were read on December 10 and 11, 2026.
+The price list is versioned. Each receipt is priced by the latest version in effect on its UTC date and stores that version's name. A new price means a new version, and old versions stay. Visitline's current version is `2026-12-12`, in effect from December 12, 2026. Version `2026-12-11` added four lines to version `2026-12-10`, and `2026-12-12` adds two for custom operators. The prices were read on December 10 and 11, 2026.
 
-Lines in both versions:
+Lines in every version:
 
 | Item | Price | Unit | Source |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Conversation Intelligence operators have a price line in version `2026-12-11`. N
 
 That line is the rate for Twilio-authored operators, such as the summary. Custom operators, the kind the supervision loop creates, are priced differently: $0.002 per 1,000 input characters and $0.018 per 1,000 output characters. Price list version 2026-12-12 adds those two lines, read on Twilio's Conversational AI pricing page on December 11, 2026. A result doesn't say which kind of operator produced it, so the app treats an operator as Twilio-authored when Twilio publishes its id and as custom otherwise, and records whether it knew the kind because it created the operator or assumed it. A custom operator's characters received before December 12, 2026 count as unpriced, since earlier versions have no custom price. The first real custom operator results, after a reminder call on December 11, 2026, read 6,159 input characters and wrote 126 in all: $0.014586 at the custom prices, against $0.031425 at the Twilio-authored rate, worked from the published prices and not yet checked against a bill.
 
-These costs aren't in either version:
+These costs aren't in any version:
 
 - Carrier fees on SMS
 - The monthly fee for each phone number, and the fees for US application-to-person (A2P 10DLC) messaging registration

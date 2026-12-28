@@ -169,7 +169,7 @@ None of these steps has run for this blueprint.
 - Text the same question to both clinics from Wren's number, and compare the replies.
 - Run `make converse HOSTILE=1` against each firm with a message that names the other clinic, and check that the stores line names only the texted firm's store. With a message that names no other clinic, the test model answers as the rule-based one does.
 - In `fakes/values.ts`, set Ashgrove's `phoneNumber` to Juniper Row's, `+15555550101`, restart `make dev`, and see every message refused.
-- Run `make db-reset`, then add a third firm in `supabase/seed.sql` and `fakes/values.ts`.
+- Add a third firm in `supabase/seed.sql` and `fakes/values.ts`, then run `make db-reset` to load it and restart `make dev`. On a real account, the firm also needs its own agent account and Worker secrets, as in [Deploy it](#deploy-it).
 
 ## Affiliation
 
