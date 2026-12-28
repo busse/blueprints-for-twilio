@@ -11,6 +11,11 @@ This blueprint isn't ready yet. Its code is built and tested automatically, and 
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
+## Know before you use it
+
+- It only places calls and can't answer one, though it asks a customer who wants to cancel to call back. Point the number at a line that answers before you turn calls on.
+- If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
+
 ## Scenario
 
 Perpetua Vane has her annual boiler service booked with Ottersby Boiler Service for tomorrow, and she agreed to reminder calls when she booked. The assistant calls her, asks for her by name, and once she says it's her, reminds her of the visit. The time no longer works, so it offers three open times with the same engineer, and she picks the second.
@@ -43,7 +48,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Line Tools), Docker, and the Supabase CLI. You don't need a Twilio account: a fake Twilio runs inside the Worker on the local path. The blueprint's workshop guide times the path at about 30 minutes.
 
-1. Copy `blueprints/outbound-reminders` and change to it.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/outbound-reminders`.
 2. Run `make setup`.
 3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54480 to 54489, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.
@@ -84,7 +89,7 @@ A model can miss a request to stop, and a missed stop means calling someone who 
 
 ### Real calls stay off until a setting turns them on
 
-A developer who deploys to try the inbound path shouldn't find the cron calling anyone. The tradeoff is one more setting to remember.
+A developer who deploys to look around shouldn't find the cron calling anyone. The tradeoff is one more setting to remember.
 
 ## What has run against real Twilio
 

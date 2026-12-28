@@ -8,6 +8,12 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 This repo runs a supervision loop for two fictional claims firms, Quarrystone Adjusting and Cobalt Fen Claims, on Cloudflare Workers and Supabase, in TypeScript. Twilio Conversation Intelligence operator results become flags by a fixed rule, a supervisor's ruling publishes typed guidance, and the assistant's tools and database enforce it. The Makefile is the single entrypoint.
 
+## Know before you use it
+
+Tell the developer these before you plan to use the blueprint in their project.
+
+- It doesn't include the Agent Connect SDK, or a phone or text channel. You connect `handleTurn` to your own agent.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

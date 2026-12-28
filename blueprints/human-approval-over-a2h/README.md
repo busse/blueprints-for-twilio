@@ -10,6 +10,11 @@ The assistant here is a small rule-based one, and the blueprint calls no Twilio 
 
 Quillfeather Chimney Sweeps and Brackenford Gutter Works are fictional businesses. All data in this repo is synthetic.
 
+## Know before you use it
+
+- It doesn't include the Agent Connect SDK, and it calls no Twilio service. You call it from your own agent.
+- The database can't check a passkey's signature itself. The Worker checks it and vouches for it under a key the two share, so protect that key.
+
 ## Architecture
 
 A customer texts the assistant and asks to move a visit to a Saturday. The assistant tries to reschedule, and the database refuses because the business doesn't book weekends without approval. The assistant files a proposal instead. A supervisor opens the proposal on the Worker's pages, selects **Approve proposal**, and confirms with a passkey. The Worker checks the passkey's signature, and the database checks the Worker's attestation, spends the single-use challenge, and records the decision. If nobody decides by the deadline, the Worker's cron applies the default, which can only be decline.
@@ -77,7 +82,7 @@ Fennimore Hask has a chimney inspection with Quillfeather Chimney Sweeps on a We
 
 ## Claim
 
-The database itself refuses a decision without a valid passkey assertion, whatever page or client calls it. A challenge is single use and bound to one proposal, one decision, one person, and one business. Two concurrent requests with the same assertion decide once. The person who filed a proposal can't decide it. A proposal past its deadline takes its default.
+The database refuses a decision unless the Worker vouches, under a key the two share, that a valid passkey signed it, whatever page or client calls it. A challenge is single use and bound to one proposal, one decision, one person, and one business. Two concurrent requests with the same assertion decide once. The person who filed a proposal can't decide it. A proposal past its deadline takes its default.
 
 ## Blueprint type
 
@@ -98,7 +103,7 @@ Cloudflare Workers with Hono for the pages, and Supabase (Postgres and Supabase 
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) 24 or later, which includes npm
+- [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
 - For the database, one of these:
   - [Docker](https://docs.docker.com/get-docker/), running, and the [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
@@ -127,7 +132,7 @@ make db-stop           # Stop this blueprint's stack and delete its data
 
 The [workshop guide](docs/workshop-guide.md) walks through each step with a time estimate. In short:
 
-1. Copy this directory, or clone the repo, and change to this directory.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/human-approval-over-a2h`. If you already have a copy, change to its directory.
 2. Run `make setup`.
 3. Start the database. Every other target works the same with either one.
    - With Docker running, run `make db-start`. The first start downloads the Supabase images, which can take several minutes.

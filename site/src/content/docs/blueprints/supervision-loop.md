@@ -13,6 +13,10 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 An operator is a prompt Conversation Intelligence runs over a finished conversation, returning a result in a schema you set. This blueprint creates its operators with the Conversation Intelligence v3 API, which belongs to the current [Conversation Intelligence](https://www.twilio.com/docs/conversations/intelligence) documentation. Twilio documents an older generation as [Conversation Intelligence (classic)](https://www.twilio.com/docs/conversation-intelligence-classic), which the blueprint doesn't use. Both pages were read December 11, 2026.
 
+## Know before you use it
+
+- It doesn't include the Agent Connect SDK, or a phone or text channel. You connect `handleTurn` to your own agent.
+
 ## Scenario
 
 Ilsabet Thackeray's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, a fictional contractor that works weekday afternoons only. She texts to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule flags it. A supervisor rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Ilsabet sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
@@ -44,7 +48,7 @@ Read the loop clockwise from the top. Only step 4 is a person, and nothing a per
 
 You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Line Tools), Docker, and the Supabase CLI. You don't need a Twilio account: you play the policyholder, Conversation Intelligence, and the supervisor with `make` targets. The blueprint's workshop guide times the path at about 35 minutes.
 
-1. Copy `blueprints/supervision-loop` and change to it.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/supervision-loop`.
 2. Run `make setup`, then `make db-start`. The stack uses ports 54500 to 54509, so it runs next to any other local stack.
 3. Run `make dev` and leave it running.
 4. In a second terminal, run `make conversation`, `make operator-results`, `make flags`, and `make rule`.

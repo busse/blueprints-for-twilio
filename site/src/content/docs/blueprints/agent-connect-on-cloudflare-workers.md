@@ -9,6 +9,12 @@ This platform blueprint runs Twilio Agent Connect on Cloudflare Workers. One ass
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
+## Know before you use it
+
+- Each text is answered on its own. The assistant doesn't see earlier texts, so it can take a message on a call but not by text. A call keeps its turns until it ends. To give texts a history, load the earlier turns in `src/sms.ts`.
+- A message a caller leaves isn't stored or forwarded. It stays in the Twilio conversation, and may appear in its Conversation Intelligence summary. To deliver it, add your own code to the `/intelligence-webhook` route.
+- A live call's state is in memory only. We expect a deploy or a restart to end the call, and haven't tested it.
+
 ## Scenario
 
 Bramblewick Bike Repair, a fictional shop, answers its phone and its text messages with one assistant. A customer asks when the shop is open, where it is, or whether it does a repair such as brake adjustment, and the assistant answers from a small fact sheet. When the customer wants a person, the assistant offers to take a message.
@@ -47,7 +53,7 @@ You need a Twilio account with a phone number that takes voice calls and SMS, th
 
 Texts to US phones need a number registered for application-to-person (A2P 10DLC) messaging or a verified toll-free number. The SMS path is built and tested against fakes, and switching it on with your own registration is left to you. Twilio's [trial account page](https://www.twilio.com/docs/usage/tutorials/how-to-use-your-free-trial-account) (read December 11, 2026) says 10DLC numbers must be registered, and toll-free numbers verified, before they can text US recipients, and that A2P 10DLC registration needs a paid account. Registration can take days. Calls work without it, so start with a call. The same page says a trial account can call or text only verified numbers.
 
-1. Clone the repository and change to `blueprints/agent-connect-on-workers`. Once the blueprint has its own repository, clone that one.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/agent-connect-on-workers`.
 2. Run `make setup-environment`. It installs the dependencies and creates `.env`.
 3. Set section 1 of `.env`: the Account SID, the auth token, the phone number, and a project name of 19 characters or fewer.
 4. Accept the AI/ML Features Addendum. Until the account accepts it, the first create call fails with HTTP 401.

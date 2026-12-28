@@ -6,7 +6,7 @@ import { defineRouteMiddleware } from "@astrojs/starlight/route-data";
 import { blueprintOf, folderUrl, leadName, leadUrl, markdownPath, siteName, siteUrl, sourceRepositoryUrl, studioName } from "./site.ts";
 
 const studio = { "@type": "Organization", name: studioName, founder: { "@type": "Person", name: leadName, sameAs: leadUrl } };
-const picture = `${siteUrl}/social-card.png`;
+const picture = `${siteUrl}/link-preview.png`;
 const film = {
   "@type": "VideoObject",
   name: "Blueprints for Twilio: what each one does, how they fit together, and how to use them",
@@ -40,10 +40,16 @@ export const onRequest = defineRouteMiddleware((context) => {
       : [{ "@type": "TechArticle", ...about }];
   const type = head.find(({ attrs }) => attrs?.["property"] === "og:type");
   if (isHome && type?.attrs) type.attrs["content"] = "website";
+  // A shared link shows this title without the site around it.
+  const sharedTitle = head.find(({ attrs }) => attrs?.["property"] === "og:title");
+  if (!isHome && sharedTitle?.attrs) sharedTitle.attrs["content"] = `${title}, from ${siteName}`;
   head.push(
     { tag: "link", attrs: { rel: "alternate", type: "text/markdown", title: `${title}, as Markdown`, href: `${siteUrl}${markdownPath(pageId)}` }, content: "" },
     { tag: "meta", attrs: { property: "og:image", content: picture }, content: "" },
-    { tag: "meta", attrs: { property: "og:image:alt", content: "Blueprints for Twilio, by the Bussetech Software Studio" }, content: "" },
+    { tag: "meta", attrs: { property: "og:image:type", content: "image/png" }, content: "" },
+    { tag: "meta", attrs: { property: "og:image:width", content: "1200" }, content: "" },
+    { tag: "meta", attrs: { property: "og:image:height", content: "630" }, content: "" },
+    { tag: "meta", attrs: { property: "og:image:alt", content: "Your AI agent can answer the phone. What comes next? Blueprints for Twilio, by the Bussetech Software Studio." }, content: "" },
     { tag: "script", attrs: { type: "application/ld+json" }, content: JSON.stringify({ "@context": "https://schema.org", "@graph": facts }).replaceAll("<", "\\u003c") },
   );
 });

@@ -3,11 +3,16 @@ title: Per-conversation receipts
 description: Record a priced receipt for every Twilio Agent Connect conversation, and total the cost per saved appointment from a versioned price list.
 ---
 
-<div class="blueprint-summary"><span class="pill pill-pattern">Pattern</span> <span class="state state-working">Built, tested against fakes</span><p>The blueprint is in the repository at <a href="https://github.com/busse/blueprints-for-twilio/tree/main/blueprints/per-conversation-receipts"><code>blueprints/per-conversation-receipts/</code></a>. Its tests run against D1 on the test machine. Its receipts haven't been compared with a real account's bill.</p></div>
+<div class="blueprint-summary"><span class="pill pill-pattern">Pattern</span> <span class="state state-working">Built, tested against fakes</span><p>The blueprint is in the repository at <a href="https://github.com/busse/blueprints-for-twilio/tree/main/blueprints/per-conversation-receipts"><code>blueprints/per-conversation-receipts/</code></a>. Its tests run against D1 on the test machine. Its receipts haven't been compared with a real account's bill. The meter can't save its figures between webhooks yet, so it isn't connected to a live agent.</p></div>
 
 This pattern blueprint shows how an agent built on Twilio Agent Connect records a receipt for every conversation, prices it from a versioned price list, and totals cost per outcome. It was cut from the receipts in Visitline, the working demo, and trimmed to one channel, one business, and one outcome that matters: a saved appointment.
 
 This project is independent and is not affiliated with or endorsed by Twilio.
+
+## Know before you use it
+
+- It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/architecture.md) shows where the calls go.
+- It doesn't include the Agent Connect SDK. You call the meter from your own agent.
 
 ## Scenario
 
@@ -41,7 +46,7 @@ The lifecycle picture marks where a missing figure turns a receipt partial.
 
 You need Node.js 24 or later and Make (on macOS, it comes with the Xcode Command Line Tools). Nothing needs a Twilio account, a Cloudflare account, or a model key. The blueprint's workshop guide times the path at about 25 minutes.
 
-1. Copy `blueprints/per-conversation-receipts` and change to it.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/per-conversation-receipts`.
 2. Run `make setup`.
 3. Run `make conversation` to see one conversation and its receipt, or `make chat` to type your own.
 4. Run `make reset`, `make load-fixtures`, and `make report`. The five recorded conversations total $0.162491, or $0.054164 per saved appointment fully loaded.

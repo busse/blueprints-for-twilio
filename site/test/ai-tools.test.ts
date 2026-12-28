@@ -40,7 +40,14 @@ describe("each page for search engines and AI tools", () => {
       assert.ok(description.length > 50 && description.length <= 170, `the description has ${description.length} characters`);
       const facts = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "null");
       assert.equal(facts["@context"], "https://schema.org");
-      assert.ok(html.includes(`property="og:image"`));
+      const tag = (property: string): string => new RegExp(`property="${property}" content="([^"]*)"`).exec(html)?.[1] ?? "";
+      const picture = readFileSync(join(builtSiteDirectory, new URL(tag("og:image")).pathname));
+      assert.deepEqual(
+        [tag("og:image:width"), tag("og:image:height")],
+        [String(picture.readUInt32BE(16)), String(picture.readUInt32BE(20))],
+        "the tags give the picture's real size",
+      );
+      assert.ok(tag("og:title").includes("Blueprints for Twilio"));
       assert.ok(markdown.startsWith("# ") && markdown.includes(independenceNotice));
       assert.doesNotMatch(withoutCode(markdown), /<\/?(?:a|p|div|span|h[1-6]|article|aside|details|summary|video)\b|\]\(\//);
       assertAddressesExist(markdown);
@@ -71,6 +78,31 @@ describe("the files for AI tools", () => {
     assert.match(built("robots.txt"), /User-agent: \*\nAllow: \/\n/);
     assert.ok(built("robots.txt").includes(`${siteUrl}/sitemap-index.xml`));
   });
+});
+
+describe("each blueprint's limits", () => {
+  for (const { page, folder } of blueprints) {
+    it(`are at the start of the README, AGENTS.md, and page of ${folder}`, () => {
+      const directory = join(repositoryDirectory, "blueprints", folder);
+      const limitsIn = (text: string): number => {
+        const section = /^## Know before you use it\n([\s\S]*?)^## /m.exec(text)?.[1] ?? "";
+        return section.split("\n").filter((line) => line.startsWith("- ")).length;
+      };
+      const counts = [
+        readFileSync(join(directory, "README.md"), "utf8"),
+        readFileSync(join(directory, "AGENTS.md"), "utf8"),
+        built(`blueprints/${page}.md`),
+      ].map(limitsIn);
+      assert.ok(counts.every((count) => count > 0 && count === counts[0]), counts.join(", "));
+    });
+
+    it(`say so when ${folder} doesn't include the Agent Connect SDK`, () => {
+      const directory = join(repositoryDirectory, "blueprints", folder);
+      const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
+      const hasSdk = "twilio-agent-connect" in (manifest.dependencies ?? {});
+      assert.equal(!built(`blueprints/${page}.md`).includes("doesn't include the Agent Connect SDK"), hasSdk);
+    });
+  }
 });
 
 describe("the prompts", () => {

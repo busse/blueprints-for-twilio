@@ -3,7 +3,7 @@ title: Getting started
 description: Run the Visitline working demo on your own machine, then connect it to a Twilio account for a first conversation with Twilio Agent Connect.
 ---
 
-This page runs Visitline, the working demo that uses all six blueprints, on your own machine. It's for developers who want to see Twilio Agent Connect run a scheduling assistant end to end before they build on one blueprint. The first part needs no Twilio account. The second part connects the demo to your own Twilio account for a first phone call.
+This page runs Visitline, the working demo that puts all six patterns together, on your own machine. It's for developers who want to see Twilio Agent Connect run a scheduling assistant end to end before they build on one blueprint. The first part needs no Twilio account. The second part connects the demo to your own Twilio account for a first phone call.
 
 To try a single blueprint on its own, follow the setup on [its page](/blueprints/) and in its README.
 

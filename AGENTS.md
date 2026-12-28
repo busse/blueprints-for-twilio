@@ -6,7 +6,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Project overview
 
-The repository holds six blueprints for Twilio Agent Connect and Visitline, a working demo that uses all six. Most people want one blueprint. Each one is a complete project in its own directory, with its own `AGENTS.md`, README, and tests.
+The repository holds six blueprints for Twilio Agent Connect and Visitline, a working demo that puts all six patterns together. Most people want one blueprint. Each one is a complete project in its own directory, with its own `AGENTS.md`, README, and tests.
 
 ## Find the right blueprint
 

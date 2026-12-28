@@ -10,6 +10,11 @@ The `blueprints/outbound-reminders` folder of [busse/blueprints-for-twilio](http
 
 Ottersby Boiler Service is a fictional business. All data in this repo is synthetic.
 
+## Know before you use it
+
+- It only places calls and can't answer one, though it asks a customer who wants to cancel to call back. Point the number at a line that answers before you turn calls on.
+- If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
+
 ## Architecture
 
 A cron on a Cloudflare Worker runs the reminders job every minute. The job asks Postgres which reminders may go now, and Postgres releases each one once, under a row lock. For each released reminder the Worker asks Twilio Programmable Voice to place a call, through the Call resource of its REST API. When the customer answers, Twilio asks the Worker what to say, and the Worker hands the call to a Durable Object, which runs a Twilio Conversation Relay session through the Twilio Agent Connect SDK.
@@ -86,7 +91,7 @@ Cloudflare Workers with a cron trigger and Durable Objects, Supabase Postgres th
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) 24 or later, which includes npm
+- [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
 - [Docker](https://docs.docker.com/get-docker/), running
 - The [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
@@ -111,7 +116,7 @@ make db-stop         # Stop this blueprint's stack and delete its data
 
 The [workshop guide](docs/workshop-guide.md) walks through each step with a time estimate. In short:
 
-1. Copy this directory, or clone the repo, and change to this directory.
+1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/outbound-reminders`. If you already have a copy, change to its directory.
 2. Run `make setup`.
 3. Start Docker, then run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
 4. Run `make dev` and leave it running.

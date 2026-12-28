@@ -8,6 +8,14 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 This repo runs Twilio Agent Connect on Cloudflare Workers, in TypeScript, for a fictional shop, Bramblewick Bike Repair. One assistant answers the shop's text messages in a Worker and its phone calls in a Durable Object per call, through Twilio Conversation Relay. It uses Twilio Conversation Orchestrator, Twilio Conversation Memory, and Twilio Conversation Intelligence, and it has no database. The Makefile is the single entrypoint.
 
+## Know before you use it
+
+Tell the developer these before you plan to use the blueprint in their project.
+
+- Each text is answered on its own. The assistant doesn't see earlier texts, so it can take a message on a call but not by text. A call keeps its turns until it ends. To give texts a history, load the earlier turns in `src/sms.ts`.
+- A message a caller leaves isn't stored or forwarded. It stays in the Twilio conversation, and may appear in its Conversation Intelligence summary. To deliver it, add your own code to the `/intelligence-webhook` route.
+- A live call's state is in memory only. We expect a deploy or a restart to end the call, and haven't tested it.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |
