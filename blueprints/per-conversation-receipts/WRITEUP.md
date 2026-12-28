@@ -140,7 +140,7 @@ Two measured figures are estimates. SMS segments are counted from the text with 
 
 ## What has been tested
 
-Automated tests cover the claim and the parts it rests on: 5 claim tests, 15 tests of figures saved between texts, and 15 unit tests, against D1 in Miniflare. The claim test's comments work out every total by hand. Making `estimateCost` in `src/costs.ts` read a null figure as 0 fails 4 of the 5 claim tests. We ran that change on December 11, 2026, and again on December 28, 2026.
+Automated tests cover the claim and the parts it rests on: the claim test, the tests of figures saved between texts, and the unit tests, against D1 in Miniflare. The claim test's comments work out every total by hand. Making `estimateCost` in `src/costs.ts` read a null figure as 0 fails 4 of the 5 claim tests. We ran that change on December 11, 2026, and again on December 28, 2026.
 
 Nothing in this blueprint has been tested by a person on a real Twilio account. Its receipts haven't been compared with a real account's bill, and the usage records it reconciles against are fake. An automated agent followed the README in a fresh copy of the blueprint, on the local path, and that run timed the workshop guide. No person has followed it yet.
 

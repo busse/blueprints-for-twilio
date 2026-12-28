@@ -57,6 +57,8 @@ hero:
 </article>
 </div>
 
+None of the six is ready for production as it is. "Not ready yet" marks two that wait for a first try on a real Twilio account before they get a repository of their own.
+
 <div class="pick-up">
 
 ## Pick one up with your AI
@@ -85,7 +87,7 @@ The code is open under the [MIT license](/license/), so you can use it in your o
 
 ## See them work together
 
-Visitline is a demo that puts all six patterns together. It schedules inspections for insurance claims. A customer calls to move a visit to Saturday, the rules say a person has to decide, and the request reaches a supervisor on this page.
+Visitline is the demo that the six blueprints were cut from, and it shows all six patterns together. Each blueprint works alone, and none plugs into another, so joining two is work you do in your own project. Visitline schedules inspections for insurance claims. A customer calls to move a visit to Saturday, the rules say a person has to decide, and the request reaches a supervisor on this page.
 
 ![The Approvals page in Visitline, with a request to move an inspection to a Saturday, why it needs a person, what the policyholder asked for, and the assistant's recommendation.](./console-approval.png)
 

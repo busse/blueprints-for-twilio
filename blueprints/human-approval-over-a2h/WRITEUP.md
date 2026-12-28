@@ -143,7 +143,7 @@ This blueprint calls no Twilio service. Rows about Visitline, the working demo i
 | The README and the workshop guide, followed in a fresh copy | Run automatically against the local path, by an automated agent, twice: with Docker and its images already downloaded, and on December 25, 2026, without Docker. No person has followed them. |
 | Deployment to Cloudflare | Not run |
 
-Automated tests cover the claim: 153 tests in 5 files, against a real local Postgres with a software passkey. Putting a flaw back fails the tests that guard against it: taking out the attestation check in `proposal_decide_signed` fails 2 of the claim test's 15 tests, taking out its single-use check fails 2, and taking out the filer check or the deadline check fails 1 each. The passkey ceremony has also run in a headless Chrome with a virtual authenticator, through the Worker under `wrangler dev`.
+Automated tests cover the claim against a real local Postgres with a software passkey. Putting a flaw back fails the tests that guard against it: taking out the attestation check in `proposal_decide_signed` fails 2 of the claim test's 15 tests, taking out its single-use check fails 2, and taking out the filer check or the deadline check fails 1 each. The passkey ceremony has also run in a headless Chrome with a virtual authenticator, through the Worker under `wrangler dev`.
 
 ## What is not confirmed
 

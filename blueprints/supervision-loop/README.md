@@ -171,7 +171,7 @@ Each inspection is booked 5 days after the stack was last reset, at 2pm firm tim
 - An attack in a policyholder message, an operator result, or a staff note changes nothing the assistant may do, with a well-behaved model and with a model that obeys it in five ways.
 - Cobalt Fen's conversation still books a morning, its agent reads none of Quarrystone's guidance, and Quarrystone's supervisor can't see or rule on Cobalt Fen's flag.
 
-`test/database.test.ts` checks row-level security, the grants, and each function's refusals. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/setup-operators.test.ts` runs the setup against a fake Twilio API. There are 67 tests.
+`test/database.test.ts` checks row-level security, the grants, and each function's refusals. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/setup-operators.test.ts` runs the setup against a fake Twilio API.
 
 Each layer has a test that fails when it's taken away. Making the tools ignore the guidance, so that it's only a sentence in the prompt, fails 15 of the claim test's 23 tests. Removing the database check fails 1. Letting the reader accept extra keys fails 7 tests, 6 of them in the claim test. Letting every account read every firm's guidance fails 2. These figures come from making each change by hand and running `make test`. No script in the repo repeats them. CI copies the blueprint to an empty directory, starts its Supabase stack, and runs `make check` there.
 

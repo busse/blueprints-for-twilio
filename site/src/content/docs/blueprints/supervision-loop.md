@@ -66,7 +66,7 @@ The claim test runs against the blueprint's own local Supabase stack, signed in 
 - An attack in a policyholder message, an operator result, or a staff note changes nothing the assistant may do, with a well-behaved model and with a model that obeys it in five ways.
 - The other firm's conversation still books a morning, its agent reads none of the first firm's guidance, and the first firm's supervisor can't see or rule on the other firm's flag.
 
-CI copies the blueprint to an empty directory, starts its stack, and runs 67 tests there. Taking the guidance check away from the tools fails 15 of the claim test's 23 tests, and taking it out of the database fails 1.
+CI copies the blueprint to an empty directory, starts its stack, and runs every test there. Taking the guidance check away from the tools fails 15 of the claim test's 23 tests, and taking it out of the database fails 1.
 
 ## Design decisions
 

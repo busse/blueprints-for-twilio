@@ -78,7 +78,7 @@ Against the blueprint's own local Supabase stack, with a software passkey that s
 - A replayed challenge, a challenge pointed at another proposal, decision, person, or business, and two concurrent requests with one assertion each decide at most once.
 - The filer is refused, and a proposal past its deadline refuses a sign-off started before it and then takes its default through the Worker's scheduled handler.
 
-CI copies the blueprint to an empty directory, starts its stack, and runs 153 tests there. Taking out the attestation check or the single-use check fails 2 of the claim test's 15 tests each, and taking out the filer check or the deadline check fails 1 each.
+CI copies the blueprint to an empty directory, starts its stack, and runs every test there. Taking out the attestation check or the single-use check fails 2 of the claim test's 15 tests each, and taking out the filer check or the deadline check fails 1 each.
 
 ## Design decisions
 

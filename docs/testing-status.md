@@ -2,7 +2,7 @@
 
 This page separates two kinds of evidence. Automated tests run in CI on every change. A person's test means someone used the feature on a real phone or in a real browser, against a real Twilio account, and saw it work.
 
-A feature that is built and passes its automated tests is still listed as untested by a person until someone has done that. Last updated on December 25, 2026.
+A feature that is built and passes its automated tests is still listed as untested by a person until someone has done that. Last updated on December 28, 2026.
 
 The tests by a person on December 10 and 11, 2026, and the runs on a real account on those days, used version 2.7.0 of the Agent Connect SDK. The project then moved to 2.8.0. On December 24, 2026, a person placed three calls on 2.8.0. Everything else on 2.8.0 has run only in automated tests.
 
@@ -36,7 +36,7 @@ Everything that uses texts is built and tested automatically against fakes of Tw
 | Each pattern blueprint's README and workshop guide, followed in a fresh copy | An automated agent followed the README in a fresh copy, on the local path, with the Docker images already downloaded, and timed the workshop guide. For the receipts blueprint, which needs no Docker, the same run without it. | No. No person has followed a blueprint's README or workshop guide. |
 | The multi-tenant blueprint: two firms from one deployment, with each firm's data and Conversation Memory kept apart | Its own CI job, against a real local Postgres and a fake Twilio | No |
 | Each firm's Conversation Memory store kept apart on Twilio's real service, by `make prove-tenant-memory` in Visitline or the multi-tenant blueprint ([docs/twilio-setup.md](twilio-setup.md#prove-each-firms-memory-store-keeps-to-itself)) | Yes, against a fake Conversation Memory service, dry run included. Also run on a real account by a script, once, on December 11, 2026: Visitline's `make prove-tenant-memory REAL=1` between two of its four firms found the stores isolated (see below). The blueprint's own command hasn't run on a real account. | No. No person watched each call of the scripted run. |
-| The per-conversation receipts blueprint: receipts, cost per saved appointment, and the dry usage report | Its own CI job, against D1 in Miniflare and fake usage records | No |
+| The per-conversation receipts blueprint: receipts, the meter's figures saved between texts, cost per saved appointment, and the dry usage report | Its own CI job, against D1 in Miniflare and fake usage records | No |
 | The outbound reminders blueprint: reminder calls released only within its rules and once each, the identity check, opt-outs, and rebooking to an open time | Its own CI job, against a real local Postgres and a fake Twilio | No |
 | The supervision loop blueprint: operator results to flags, a ruling's guidance enforced at the tools and the database, and the dry operator setup | Its own CI job, against a real local Postgres and the first real delivery of operator results, with its ids removed | No |
 | The human approval blueprint: a proposal decided with a passkey, refused without one, and declined at its deadline | Its own CI job, against a real local Postgres with a software passkey. Also run in a headless Chrome with a virtual authenticator. | Partly, on December 25, 2026: a person added a real, synced passkey through an HTTPS tunnel and approved one proposal with it, and the visit moved. The device and browser weren't recorded. Nobody has declined a proposal by hand. |

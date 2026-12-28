@@ -143,7 +143,7 @@ This pattern has been shown on Cloudflare Workers and Supabase, on a local stack
 | Webhooks signed with a shared signing key, the check this blueprint reuses | Run on a real account by a person, on December 10, 2026, on Visitline's phone calls. It hasn't run on a text message. |
 | This blueprint's README, followed in a fresh copy | Run automatically against the local path, by an automated agent with the Docker images already downloaded. No person has followed it. |
 
-Automated tests cover the claim at the database, the route, and the memory port: 27 tests. If you make `createTenantChannels` in `src/agent-connect.ts` cache one instance for both firms, 4 of the claim test's 8 tests fail. We checked this by hand on December 11, 2026.
+Automated tests cover the claim at the database, the route, and the memory port. If you make `createTenantChannels` in `src/agent-connect.ts` cache one instance for both firms, the claim test fails. We checked this by hand on December 11, 2026, when 4 of the 8 tests it had then failed.
 
 ## What is not confirmed
 

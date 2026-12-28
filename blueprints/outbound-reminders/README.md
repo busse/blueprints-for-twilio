@@ -12,7 +12,7 @@ Ottersby Boiler Service is a fictional business. All data in this repo is synthe
 
 ## Know before you use it
 
-- It only places calls and can't answer one, though it asks a customer who wants to cancel to call back. Point the number at a line that answers before you turn calls on.
+- It only places calls and can't answer one. Three of its messages still ask for a call back at the same number: to a customer who wants to cancel, to someone else who picks up, and to voicemail. Point the number at a line that answers before you turn calls on.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Architecture
@@ -166,7 +166,7 @@ The parent repository's CI copies the blueprint to an empty directory, starts it
 
 ## What has run against real Twilio
 
-Automated tests cover everything in "What the test proves," against a real local Postgres and a fake Twilio: 55 tests. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
+Automated tests cover everything in "What the test proves," against a real local Postgres and a fake Twilio. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
 
 | What | Status |
 |---|---|
