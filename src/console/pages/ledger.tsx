@@ -67,7 +67,7 @@ export const LedgerPage = (props: {
       <PageHead
         title="Ledger"
         badge={{ label: "Estimates at list prices", tone: "neutral" }}
-        lede={`What the assistant's conversations at ${props.firmName} cost, from the receipt for each turn. Every amount is an estimate at list prices on synthetic conversations, and nobody is billed.`}
+        lede={`What the assistant's conversations at ${props.firmName} cost, from the receipt for each call or text turn. Every amount is an estimate at list prices on synthetic conversations, and nobody is billed.`}
       />
       {props.error ? <Notice tone="refusal">{props.error}</Notice> : null}
       <form method="get" action="/console/ledger" class="card actions" aria-label="Date range">
@@ -100,7 +100,7 @@ export const LedgerPage = (props: {
           <table>
             <thead>
               <tr>
-                <th scope="col">What the turn did</th>
+                <th scope="col">What the assistant did</th>
                 <th scope="col" class="number">
                   Receipts
                 </th>

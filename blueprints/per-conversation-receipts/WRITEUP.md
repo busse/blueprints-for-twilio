@@ -58,7 +58,7 @@ That's 196 lines. The rest is scaffolding: the SMS segment estimate, the price l
 
 A receipt holds a whole conversation: the summed usage of every turn, the number of turns, the time spent on the model, and the one outcome it ended with. The question the business asks is about conversations, and a conversation's outcome only exists once it ends.
 
-Visitline writes one receipt per turn and groups turns into conversations when it reports, by firm, policyholder, and channel, with no more than 24 hours between turns. We didn't copy that because the grouping is a second rule that has to agree with the channel's own idea of a conversation, and every report has to run it.
+Visitline writes one receipt for each phone call and one for each text turn, and groups them into conversations when it reports, by firm, policyholder, and channel, with no more than 24 hours between receipts. We didn't copy that because the grouping is a second rule that has to agree with the channel's own idea of a conversation, and every report has to run it.
 
 The tradeoff is that a conversation that never ends never gets a receipt. The platform blueprint has to end one on an outcome, a goodbye, or a timeout, and a crash in the middle of a conversation loses that conversation's usage. A per-turn receipt loses one turn at most.
 

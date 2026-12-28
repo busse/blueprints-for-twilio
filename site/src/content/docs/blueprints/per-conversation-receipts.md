@@ -69,7 +69,7 @@ The repository's CI copies the blueprint to an empty directory and runs `make se
 
 ### We write one receipt per conversation
 
-A conversation's outcome only exists once it ends, so one receipt holds the whole conversation. Visitline writes one receipt per turn and groups turns when it reports. We didn't copy that because the grouping is a second rule every report has to run. The tradeoff is that a conversation that never ends never gets a receipt.
+A conversation's outcome only exists once it ends, so one receipt holds the whole conversation. Visitline writes one receipt for each phone call and one for each text turn, and groups them when it reports. We didn't copy that because the grouping is a second rule every report has to run. The tradeoff is that a conversation that never ends never gets a receipt.
 
 ### Unknown is null, and null makes the receipt partial
 

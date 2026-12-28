@@ -8,6 +8,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 - Correct statements that all six blueprints include the Agent Connect SDK. Three do. Also correct what the human approval blueprint's database checks itself, and complete the start steps in `/llms.txt`.
 - Give the command that downloads the code in every blueprint, and put `make reset` in the receipts quick start, so its totals match the ones on the page.
 - Give shared links a new picture and each page's title the project's name.
+- Correct the README, the receipts blueprint, and the Ledger page: Visitline writes one receipt for each phone call and one for each text turn. They said one for each turn.
 - Open the site's home page with what each blueprint lets you do, and put what's been tested in a box beside the text. The README opens the same way, and both name who made the project.
 - Name the Bussetech Software Studio as the maker on the site, in Visitline, and in the README, and add a short film to the home page.
 - Help a developer pick up a blueprint with an AI coding tool: tools beside or under every page's title, a Build with AI page with prompts, a Markdown copy of every page, `/llms.txt`, and an `AGENTS.md` for the whole repository.
