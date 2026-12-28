@@ -1,5 +1,6 @@
-// Receipts in D1. recordReceipt prices a finished conversation under the
-// price list version in effect on its end date and writes it once. The
+// Receipts in D1. prepareReceipt prices a finished conversation under the
+// price list version in effect on its end date. meterText runs its INSERT
+// with the removal of the saved figures, and recordReceipt runs it alone. The
 // database refuses any later change (migrations/0001_receipts.sql), so the
 // estimate as recorded is a fact about the day it was made. readReceipts
 // reads them back with their usage, so the report can re-estimate them
@@ -28,11 +29,11 @@ type ReceiptRow = {
   turns: number;
   model_ms: number;
   model_name: string;
-  input_tokens: number;
+  input_tokens: number | null;
   cache_read_tokens: number | null;
   cache_write_tokens: number | null;
-  output_tokens: number;
-  outbound_segments: number;
+  output_tokens: number | null;
+  outbound_segments: number | null;
   inbound_segments: number | null;
   orchestrator_characters: number | null;
   memory_recalls: number | null;
@@ -41,30 +42,40 @@ type ReceiptRow = {
   cost_partial: number;
 };
 
-/** Prices and writes one conversation's receipt. A conversation id can have one receipt only. */
-export const recordReceipt = async (
-  database: D1Database,
-  input: { conversationId: string; appointmentId: string | null; outcome: Outcome; metered: MeteredConversation },
-): Promise<StoredReceipt> => {
+export type FinishedConversation = { conversationId: string; appointmentId: string | null; outcome: Outcome; metered: MeteredConversation };
+
+/** A condition in SQL. The receipt is written only when it holds. */
+export type Condition = { sql: string; values: (string | number)[] };
+
+/** Prices one conversation, and prepares the INSERT that writes its receipt. Nothing is written until the statement runs. */
+export const prepareReceipt = (database: D1Database, input: FinishedConversation, onlyWhen: Condition = { sql: "true", values: [] }): { receipt: StoredReceipt; statement: D1PreparedStatement } => {
   const { usage, timing } = input.metered;
   const version = priceListVersionAt(new Date(timing.endedAt));
   if (!version) throw new Error(`no price list version is in effect on ${timing.endedAt.slice(0, 10)}`);
   if (savesAppointment(input.outcome) && input.appointmentId === null) throw new Error(`a ${input.outcome} conversation must name its appointment`);
   const estimate = estimateCost(usage, version);
-  await database
+  const statement = database
     .prepare(
       `INSERT INTO receipts (conversation_id, appointment_id, channel, outcome, started_at, ended_at, turns, model_ms, model_name,
          input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, outbound_segments, inbound_segments,
          orchestrator_characters, memory_recalls, price_list_version, estimated_cost_micro_usd, cost_partial, cost_lines)
-       VALUES (?, ?, 'sms', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       SELECT ?, ?, 'sms', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${onlyWhen.sql}`,
     )
     .bind(
       input.conversationId, input.appointmentId, input.outcome, timing.startedAt, timing.endedAt, timing.turns, timing.modelMs, usage.modelName,
       usage.inputTokens, usage.cacheReadTokens, usage.cacheWriteTokens, usage.outputTokens, usage.outboundSegments, usage.inboundSegments,
       usage.orchestratorCharacters, usage.memoryRecalls, estimate.version, estimate.totalMicroUsd, estimate.partial ? 1 : 0, JSON.stringify(estimate.lines),
-    )
-    .run();
-  return { ...input, usage, timing, recorded: { version: estimate.version, totalMicroUsd: estimate.totalMicroUsd, partial: estimate.partial } };
+      ...onlyWhen.values,
+    );
+  const recorded = { version: estimate.version, totalMicroUsd: estimate.totalMicroUsd, partial: estimate.partial };
+  return { statement, receipt: { conversationId: input.conversationId, appointmentId: input.appointmentId, outcome: input.outcome, usage, timing, recorded } };
+};
+
+/** Prices and writes one conversation's receipt. A conversation id can have one receipt only. */
+export const recordReceipt = async (database: D1Database, input: FinishedConversation): Promise<StoredReceipt> => {
+  const { receipt, statement } = prepareReceipt(database, input);
+  await statement.run();
+  return receipt;
 };
 
 const fromRow = (row: ReceiptRow): StoredReceipt => ({

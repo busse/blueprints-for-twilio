@@ -3,7 +3,7 @@ title: Per-conversation receipts
 description: Record a priced receipt for every Twilio Agent Connect conversation, and total the cost per saved appointment from a versioned price list.
 ---
 
-<div class="blueprint-summary"><span class="pill pill-pattern">Pattern</span> <span class="state state-working">Built, tested against fakes</span><p>The blueprint is in the repository at <a href="https://github.com/busse/blueprints-for-twilio/tree/main/blueprints/per-conversation-receipts"><code>blueprints/per-conversation-receipts/</code></a>. Its tests run against D1 on the test machine. Its receipts haven't been compared with a real account's bill. The meter can't save its figures between webhooks yet, so it isn't connected to a live agent.</p></div>
+<div class="blueprint-summary"><span class="pill pill-pattern">Pattern</span> <span class="state state-working">Built, tested against fakes</span><p>The blueprint is in the repository at <a href="https://github.com/busse/blueprints-for-twilio/tree/main/blueprints/per-conversation-receipts"><code>blueprints/per-conversation-receipts/</code></a>. Its tests run against D1 on the test machine. Its receipts haven't been compared with a real account's bill. It saves its figures between texts, and it isn't connected to a live agent yet.</p></div>
 
 This pattern blueprint shows how an agent built on Twilio Agent Connect records a receipt for every conversation, prices it from a versioned price list, and totals cost per outcome. It was cut from the receipts in Visitline, the working demo, and trimmed to one channel, one business, and one outcome that matters: a saved appointment.
 
@@ -11,7 +11,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Know before you use it
 
-- It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/architecture.md) shows where the calls go.
+- It isn't connected to a live agent yet. `meterText` saves the meter's figures between texts and writes the receipt, but you call it from your own agent. It has run in tests on one computer, and not in a deployed Worker or on a real Twilio account. [The architecture page](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/architecture.md) shows where the calls go.
 - It doesn't include the Agent Connect SDK. You call the meter from your own agent.
 - A receipt doesn't say which business it belongs to. If one deployment serves several, add a `tenant_id` column. This blueprint and the multi-tenant one haven't been joined, and they use different databases.
 - A conversation that never ends never gets a receipt. End quiet conversations after a set time, or report the open ones separately.
@@ -28,18 +28,19 @@ For a fixed set of recorded conversations, the receipts add up to a known total 
 
 This is a pattern blueprint, meant to run inside a platform blueprint's Worker. Its meter, price list, cost function, and report are plain TypeScript. Receipts are stored in SQLite through Cloudflare D1, which fits [Twilio Agent Connect on Cloudflare Workers](/blueprints/agent-connect-on-cloudflare-workers/) with one binding. It has been shown on Cloudflare Workers tooling only, with D1 through Miniflare, and hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints.
 
-In the architecture picture, a receipt moves left to right: the meter counts, recordReceipt prices, and D1 keeps it.
+In the architecture picture, a receipt moves left to right: the meter counts and keeps its figures in D1 between texts, prepareReceipt prices them, and D1 keeps the receipt.
 
-![Architecture of the receipts pattern: the platform turn handler feeds a meter, recordReceipt prices the figures from the versioned price list and writes them once to D1, and the cost report and usage report read the receipts.](./per-conversation-receipts.svg)
+![Architecture of the receipts pattern: the platform turn handler feeds a meter, whose figures wait in D1 between texts, prepareReceipt prices them from the versioned price list, the receipt is written once to D1, and the cost report and usage report read the receipts.](./per-conversation-receipts.svg)
 
 The lifecycle picture marks where a missing figure turns a receipt partial.
 
-![A receipt's life in six steps: the meter is created, counts each text and model call, finishes with nulls for anything unreported, is priced under the version in effect on the end date, is written once to D1, and is read by the reports.](./per-conversation-receipts-receipt-lifecycle.svg)
+![A receipt's life in six steps: the meter is created, counts each text and model call and is saved after each text, finishes with nulls for anything unreported, is priced under the version in effect on the end date, is written once to D1, and is read by the reports.](./per-conversation-receipts-receipt-lifecycle.svg)
 
 | Part | What it does |
 |---|---|
 | Meter | Counts one conversation's tokens, cache reads and writes, SMS segments, Twilio Conversation Orchestrator characters, Twilio Conversation Memory recalls, and timing |
 | Price list | Versions of list prices, each line with its source page and the date it was read |
+| Open conversations | Saves the meter's figures between texts, so a conversation can span many requests |
 | Receipt store | Prices a finished conversation under the version in effect that day and writes it once |
 | Report | Cost per outcome and per saved appointment, as recorded or re-estimated under any version |
 | Usage report | Compares receipts with Twilio's usage records, read from a file |
@@ -63,6 +64,8 @@ The claim test writes five recorded conversations to a real D1 database, in Mini
 - The receipts total $0.162491, with 3 saved appointments.
 - A receipt with an unmeasured figure is partial, its line says "not measured," and a figure left out entirely is refused.
 - Re-estimating under version 2026-12-10 gives $0.162086, no stored row changes, and the database refuses an update or a delete.
+
+More tests close and reopen the database between texts and get the same receipt as in one run, overlap two texts in an open conversation without losing usage, and give a conversation that was already open a partial receipt.
 
 The repository's CI copies the blueprint to an empty directory and runs `make setup`, `make test`, and `make check` there.
 
@@ -116,7 +119,7 @@ Visitline's receipts have been compared with a real bill twice. The first time w
 
 ## What automated tests cover and what a person has tested
 
-Automated tests cover the claim and the meter, the price list, the rounding, and the usage report, against D1 in Miniflare. Nothing in this blueprint has been tested by a person on a real Twilio account, its receipts haven't been compared with a real bill, and the usage records it reconciles against are fake. An automated agent followed the blueprint's README in a fresh copy, on the local path, and that run timed the workshop guide. No person has followed it yet.
+Automated tests cover the claim and the meter, its figures saved between texts, the price list, the rounding, and the usage report, against D1 in Miniflare. Nothing in this blueprint has been tested by a person on a real Twilio account, its receipts haven't been compared with a real bill, and the usage records it reconciles against are fake. An automated agent followed the blueprint's README in a fresh copy, on the local path, and that run timed the workshop guide. No person has followed it yet.
 
 ## State
 

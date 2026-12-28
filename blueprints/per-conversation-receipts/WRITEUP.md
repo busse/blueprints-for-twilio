@@ -19,38 +19,40 @@ At the end, you'll have:
 
 ## How the pieces connect
 
-1. The platform blueprint's turn handler starts a meter when a conversation starts (`src/meter.ts`).
-2. For each turn, it tells the meter about the text in, each model call's reported usage, the text out, and any memory recall.
-3. When the conversation ends, `recordReceipt` (`src/receipts.ts`) picks the price list version in effect on the end date, prices the usage with `estimateCost` (`src/costs.ts`), and inserts one row.
+1. After each text, the platform blueprint's turn handler calls `meterText` (`src/open-conversations.ts`), which tells the meter (`src/meter.ts`) about the text in, each model call's reported usage, the text out, and any memory recall.
+2. `meterText` saves the meter's figures in D1 until the next text.
+3. When a text ends the conversation, `prepareReceipt` (`src/receipts.ts`) picks the price list version in effect on the end date, prices the usage with `estimateCost` (`src/costs.ts`), and prepares one row. `meterText` writes it and removes the saved figures together.
 4. `costReport` (`src/report.ts`) reads receipts and totals them, either as recorded or re-estimated under a version you name.
 5. `make usage-report` reads Twilio's usage records for the same days and prints them beside the receipts, product by product.
 
-In the architecture picture, a receipt moves left to right: the meter counts, recordReceipt prices, and D1 keeps it.
+In the architecture picture, a receipt moves left to right: the meter counts and keeps its figures in D1 between texts, prepareReceipt prices them, and D1 keeps the receipt.
 
-![Architecture of the receipts pattern: the platform turn handler feeds a meter, recordReceipt prices the figures from the versioned price list and writes them once to D1, and the cost report and usage report read the receipts.](docs/architecture.svg)
+![Architecture of the receipts pattern: the platform turn handler feeds a meter, whose figures wait in D1 between texts, prepareReceipt prices them from the versioned price list, the receipt is written once to D1, and the cost report and usage report read the receipts.](docs/architecture.svg)
 
 The lifecycle picture marks where a missing figure turns a receipt partial.
 
-![A receipt's life in six steps: the meter is created, counts each text and model call, finishes with nulls for anything unreported, is priced under the version in effect on the end date, is written once to D1, and is read by the reports.](docs/receipt-lifecycle.svg)
+![A receipt's life in six steps: the meter is created, counts each text and model call and is saved after each text, finishes with nulls for anything unreported, is priced under the version in effect on the end date, is written once to D1, and is read by the reports.](docs/receipt-lifecycle.svg)
 
 [docs/architecture.md](docs/architecture.md) shows how the meter plugs into the SMS handler of the Twilio Agent Connect on Cloudflare Workers blueprint.
 
 This pattern has been shown on Cloudflare Workers tooling only. Its tests run the code in Node.js against a real D1 database through Miniflare, the local runtime for Workers, and no Worker has run it on Cloudflare. The Visitline receipts it was cut from run in a Worker and store receipts in Supabase. The pattern hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints.
 
-## The pattern in 196 lines
+## The pattern in 292 lines
 
-Read these in order. They're the receipt pattern itself: meter a conversation, price it under the version in effect, write it once, and total it.
+Read these in order. They're the receipt pattern itself: meter a conversation, save its figures between texts, price it under the version in effect, write it once, and total it.
 
 | Order | File | Lines | What it holds |
 |---|---|---|---|
-| 1 | `src/meter.ts` | 22–26, 98–135 | The outcomes, the rule for a saved appointment, and the meter that keeps an unmeasured figure null |
+| 1 | `src/meter.ts` | 22–26, 98–155 | The outcomes, the rule for a saved appointment, and the meter, which can start from saved figures and keeps an unmeasured figure null |
 | 2 | `src/prices.ts` | 84–98 | The price list versions and the one in effect on a date |
-| 3 | `src/costs.ts` | 59–101 | Rounding half up in integers, the quantity each line prices, and `estimateCost` |
-| 4 | `migrations/0001_receipts.sql` | 13–54 | The receipts table, its CHECKs, and the triggers that refuse updates, deletes, and replacements |
-| 5 | `src/receipts.ts` | 44–68 | `recordReceipt`, which prices a finished conversation and inserts it once |
-| 6 | `src/report.ts` | 37–64 | `costReport`, cost per outcome and per saved appointment, as recorded or re-estimated |
+| 3 | `src/costs.ts` | 58–100 | Rounding half up in integers, the quantity each line prices, and `estimateCost` |
+| 4 | `migrations/0001_receipts.sql` | 12–53 | The receipts table, its CHECKs, and the triggers that refuse updates, deletes, and replacements |
+| 5 | `src/receipts.ts` | 45–79 | `prepareReceipt` and `recordReceipt`, which price a finished conversation and insert it once |
+| 6 | `migrations/0002_open_conversations.sql` | 10–14 | The table for the figures of conversations that haven't ended |
+| 7 | `src/open-conversations.ts` | 18–78 | `meterText`, which adds one text's usage to the saved figures and turns the last text into the receipt |
+| 8 | `src/report.ts` | 37–64 | `costReport`, cost per outcome and per saved appointment, as recorded or re-estimated |
 
-That's 196 lines. The rest is scaffolding: the SMS segment estimate, the price lines' data, row mapping and formatting helpers, the stand-in conversation and local D1 database in `local/`, the commands in `scripts/`, the fixtures, and the tests.
+That's 292 lines. The rest is scaffolding: the SMS segment estimate, the price lines' data, row mapping and formatting helpers, the stand-in conversation and local D1 database in `local/`, the commands in `scripts/`, the fixtures, and the tests.
 
 ## Design decisions
 
@@ -60,7 +62,13 @@ A receipt holds a whole conversation: the summed usage of every turn, the number
 
 Visitline writes one receipt for each phone call and one for each text turn, and groups them into conversations when it reports, by firm, policyholder, and channel, with no more than 24 hours between receipts. We didn't copy that because the grouping is a second rule that has to agree with the channel's own idea of a conversation, and every report has to run it.
 
-The tradeoff is that a conversation that never ends never gets a receipt. The platform blueprint has to end one on an outcome, a goodbye, or a timeout, and a crash in the middle of a conversation loses that conversation's usage. A per-turn receipt loses one turn at most.
+The tradeoff is that a conversation that never ends never gets a receipt. The platform blueprint has to end one on an outcome, a goodbye, or a timeout. A crash loses at most the text being answered, because the figures are saved after each one.
+
+### We save the figures after every text, and check the version
+
+Each text usually arrives as its own webhook, so the meter's figures wait in D1 between two texts. Two texts from one customer can overlap. Both then read the same figures, and the slower save would erase what the faster one added. So every save names the version it read and changes nothing if that version is gone. The text is then counted again on the latest figures, without calling the model again. The receipt is written and the saved figures are removed in one D1 batch, so both happen or neither does.
+
+The alternative was a Durable Object for each conversation, which handles one request at a time. We didn't choose it because it would need a Worker to run at all, and the check works on any SQLite database. The tradeoff is that a text is counted again each time it loses the race, and after 20 losses `meterText` gives up with an error. A text that overlaps the last one and loses is refused with an error too, because the receipt can't change.
 
 ### Unknown is null, and null makes the receipt partial
 
@@ -132,7 +140,7 @@ Two measured figures are estimates. SMS segments are counted from the text with 
 
 ## What has been tested
 
-Automated tests cover the claim and the parts it rests on: 5 claim tests and 15 unit tests, against D1 in Miniflare, with every expected figure worked out by hand in the test's comments. Making `estimateCost` in `src/costs.ts` read a null figure as 0 fails 4 of the 5 claim tests. We ran that change on December 11, 2026.
+Automated tests cover the claim and the parts it rests on: 5 claim tests, 15 tests of figures saved between texts, and 15 unit tests, against D1 in Miniflare. The claim test's comments work out every total by hand. Making `estimateCost` in `src/costs.ts` read a null figure as 0 fails 4 of the 5 claim tests. We ran that change on December 11, 2026, and again on December 28, 2026.
 
 Nothing in this blueprint has been tested by a person on a real Twilio account. Its receipts haven't been compared with a real account's bill, and the usage records it reconciles against are fake. An automated agent followed the README in a fresh copy of the blueprint, on the local path, and that run timed the workshop guide. No person has followed it yet.
 
@@ -145,8 +153,8 @@ The receipts run inside the platform blueprint's Worker. None of these steps has
 Run the Wrangler commands from the platform blueprint's directory, since this blueprint doesn't depend on Wrangler.
 
 1. Create the database with `npx wrangler d1 create receipts`, and add a D1 binding named `RECEIPTS` for it to the platform blueprint's `wrangler.toml`.
-2. Copy `migrations/0001_receipts.sql` into the platform blueprint's migrations directory, and apply it with `npx wrangler d1 migrations apply receipts --remote`.
-3. Copy `src/` into the platform blueprint, start a meter when a conversation starts, and call `recordReceipt` when it ends, as [docs/architecture.md](docs/architecture.md) shows.
+2. Copy both files in `migrations/` into the platform blueprint's migrations directory, and apply them with `npx wrangler d1 migrations apply receipts --remote`.
+3. Copy `src/` into the platform blueprint, and call `meterText` after each text, with an ending on the last one, as [docs/architecture.md](docs/architecture.md) shows.
 4. Put the report behind the business's own sign-in before anyone outside it can read cost data.
 
 ## What to try

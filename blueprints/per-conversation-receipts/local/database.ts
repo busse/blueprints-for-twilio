@@ -38,15 +38,15 @@ const migrate = async (database: D1Database): Promise<void> => {
   }
 };
 
-/** Opens the database, applies any new migrations, and returns it with a function that closes it. */
-export const openDatabase = async (options: { persist: boolean }): Promise<{ database: D1Database; close: () => Promise<void> }> => {
+/** Opens the database, kept in `directory` when it persists, applies any new migrations, and returns it with a function that closes it. */
+export const openDatabase = async (options: { persist: boolean; directory?: string }): Promise<{ database: D1Database; close: () => Promise<void> }> => {
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
       compatibilityDate: "2026-07-01",
       script: "export default { fetch: () => new Response(null, { status: 404 }) };",
       d1Databases: { RECEIPTS: "receipts-local" },
-      ...(options.persist ? { resourcePersistencePath: LOCAL_STATE_DIRECTORY } : {}),
+      ...(options.persist ? { resourcePersistencePath: options.directory ?? LOCAL_STATE_DIRECTORY } : {}),
     }),
   );
   const database = (await miniflare.getD1Database("RECEIPTS")) as unknown as D1Database;

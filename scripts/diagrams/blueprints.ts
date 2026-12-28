@@ -324,14 +324,15 @@ export const receiptsArchitectureDiagram = (): string =>
     height: 360,
     title: "Per-conversation receipts architecture",
     description:
-      "The turn handler in a platform blueprint's Worker sends each model call's usage, each text, and each memory recall to the meter, one per conversation. When the conversation ends, the meter's figures go to recordReceipt, which prices them with the versioned price list and the cost function and inserts one row into the receipts table in D1, written once and never changed. " +
+      "The turn handler in a platform blueprint's Worker sends each model call's usage, each text, and each memory recall to the meter, one per conversation. Between texts, the meter's figures are saved in D1. When the conversation ends, they go to prepareReceipt, which prices them with the versioned price list and the cost function and inserts one row into the receipts table in D1, written once and never changed. " +
       "The cost per outcome report reads the receipts, and can re-estimate them under any price list version. The usage report reads the receipts beside Twilio usage records.",
     body: [
       region({ x: 16, y: 16, width: 188, height: 110, label: "Platform blueprint's Worker" }),
       region({ x: 216, y: 16, width: 528, height: 290, label: "This blueprint" }),
       node({ kind: "code", x: 32, y: 50, width: 148, height: 60, title: "Turn handler" }),
       node({ kind: "code", x: 232, y: 50, width: 150, height: 60, title: "Meter", lines: ["one per conversation"] }),
-      node({ kind: "code", x: 412, y: 50, width: 150, height: 60, title: "recordReceipt" }),
+      node({ kind: "database", x: 232, y: 162, width: 150, height: 76, title: "Figures in D1", lines: ["between texts"] }),
+      node({ kind: "code", x: 412, y: 50, width: 150, height: 60, title: "prepareReceipt" }),
       node({ kind: "code", x: 412, y: 150, width: 150, height: 60, title: "Price list", lines: ["versioned"] }),
       node({ kind: "database", x: 590, y: 42, width: 140, height: 76, title: "Receipts in D1", lines: ["written once"] }),
       node({ kind: "code", x: 590, y: 150, width: 140, height: 60, title: "Cost per", lines: ["outcome report"] }),
@@ -339,6 +340,8 @@ export const receiptsArchitectureDiagram = (): string =>
       node({ kind: "external", x: 412, y: 232, width: 150, height: 60, title: ["Twilio usage", "records"] }),
       arrow({ points: [[180, 80], [230, 80]] }),
       textLines(30, 146, ["sends usage, texts,", "and recalls"], { className: "small muted" }),
+      arrow({ points: [[287, 110], [287, 160]] }),
+      arrow({ points: [[327, 162], [327, 112]] }),
       arrow({ points: [[382, 80], [410, 80]] }),
       text(396, 132, "at the end", { anchor: "middle", className: "small muted", halo: true }),
       arrow({ points: [[562, 80], [588, 80]] }),
@@ -356,12 +359,12 @@ export const receiptLifecycleDiagram = (): string => {
   const x = 140;
   const width = 330;
   const stages = [
-    { y: 20, title: "Meter created", lines: ["createMeter(model, start time)"] },
-    { y: 104, title: "Counting", lines: ["each text in and out, each model call's", "usage as reported, each memory recall"] },
-    { y: 206, title: "Finished", lines: ["finish(end time). A figure nobody", "reported stays null."] },
-    { y: 308, title: "Priced", lines: ["under the price list version in", "effect on the end date, in whole", "micro-dollars"] },
-    { y: 428, title: "Written once", lines: ["one row in D1. Triggers refuse", "any change or replacement."] },
-    { y: 530, title: "Read", lines: ["cost per outcome, re-estimated", "under any version if you ask"] },
+    { y: 20, title: "Meter created", lines: ["for one model, at the first text"] },
+    { y: 104, title: "Counting", lines: ["each text in and out, each model call's", "usage as reported, each memory recall.", "Saved in D1 after each text."] },
+    { y: 224, title: "Finished", lines: ["at the last text. A figure nobody", "reported stays null."] },
+    { y: 326, title: "Priced", lines: ["under the price list version in", "effect on the end date, in whole", "micro-dollars"] },
+    { y: 446, title: "Written once", lines: ["one row in D1. Triggers refuse", "any change or replacement."] },
+    { y: 548, title: "Read", lines: ["cost per outcome, re-estimated", "under any version if you ask"] },
   ];
   const body: string[] = [];
   stages.forEach((stage, index) => {
@@ -374,18 +377,18 @@ export const receiptLifecycleDiagram = (): string => {
   body.push(
     arrow({ points: [[x + width, 130], [x + width + 40, 130], [x + width + 40, 160], [x + width + 2, 160]] }),
     textLines(x + width + 48, 140, ["each text"], { className: "small muted", halo: true }),
-    note(500, 316, 204, ["A null figure costs", "nothing and marks the", "receipt partial, so the", "report calls its totals", "incomplete."], "warn"),
-    arrow({ points: [[500, 350], [472, 350]] }),
-    legend(16, 640, ["code", "database"]),
+    note(500, 334, 204, ["A null figure costs", "nothing and marks the", "receipt partial, so the", "report calls its totals", "incomplete."], "warn"),
+    arrow({ points: [[500, 368], [472, 368]] }),
+    legend(16, 658, ["code", "database"]),
   );
   return svgDocument({
     id: "receipt-lifecycle",
     width: 720,
-    height: 658,
+    height: 676,
     title: "The life of a receipt",
     description:
-      "Six stages from top to bottom. 1, the meter is created with the model and the start time. 2, it counts each text in and out, each model call's usage as the provider reported it, and each memory recall, once for each text. " +
-      "3, it's finished with the end time, and a figure nobody reported stays null. 4, the figures are priced under the price list version in effect on the end date, in whole micro-dollars, and a null figure costs nothing and marks the receipt partial, so the report calls its totals incomplete. " +
+      "Six stages from top to bottom. 1, the meter is created for one model, at the first text. 2, it counts each text in and out, each model call's usage as the provider reported it, and each memory recall, and its figures are saved in D1 after each text. " +
+      "3, it's finished at the last text, and a figure nobody reported stays null. 4, the figures are priced under the price list version in effect on the end date, in whole micro-dollars, and a null figure costs nothing and marks the receipt partial, so the report calls its totals incomplete. " +
       "5, the receipt is written once as one row in D1, and triggers refuse every update, delete, and replacement. 6, the reports read it as cost per outcome, and can re-estimate it under any version.",
     body,
   });

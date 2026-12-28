@@ -52,7 +52,7 @@ reset: ## Delete the local database and every receipt in it
 
 ##@ Test
 
-test: ## Run the claim test and the unit tests
+test: ## Run every test
 	npm test
 
 check: ## Run everything CI runs: the type check, then the tests

@@ -20,11 +20,11 @@ import { findPriceLine, PRICE_ITEMS, type PriceItem, type PriceListVersion } fro
 export type ConversationUsage = {
   modelName: string;
   /** Every input token, the prompt cache's reads and writes included. */
-  inputTokens: number;
+  inputTokens: number | null;
   cacheReadTokens: number | null;
   cacheWriteTokens: number | null;
-  outputTokens: number;
-  outboundSegments: number;
+  outputTokens: number | null;
+  outboundSegments: number | null;
   inboundSegments: number | null;
   /** Characters Twilio Conversation Orchestrator ingested, inbound and outbound. */
   orchestratorCharacters: number | null;
@@ -44,16 +44,15 @@ export type CostLine = { item: PriceItem; quantity: number | null; priceMicroUsd
 export type Estimate = { version: string; totalMicroUsd: number; partial: boolean; lines: CostLine[] };
 
 const FIGURES = ["inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens", "outboundSegments", "inboundSegments", "orchestratorCharacters", "memoryRecalls"] as const;
-const NULLABLE: ReadonlySet<string> = new Set(["cacheReadTokens", "cacheWriteTokens", "inboundSegments", "orchestratorCharacters", "memoryRecalls"]);
 
-/** Throws unless every figure is a whole number of 0 or more, or null where null is allowed. Undefined is never allowed. */
+/** Throws unless every figure is a whole number of 0 or more, or null. Undefined is never allowed. */
 export const checkUsage = (usage: ConversationUsage): void => {
   for (const figure of FIGURES) {
     const value = (usage as Record<string, unknown>)[figure];
-    if (value === null && NULLABLE.has(figure)) continue;
-    if (!Number.isSafeInteger(value) || (value as number) < 0) throw new Error(`${figure} must be a whole number of 0 or more${NULLABLE.has(figure) ? ", or null when it wasn't measured" : ""}`);
+    if (value === null) continue;
+    if (!Number.isSafeInteger(value) || (value as number) < 0) throw new Error(`${figure} must be a whole number of 0 or more, or null when it wasn't measured`);
   }
-  if ((usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0) > usage.inputTokens) throw new Error("cached input tokens cannot be more than the input tokens");
+  if (usage.inputTokens !== null && (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0) > usage.inputTokens) throw new Error("cached input tokens cannot be more than the input tokens");
 };
 
 /** quantity × price ÷ unit, rounded half up, in integers. BigInt keeps the product exact. */
@@ -63,7 +62,7 @@ export const roundedLineCost = (quantity: number, priceMicroUsd: number, unitQua
 const quantityOf = (usage: ConversationUsage, item: PriceItem): number | null => {
   switch (item) {
     case "model_input_tokens":
-      return usage.inputTokens - (usage.cacheReadTokens ?? 0) - (usage.cacheWriteTokens ?? 0);
+      return usage.inputTokens === null ? null : usage.inputTokens - (usage.cacheReadTokens ?? 0) - (usage.cacheWriteTokens ?? 0);
     case "model_cache_read_tokens":
       return usage.cacheReadTokens;
     case "model_cache_write_tokens":

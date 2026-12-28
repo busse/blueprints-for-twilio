@@ -7,8 +7,7 @@
 -- without running a DELETE trigger. WITHOUT ROWID leaves the conversation id
 -- as the only key, so there's no hidden row number to replace a receipt by.
 -- The CHECKs hold the same rules as checkUsage in src/costs.ts: whole
--- numbers of 0 or more, and NULL only where the meter may leave a figure
--- unmeasured.
+-- numbers of 0 or more, and NULL for a usage figure the meter didn't measure.
 
 CREATE TABLE receipts (
   conversation_id           TEXT NOT NULL PRIMARY KEY CHECK (length(conversation_id) BETWEEN 1 AND 128),
@@ -20,11 +19,11 @@ CREATE TABLE receipts (
   turns                     INTEGER NOT NULL CHECK (turns >= 1),
   model_ms                  INTEGER NOT NULL CHECK (model_ms >= 0),
   model_name                TEXT NOT NULL,
-  input_tokens              INTEGER NOT NULL CHECK (input_tokens >= 0),
+  input_tokens              INTEGER CHECK (input_tokens >= 0),
   cache_read_tokens         INTEGER CHECK (cache_read_tokens >= 0),
   cache_write_tokens        INTEGER CHECK (cache_write_tokens >= 0),
-  output_tokens             INTEGER NOT NULL CHECK (output_tokens >= 0),
-  outbound_segments         INTEGER NOT NULL CHECK (outbound_segments >= 0),
+  output_tokens             INTEGER CHECK (output_tokens >= 0),
+  outbound_segments         INTEGER CHECK (outbound_segments >= 0),
   inbound_segments          INTEGER CHECK (inbound_segments >= 0),
   orchestrator_characters   INTEGER CHECK (orchestrator_characters >= 0),
   memory_recalls            INTEGER CHECK (memory_recalls >= 0),

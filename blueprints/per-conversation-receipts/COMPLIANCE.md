@@ -37,7 +37,7 @@ Check every license in `package-lock.json` before you publish.
 ## Data handling
 
 - All data in the repo and in the tests is synthetic. The business and its customer are fictional, the phone number is in the 555-0100 to 555-0199 range, and the usage records are made up.
-- A receipt holds counts, times, ids, and an outcome. It holds no message text and no phone number.
+- A receipt holds counts, times, ids, the model's name, and an outcome. The saved figures of an open conversation hold its id, counts, times, and the model's name. Neither holds message text or a phone number.
 - The stand-in model in `local/assistant.ts` reports fixed, made-up token counts, and sends nothing anywhere.
 - The blueprint doesn't train or fine-tune a model.
 

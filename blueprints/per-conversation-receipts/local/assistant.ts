@@ -7,7 +7,7 @@
 // In the platform blueprint, the real model's usage and the real texts feed
 // the same meter.
 
-import { createMeter, type Outcome, type ProviderUsage } from "../src/meter";
+import { createMeter, type Meter, type Outcome, type ProviderUsage } from "../src/meter";
 
 export const BUSINESS_NAME = "Thistledown Piano Tuning";
 export const MODEL_NAME = "claude-haiku-5-5";
@@ -42,25 +42,45 @@ const fakeProviderUsage = (callNumber: number, message: string, reply: string): 
 });
 
 /**
- * Starts one conversation. Each `send` is one text in and one reply out,
- * metered as it happens. The conversation recalls the customer's memory
- * once, when it starts. `finish` returns what a receipt needs.
+ * The assistant's side of one conversation. Each `answer` is one text in and
+ * one reply out, with a function that counts that text on a meter. The first
+ * text also recalls the customer's memory once.
  */
-export const startConversation = (startedAt: Date) => {
-  const meter = createMeter({ modelName: MODEL_NAME, startedAt });
-  meter.memoryRecall();
+export const startAssistant = () => {
   let calls = 0;
   let pendingMove = false;
   let outcome: Outcome | null = null;
   return {
-    send: (message: string): Reply => {
+    answer: (message: string): { reply: Reply; count: (meter: Meter) => void } => {
       if (outcome !== null) throw new Error("the conversation has ended");
       calls += 1;
-      meter.inboundText(message);
+      const isFirst = calls === 1;
       const reply = replyTo(message, pendingMove);
-      meter.modelCall(fakeProviderUsage(calls, message, reply.text), FAKE_MODEL_MS);
-      meter.outboundText(reply.text);
+      const usage = fakeProviderUsage(calls, message, reply.text);
       pendingMove = reply.text.startsWith("Friday at 2pm is open");
+      outcome = reply.outcome;
+      return {
+        reply,
+        count: (meter) => {
+          if (isFirst) meter.memoryRecall();
+          meter.inboundText(message);
+          meter.modelCall(usage, FAKE_MODEL_MS);
+          meter.outboundText(reply.text);
+        },
+      };
+    },
+  };
+};
+
+/** The same conversation on a meter in memory. `finish` returns what a receipt needs. */
+export const startConversation = (startedAt: Date) => {
+  const meter = createMeter({ modelName: MODEL_NAME, startedAt });
+  const assistant = startAssistant();
+  let outcome: Outcome | null = null;
+  return {
+    send: (message: string): Reply => {
+      const { reply, count } = assistant.answer(message);
+      count(meter);
       outcome = reply.outcome;
       return reply;
     },

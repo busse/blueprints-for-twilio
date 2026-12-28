@@ -12,7 +12,7 @@ This repo gives every Twilio Agent Connect conversation a priced receipt and tot
 
 Tell the developer these before you plan to use the blueprint in their project.
 
-- It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](docs/architecture.md) shows where the calls go.
+- It isn't connected to a live agent yet. `meterText` saves the meter's figures between texts and writes the receipt, but you call it from your own agent. It has run in tests on one computer, and not in a deployed Worker or on a real Twilio account. [The architecture page](docs/architecture.md) shows where the calls go.
 - It doesn't include the Agent Connect SDK. You call the meter from your own agent.
 - A receipt doesn't say which business it belongs to. If one deployment serves several, add a `tenant_id` column. This blueprint and the multi-tenant one haven't been joined, and they use different databases.
 - A conversation that never ends never gets a receipt. End quiet conversations after a set time, or report the open ones separately.
@@ -25,8 +25,9 @@ To bring the pattern into the developer's own project, read [docs/adopting.md](d
 |---|---|---|
 | `src/meter.ts` | The per-conversation meter and the SMS segment estimate | Yes |
 | `src/prices.ts`, `src/costs.ts` | The versioned price list and the cost function | Yes |
+| `src/open-conversations.ts` | `meterText`, which saves the meter's figures between texts and writes the receipt at the end | Yes |
 | `src/receipts.ts`, `src/report.ts` | The receipt store and the report | Yes |
-| `migrations/` | The receipts table, CHECKs, and write-once triggers | Yes |
+| `migrations/` | The receipts table with its CHECKs and write-once triggers, and the table of open conversations | Yes |
 | `local/` | The stand-in conversation and the local database | Yes |
 | `scripts/` | The chat, report, fixture, and usage report commands | Yes |
 | `fixtures/` | Recorded conversations and fake usage records | Yes |
@@ -49,9 +50,10 @@ To bring the pattern into the developer's own project, read [docs/adopting.md](d
 ## Rules
 
 - Use synthetic data only. Invent names and use phone numbers from 555-0100 to 555-0199.
-- Never price a missing figure as 0. A figure the meter can't measure is null, and null makes the receipt partial. Input tokens, output tokens, and outbound segments are always measured here, so the code and the database refuse null for them.
+- Never price a missing figure as 0. A figure the meter can't measure is null, and null makes the receipt partial. A figure that's null before a save is null after it, whatever is added.
+- Save figures only through `meterText`. A save that doesn't check the version it read can erase an overlapping text.
 - Never edit an old price list version. Add a new one with its source and the date it was read.
-- Never add an UPDATE or DELETE path for receipts.
+- Never add an UPDATE or DELETE path for receipts. The rows in `open_conversations` are different: they change with every text and go when the receipt is written.
 - Keep money in whole micro-dollars with integer arithmetic.
 - Write TypeScript in strict mode, with functions, named exports, and full words in names.
 - Use conventional commit messages in the imperative mood.

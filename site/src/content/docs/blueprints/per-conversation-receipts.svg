@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" width="760" height="360" role="img" aria-labelledby="receipts-architecture-title receipts-architecture-desc">
   <title id="receipts-architecture-title">Per-conversation receipts architecture</title>
-  <desc id="receipts-architecture-desc">The turn handler in a platform blueprint's Worker sends each model call's usage, each text, and each memory recall to the meter, one per conversation. When the conversation ends, the meter's figures go to recordReceipt, which prices them with the versioned price list and the cost function and inserts one row into the receipts table in D1, written once and never changed. The cost per outcome report reads the receipts, and can re-estimate them under any price list version. The usage report reads the receipts beside Twilio usage records.</desc>
+  <desc id="receipts-architecture-desc">The turn handler in a platform blueprint's Worker sends each model call's usage, each text, and each memory recall to the meter, one per conversation. Between texts, the meter's figures are saved in D1. When the conversation ends, they go to prepareReceipt, which prices them with the versioned price list and the cost function and inserts one row into the receipts table in D1, written once and never changed. The cost per outcome report reads the receipts, and can re-estimate them under any price list version. The usage report reads the receipts beside Twilio usage records.</desc>
   <style>
     text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     .t { font-size: 15px; font-weight: 600; }
@@ -93,8 +93,11 @@
   <rect class="code" x="232" y="50" width="150" height="60" rx="6"/>
   <text x="307" y="76" text-anchor="middle" class="t ink">Meter</text>
   <text x="307" y="95" text-anchor="middle" class="s muted">one per conversation</text>
+  <path class="database" d="M232,169 V231 A75,7 0 0 0 382,231 V169 A75,7 0 0 0 232,169 Z"/><path class="database" d="M232,169 A75,7 0 0 0 382,169"/>
+  <text x="307" y="198.5" text-anchor="middle" class="t ink">Figures in D1</text>
+  <text x="307" y="217.5" text-anchor="middle" class="s muted">between texts</text>
   <rect class="code" x="412" y="50" width="150" height="60" rx="6"/>
-  <text x="487" y="85" text-anchor="middle" class="t ink">recordReceipt</text>
+  <text x="487" y="85" text-anchor="middle" class="t ink">prepareReceipt</text>
   <rect class="code" x="412" y="150" width="150" height="60" rx="6"/>
   <text x="487" y="176" text-anchor="middle" class="t ink">Price list</text>
   <text x="487" y="195" text-anchor="middle" class="s muted">versioned</text>
@@ -112,6 +115,8 @@
   <path class="line" d="M180,80 L230,80" marker-end="url(#head)"/>
   <text x="30" y="146" text-anchor="start" class="small muted">sends usage, texts,</text>
   <text x="30" y="164" text-anchor="start" class="small muted">and recalls</text>
+  <path class="line" d="M287,110 L287,160" marker-end="url(#head)"/>
+  <path class="line" d="M327,162 L327,112" marker-end="url(#head)"/>
   <path class="line" d="M382,80 L410,80" marker-end="url(#head)"/>
   <text x="396" y="132" text-anchor="middle" class="small muted halo">at the end</text>
   <path class="line" d="M562,80 L588,80" marker-end="url(#head)"/>

@@ -74,7 +74,7 @@ It reads a fake day of usage records from `fixtures/usage-records.json` and prin
 make check
 ```
 
-It runs the type check, the claim test, and the unit tests.
+It runs the type check, the claim test, the tests of figures saved between texts, and the unit tests.
 
 ## Troubleshooting
 
@@ -85,4 +85,4 @@ It runs the type check, the claim test, and the unit tests.
 | The report's totals are higher than this guide says | Your own conversations are in the database too. Run `make reset`, then `make load-fixtures`. |
 | `make load-fixtures` writes 0 receipts | They're already there. A conversation gets one receipt only. |
 | `make usage-report` asks for dates | Pass both, as `FROM=2026-12-11 TO=2026-12-11`. |
-| `make chat` fails with `CHECK constraint failed: turns >= 1` | You ended the conversation with an empty line before sending a text, and a receipt needs at least one turn. Run `make chat` again and type a message first. |
+| `make chat` prints no receipt | You sent an empty line before any text. Run `make chat` again and type a message first. |
