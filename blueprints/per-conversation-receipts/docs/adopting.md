@@ -4,30 +4,37 @@ This page is for a developer who has run the blueprint and wants its receipts in
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
-On December 28, 2026, an AI coding tool moved this pattern into a small fictional Node.js project with its own SQLite database. This page is written from what it had to work out. The saving design below isn't in this blueprint's code, and nothing here has run on a real Twilio account.
+On December 28, 2026, an AI coding tool moved this pattern into a small fictional Node.js project with its own SQLite database. This page is written from what it had to work out, and from checking each step against the code. The saving design below isn't in this blueprint's code, and nothing here has run on a real Twilio account.
 
 ## Before you start
 
 1. Run the blueprint first, so you know what a right answer looks like.
 2. Decide what counts as success in your project, such as a booked pickup. The report divides cost by it.
 3. Find where your code answers a text, and where it decides that a conversation has ended.
-4. List the Twilio products you use. Leave out the price lines for the ones you don't.
+4. List the Twilio products you use. For one you don't use, remove its figure from the meter as well as its price line. A figure above 0 with no price makes the receipt partial.
 
 ## What to copy
 
 | File | What to do with it |
 |---|---|
-| `src/meter.ts` | Copy it. Change `OUTCOMES` and `savesAppointment` to your outcomes. Keep the SMS segment estimate, which the meter needs. |
-| `src/prices.ts` | Copy the current version, and check every price against its source before you use it. The older version is there to show re-pricing. |
+| `src/meter.ts` | Copy it. Change `OUTCOMES` and `savesAppointment` to your outcomes. Keep the SMS segment estimate, which the meter needs. `modelCall` expects usage as the Anthropic Messages API reports it, with cached tokens left out of `input_tokens`, so convert another provider's figures first. |
+| `src/prices.ts` | Copy the current version, and check every price against its source. Add lines for your model, under the exact name you give the meter. Start the version on or before the day of your first receipt, because `recordReceipt` refuses a day with no version. |
 | `src/costs.ts` | Copy it. It has no platform dependency. |
+| `src/receipts.ts` | Copy it if you use Cloudflare D1. On another database, rewrite its two queries, and keep the `StoredReceipt` type, which the report uses. |
 | `src/report.ts` | Copy it, and rename "saved appointment" to your own result. |
-| `migrations/0001_receipts.sql` | Copy it. Change the allowed outcomes, and the `channel = 'sms'` rule if you have other channels. Keep the three triggers. |
-| `src/receipts.ts` | Copy it if you use Cloudflare D1. On another database, rewrite its two queries. They use D1's asynchronous calls. |
+| `migrations/0001_receipts.sql` | Copy it if your database is D1 or another SQLite, and change the allowed outcomes. On another kind of database, rewrite the table and its three triggers so they refuse the same things. |
 | `LICENSE` | Keep the MIT notice with the code you copy. |
 
-The outcomes are in both `src/meter.ts` and the migration, so change them together. If you don't use Twilio Conversation Orchestrator, take `orchestratorCharacters` out of the meter, the cost function, the price list, and the table. The meter always counts it, so leaving it in charges you on paper for a product you don't use.
+The imports have no file extensions, so run the code with a bundler or `tsx`, or add the extensions.
 
-`local/`, `fixtures/`, and `scripts/` belong to the piano tuner's demonstration. Read them for how the parts fit, and write your own.
+Two changes touch several files:
+
+- The outcomes are in both `src/meter.ts` and the migration. Change them together.
+- Twilio Conversation Orchestrator characters are always counted. If you don't use that product, take `orchestratorCharacters` out of the meter, the cost function, the price list, `src/receipts.ts`, and the table, or you're charged for it on paper. In the INSERT, remove the column and one `?`, since the type check doesn't read SQL.
+
+The blueprint handles text messages only. For another channel, change the `channel = 'sms'` rule in the migration and the fixed `'sms'` in `src/receipts.ts`, and don't count SMS segments for it.
+
+`local/`, `fixtures/`, and `scripts/` belong to the piano tuner's demonstration, except that the claim test uses `local/database.ts` and the recorded conversations. Read the rest for how the parts fit, and write your own.
 
 ## Keep the meter's figures between texts
 
@@ -35,14 +42,22 @@ Each text usually reaches your code as its own request, and the meter keeps its 
 
 1. Give the meter a way to return all its running figures, and a way to start from saved ones. The figures are the model name, the start time, the turns, the model's time, and every count in the table of [receipt fields](architecture.md#what-a-receipt-holds).
 2. Save null as null. A figure that was unknown before a save has to be unknown after it.
-3. Save the conversation, its figures, and its receipt in one transaction, so all of them are saved or none are.
-4. Decide what happens when two texts from one customer overlap. If both load the same figures, the slower save erases the faster one's. Handle one conversation's texts one at a time, or call the model first, and then load the latest figures, add this text's usage, and save, all in one transaction. Don't hold a transaction open while the model answers.
+3. Save the conversation, its figures, and its receipt together, so all of them are saved or none are. `recordReceipt` runs its own INSERT, so change it to fit. On D1, have it return the prepared statement, and pass every write to one `database.batch()`. On another database, run it inside your transaction.
+4. Handle one conversation's texts one at a time, from loading to saving, with a queue or a lock for each conversation. If two overlapping texts load the same conversation, the slower save erases what the faster one added, and a transaction alone doesn't always prevent that.
+5. Decide what happens to a text that arrives after the receipt is written. The receipt can't change, so start a new conversation.
 
 ## Decide these three cases
 
 ### Conversations already open when you switch receipts on
 
-Their earlier usage was never counted. Mark their figures as unknown, so their receipts are partial. The blueprint requires a number for input tokens, output tokens, and outbound segments, so allow null for those three in `src/costs.ts` and the migration.
+Their earlier usage was never counted, so mark every usage figure as unknown. Their receipts are then partial. The blueprint requires a number for input tokens, output tokens, and outbound segments, so this takes a change in four places:
+
+1. In `src/costs.ts`, allow null for those three. In `quantityOf`, return null for the input line when the input tokens are null. In `checkUsage`, skip the comparison with cached tokens then. Don't use `?? 0` there, because it prices the unknown figure as 0 and marks the receipt complete.
+2. In `src/meter.ts`, let those three and the memory recalls start as null and stay null when more is added, as `sumKnown` does for the cache figures. In JavaScript, `null + 5` is 5, which turns an unknown figure into a count.
+3. In `src/receipts.ts`, allow null in the row type.
+4. In the migration, allow null in those three columns.
+
+The start time, the turns, and the model's time can't be null. Use the real start time if you have it, and note that the other two count from the switch.
 
 ### Conversations that never end
 
@@ -60,15 +75,17 @@ Keep a test's name when you keep its promise, so you can tell which promise each
 |---|---|
 | The four in `test/claim.test.ts` on pricing, totals, missing figures, and second receipts | Yes, with your own conversations. Work out the expected totals by hand. |
 | "changes the estimate under another price list version without rewriting a receipt" | It checks two promises: re-pricing, and that a receipt can't change. If you leave out re-pricing, keep the second under a new name. |
-| The meter and price list tests in `test/units.test.ts` | Yes, for the parts you kept |
+| The meter and price list tests in `test/units.test.ts` | Yes, for the parts you kept. Change the dates in the version test to match your price list. |
 | The usage report and local conversation tests in `test/units.test.ts` | No. They test the demonstration, and the file imports it, so copy the tests you need one at a time. |
+
+`test/claim.test.ts` opens its database with `local/database.ts` and reads `fixtures/recorded-conversations.json`. On D1, copy `local/database.ts` and install `miniflare`. On another database, write your own `openDatabase` that runs the migration.
 
 Then add tests for what's new in your project:
 
 - The figures survive two separate requests, and closing and reopening the database.
 - Two overlapping texts lose no usage.
 - If the receipt can't be saved, nothing else is.
-- A conversation that was already open gets a partial receipt.
+- A conversation that was already open gets a partial receipt, and its input, output, and outbound lines each say `not_measured`.
 
 ## Check that the promise came across
 
