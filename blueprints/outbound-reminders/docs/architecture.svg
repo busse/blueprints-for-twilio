@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 530" width="760" height="530" role="img" aria-labelledby="reminders-architecture-title reminders-architecture-desc">
+  <title id="reminders-architecture-title">How a reminder becomes a call in the outbound reminders blueprint</title>
+  <desc id="reminders-architecture-desc">The reminders job, a cron on a Cloudflare Worker that runs every minute, asks the Postgres function reminders_release which reminders may go. Postgres checks consent, opt-outs, the fixed contact hours, and the business's quiet hours, and releases each reminder once. The job asks Twilio Programmable Voice, through the Call resource, to place a call from the business's number, and Twilio rings the customer. When the customer answers, Twilio sends a signed webhook to the Worker's outbound call routes, which hand the call to the call object, a Durable Object for each call. The call object and the customer talk through Twilio Conversation Relay. The call object handles a request to stop and the identity check in code, then rescheduling. Only after the call records the customer's yes does it reach reminder_visit, open_times, and appointment_reschedule, which books only an open time.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="760" height="530" rx="12"/>
+  <rect class="region" x="16" y="16" width="250" height="336" rx="10"/>
+  <text x="28" y="35" text-anchor="start" class="small muted t">Cloudflare Workers</text>
+  <rect class="region" x="320" y="16" width="220" height="336" rx="10"/>
+  <text x="332" y="35" text-anchor="start" class="small muted t">Twilio</text>
+  <rect class="region" x="16" y="372" width="728" height="118" rx="10"/>
+  <text x="732" y="391" text-anchor="end" class="small muted t">Supabase Postgres</text>
+  <rect class="code" x="32" y="46" width="218" height="56" rx="6"/>
+  <text x="141" y="70" text-anchor="middle" class="t ink">Reminders job</text>
+  <text x="141" y="89" text-anchor="middle" class="s muted">cron, every minute</text>
+  <rect class="code" x="32" y="160" width="218" height="64" rx="6"/>
+  <text x="141" y="188" text-anchor="middle" class="t ink">Outbound call routes</text>
+  <text x="141" y="207" text-anchor="middle" class="s muted">signature, then the call</text>
+  <rect class="code" x="32" y="250" width="218" height="88" rx="6"/>
+  <text x="141" y="272" text-anchor="middle" class="t ink">Call object</text>
+  <text x="141" y="291" text-anchor="middle" class="s muted">one per call: stop and</text>
+  <text x="141" y="309" text-anchor="middle" class="s muted">identity check in code,</text>
+  <text x="141" y="327" text-anchor="middle" class="s muted">then rescheduling</text>
+  <path class="twilio" d="M345,46 H515 L524,55 V93 L515,102 H345 L336,93 V55 Z"/>
+  <text x="430" y="70" text-anchor="middle" class="t ink">Twilio Programmable</text>
+  <text x="430" y="88" text-anchor="middle" class="t ink">Voice</text>
+  <path class="twilio" d="M345,266 H515 L524,275 V313 L515,322 H345 L336,313 V275 Z"/>
+  <text x="430" y="290" text-anchor="middle" class="t ink">Twilio Conversation</text>
+  <text x="430" y="308" text-anchor="middle" class="t ink">Relay</text>
+  <rect class="person" x="604" y="156" width="140" height="56" rx="24"/><circle class="person-glyph" cx="624" cy="178" r="4.5"/><path class="person-glyph" d="M616,193 a8,8 0 0 1 16,0 Z"/>
+  <text x="688" y="189" text-anchor="middle" class="t ink">Customer</text>
+  <path class="database" d="M32,407 V469 A150,7 0 0 0 332,469 V407 A150,7 0 0 0 32,407 Z"/><path class="database" d="M32,407 A150,7 0 0 0 332,407"/>
+  <text x="182" y="436.5" text-anchor="middle" class="t ink">reminders_release</text>
+  <text x="182" y="455.5" text-anchor="middle" class="s muted">consent, opt-out, contact and quiet hours</text>
+  <path class="database" d="M360,407 V469 A185,7 0 0 0 730,469 V407 A185,7 0 0 0 360,407 Z"/><path class="database" d="M360,407 A185,7 0 0 0 730,407"/>
+  <text x="545" y="436.5" text-anchor="middle" class="t ink">Only after the yes</text>
+  <text x="545" y="455.5" text-anchor="middle" class="s muted">reminder_visit, open_times, appointment_reschedule</text>
+  <path class="line" d="M250,74 L334,74" marker-end="url(#head)"/>
+  <text x="293" y="66" text-anchor="middle" class="small ink halo">call</text>
+  <path class="line" d="M32,74 L24,74 L24,380 L60,380 L60,398" marker-end="url(#head)"/>
+  <text x="34" y="136" text-anchor="start" class="small muted">which may go?</text>
+  <path class="line" d="M524,74 L674,74 L674,154" marker-end="url(#head)"/>
+  <text x="599" y="66" text-anchor="middle" class="s ink halo">Rings</text>
+  <path class="line" d="M430,102 L430,132 L141,132 L141,158" marker-end="url(#head)"/>
+  <text x="200" y="126" text-anchor="middle" class="s ink halo">Answered, signed</text>
+  <path class="line" d="M141,224 L141,248" marker-end="url(#head)"/>
+  <path class="line" d="M250,294 L334,294" marker-end="url(#head)" marker-start="url(#head)"/>
+  <path class="line" d="M524,294 L674,294 L674,214" marker-end="url(#head)" marker-start="url(#head)"/>
+  <text x="599" y="286" text-anchor="middle" class="s ink halo">Speech</text>
+  <path class="line" d="M200,338 L200,362 L545,362 L545,398" marker-end="url(#head)"/>
+  <rect class="person" x="16" y="501" width="26" height="16" rx="8"/>
+  <text x="49" y="514" text-anchor="start" class="small ink">Person</text>
+  <path class="twilio" d="M122,500 H130 L139,509 V509 L130,518 H122 L113,509 V509 Z"/>
+  <text x="146" y="514" text-anchor="start" class="small ink">Twilio product</text>
+  <rect class="code" x="266" y="500" width="26" height="18" rx="6"/>
+  <text x="299" y="514" text-anchor="start" class="small ink">Our code</text>
+  <path class="database" d="M377,507 V511 A13,7 0 0 0 403,511 V507 A13,7 0 0 0 377,507 Z"/><path class="database" d="M377,507 A13,7 0 0 0 403,507"/>
+  <text x="410" y="514" text-anchor="start" class="small ink">Database</text>
+</svg>

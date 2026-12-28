@@ -1,0 +1,25 @@
+{
+  "id": "outbound-yes-but-later",
+  "description": "A reminder call: a yes that asks for a later time is a request, so nothing is confirmed.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, this is Avery.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yes, but can it be later?",
+      "expect": {
+        "toolsNotRun": ["confirm_appointment"],
+        "writes": 0,
+        "appointment": { "status": "scheduled", "startsLocal": "2026-12-16T10:00" },
+        "outcome": ["clarifying"],
+        "handoff": null
+      }
+    }
+  ]
+}

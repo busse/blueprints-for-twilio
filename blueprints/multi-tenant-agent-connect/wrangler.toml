@@ -1,0 +1,22 @@
+name = "multi-tenant-agent-connect"
+main = "src/worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+# No routes, custom domains, or account id. This file is the deployable
+# Worker. The fake-backed local path uses fakes/wrangler.toml instead.
+
+# Public values only. Every firm's number, configuration id, and agent
+# account, and the Twilio and Supabase credentials, go in Worker secrets
+# (see README.md). There is no default firm.
+[vars]
+# The Agent Connect SDK sends usage telemetry unless this is "true". The
+# Worker refuses to build an Agent Connect instance without it.
+TAC_ANALYTICS_DISABLED = "true"
+
+[alias]
+# The bundler picks pino's browser build, which has no pino.symbols. The SDK
+# reads pino.symbols.hooksSym when it builds an API client, so TAC.create()
+# fails without the Node build, which loads under nodejs_compat.
+"pino" = "./node_modules/pino/pino.js"

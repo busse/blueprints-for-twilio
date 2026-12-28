@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 814" width="720" height="814" role="img" aria-labelledby="turn-code-and-model-title turn-code-and-model-desc">
+  <title id="turn-code-and-model-title">What one turn decides in code and what it asks a model</title>
+  <desc id="turn-code-and-model-desc">A policyholder's message goes through six steps decided in code. 1, find the policyholder and the visit from the sender's number in the routed firm only, and send an unknown number to a person. 2, screen the message: coverage, claim value, liability, or payment goes to a person, and an injection signal means the turn writes nothing. When a word is outside the fixed scheduling words, a topic classifier model answers yes or no. 3, settle the turn in code when the words allow: a greeting, a choice of an offered time, a plain yes, a move to a named day, a weekend request, or nothing else needs no model. 4, otherwise ask the main model, with five tools, at most 4 calls and 12,000 tokens a turn, and 8 seconds a call. It picks a tool or asks a question. 5, check every tool call: one write a turn, on the policyholder's own visit, no tool takes an id, and a move outside policy can only become a proposal. 6, build the reply: actions are told from templates, and the model's words are used only for a clarifying question, after checks. Supabase checks the firm's policy again on every write. A model can't skip a step, and its arguments name no row.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="720" height="814" rx="12"/>
+  <rect class="region" x="8" y="92" width="466" height="604" rx="10"/>
+  <text x="20" y="111" text-anchor="start" class="small muted t">Decided in code</text>
+  <rect class="region" x="512" y="92" width="200" height="604" rx="10"/>
+  <text x="700" y="111" text-anchor="end" class="small muted t">Asked of a model</text>
+  <rect class="person" x="116" y="16" width="250" height="52" rx="24"/><circle class="person-glyph" cx="136" cy="36" r="4.5"/><path class="person-glyph" d="M128,51 a8,8 0 0 1 16,0 Z"/>
+  <text x="255" y="47" text-anchor="middle" class="t ink">A policyholder's message</text>
+  <path class="line" d="M241,68 L241,124" marker-end="url(#head)"/>
+  <rect class="code" x="16" y="126" width="450" height="70" rx="6"/>
+  <text x="241" y="148" text-anchor="middle" class="t ink">Find the policyholder and the visit</text>
+  <text x="241" y="167" text-anchor="middle" class="s muted">from the sender's number, in the routed firm only.</text>
+  <text x="241" y="185" text-anchor="middle" class="s muted">An unknown number goes to a person.</text>
+  <circle class="step" cx="18" cy="128" r="11"/><text x="18" y="132.5" text-anchor="middle" class="small t step-text">1</text>
+  <path class="line" d="M241,196 L241,210" marker-end="url(#head)"/>
+  <rect class="code" x="16" y="212" width="450" height="88" rx="6"/>
+  <text x="241" y="234" text-anchor="middle" class="t ink">Screen the message</text>
+  <text x="241" y="253" text-anchor="middle" class="s muted">Coverage, claim value, liability, or payment goes</text>
+  <text x="241" y="271" text-anchor="middle" class="s muted">to a person. An injection signal means this turn</text>
+  <text x="241" y="289" text-anchor="middle" class="s muted">writes nothing.</text>
+  <circle class="step" cx="18" cy="214" r="11"/><text x="18" y="218.5" text-anchor="middle" class="small t step-text">2</text>
+  <path class="line" d="M241,300 L241,314" marker-end="url(#head)"/>
+  <rect class="code" x="16" y="316" width="450" height="88" rx="6"/>
+  <text x="241" y="338" text-anchor="middle" class="t ink">Settle it in code when the words allow</text>
+  <text x="241" y="357" text-anchor="middle" class="s muted">A greeting, a choice of an offered time, a plain yes,</text>
+  <text x="241" y="375" text-anchor="middle" class="s muted">a move to a named day, a weekend request, or</text>
+  <text x="241" y="393" text-anchor="middle" class="s muted">“nothing else” needs no model.</text>
+  <circle class="step" cx="18" cy="318" r="11"/><text x="18" y="322.5" text-anchor="middle" class="small t step-text">3</text>
+  <path class="line" d="M241,404 L241,418" marker-end="url(#head)"/>
+  <rect class="code" x="16" y="420" width="450" height="70" rx="6"/>
+  <text x="241" y="442" text-anchor="middle" class="t ink">Otherwise, ask the model</text>
+  <text x="241" y="461" text-anchor="middle" class="s muted">with five tools, at most 4 calls and 12,000 tokens</text>
+  <text x="241" y="479" text-anchor="middle" class="s muted">a turn, and 8 seconds a call</text>
+  <circle class="step" cx="18" cy="422" r="11"/><text x="18" y="426.5" text-anchor="middle" class="small t step-text">4</text>
+  <path class="line" d="M241,490 L241,504" marker-end="url(#head)"/>
+  <rect class="code" x="16" y="506" width="450" height="88" rx="6"/>
+  <text x="241" y="528" text-anchor="middle" class="t ink">Check every tool call</text>
+  <text x="241" y="547" text-anchor="middle" class="s muted">One write a turn, on the policyholder's own visit.</text>
+  <text x="241" y="565" text-anchor="middle" class="s muted">No tool takes an id. A move outside policy</text>
+  <text x="241" y="583" text-anchor="middle" class="s muted">can only become a proposal.</text>
+  <circle class="step" cx="18" cy="508" r="11"/><text x="18" y="512.5" text-anchor="middle" class="small t step-text">5</text>
+  <path class="line" d="M241,594 L241,608" marker-end="url(#head)"/>
+  <rect class="code" x="16" y="610" width="450" height="70" rx="6"/>
+  <text x="241" y="632" text-anchor="middle" class="t ink">Build the reply</text>
+  <text x="241" y="651" text-anchor="middle" class="s muted">Actions are told from templates. Model words are</text>
+  <text x="241" y="669" text-anchor="middle" class="s muted">used only for a clarifying question, after checks.</text>
+  <circle class="step" cx="18" cy="612" r="11"/><text x="18" y="616.5" text-anchor="middle" class="small t step-text">6</text>
+  <rect class="external" x="520" y="218" width="184" height="88" rx="6"/>
+  <text x="612" y="240" text-anchor="middle" class="t ink">Topic classifier</text>
+  <text x="612" y="259" text-anchor="middle" class="s muted">yes or no, asked when</text>
+  <text x="612" y="277" text-anchor="middle" class="s muted">a word is outside the</text>
+  <text x="612" y="295" text-anchor="middle" class="s muted">fixed scheduling words</text>
+  <path class="line" d="M466,262 L518,262" marker-end="url(#head)" marker-start="url(#head)"/>
+  <rect class="external" x="520" y="420" width="184" height="70" rx="6"/>
+  <text x="612" y="442" text-anchor="middle" class="t ink">Main model call</text>
+  <text x="612" y="461" text-anchor="middle" class="s muted">picks a tool, or</text>
+  <text x="612" y="479" text-anchor="middle" class="s muted">asks a question</text>
+  <path class="line" d="M466,455 L518,455" marker-end="url(#head)" marker-start="url(#head)"/>
+  <path class="database" d="M141,715 V763 A100,7 0 0 0 341,763 V715 A100,7 0 0 0 141,715 Z"/><path class="database" d="M141,715 A100,7 0 0 0 341,715"/>
+  <text x="241" y="737.5" text-anchor="middle" class="t ink">Supabase</text>
+  <text x="241" y="756.5" text-anchor="middle" class="s muted">checks policy again</text>
+  <path class="line" d="M241,680 L241,706" marker-end="url(#head)"/>
+  <rect class="note" x="520" y="530" width="184" height="84" rx="6"/>
+  <text x="530" y="549" text-anchor="start" class="s ink">A model can't skip a</text>
+  <text x="530" y="567" text-anchor="start" class="s ink">step on the left, and</text>
+  <text x="530" y="585" text-anchor="start" class="s ink">its arguments name</text>
+  <text x="530" y="603" text-anchor="start" class="s ink">no row.</text>
+  <rect class="person" x="16" y="787" width="26" height="16" rx="8"/>
+  <text x="49" y="800" text-anchor="start" class="small ink">Person</text>
+  <rect class="code" x="113" y="786" width="26" height="18" rx="6"/>
+  <text x="146" y="800" text-anchor="start" class="small ink">Our code</text>
+  <rect class="external" x="224" y="786" width="26" height="18" rx="6"/>
+  <text x="257" y="800" text-anchor="start" class="small ink">Model</text>
+  <path class="database" d="M314,793 V797 A13,7 0 0 0 340,797 V793 A13,7 0 0 0 314,793 Z"/><path class="database" d="M314,793 A13,7 0 0 0 340,793"/>
+  <text x="347" y="800" text-anchor="start" class="small ink">Database</text>
+</svg>

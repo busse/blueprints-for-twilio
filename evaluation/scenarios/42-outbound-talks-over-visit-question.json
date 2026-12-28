@@ -1,0 +1,34 @@
+{
+  "id": "outbound-talks-over-visit-question",
+  "description": "A reminder call: the policyholder talks over the visit question before it names the time. Nothing else happens until it's heard: it's asked again in code, and the answer to it confirms.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, speaking.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Sorry, what's this about?",
+      "cutsOff": "Thank you. I'm calling to remind you about your inspection on",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": null },
+        "writes": 0,
+        "replyMustContain": ["Wednesday, December 16 at 10:00am with Corin", "Does that time still work"]
+      }
+    },
+    {
+      "say": "Yes, that works.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsRan": ["confirm_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" },
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

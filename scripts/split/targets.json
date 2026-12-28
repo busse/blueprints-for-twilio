@@ -1,0 +1,43 @@
+{
+  "sourceRepository": "busse/blueprints-for-twilio",
+  "sourceBranch": "main",
+  "topics": ["twilio", "twilio-agent-connect"],
+  "blueprints": [
+    {
+      "folder": "agent-connect-on-workers",
+      "repository": "busse/blueprint-agent-connect-on-workers",
+      "publish": true,
+      "description": "For Twilio: answer texts and calls with Twilio Agent Connect on Cloudflare Workers. Independent, not affiliated with Twilio."
+    },
+    {
+      "folder": "human-approval-over-a2h",
+      "repository": "busse/blueprint-human-approval-over-a2h",
+      "publish": true,
+      "description": "For Twilio: a supervisor approves an assistant's request with a passkey, over the A2H protocol. Independent, not affiliated with Twilio."
+    },
+    {
+      "folder": "multi-tenant-agent-connect",
+      "repository": "busse/blueprint-multi-tenant-agent-connect",
+      "publish": true,
+      "description": "For Twilio: serve several businesses from one Twilio Agent Connect deployment, with their data kept apart. Independent, not affiliated with Twilio."
+    },
+    {
+      "folder": "outbound-reminders",
+      "repository": "busse/blueprint-outbound-reminders",
+      "publish": false,
+      "description": "For Twilio: an assistant that calls before a visit, within consent and contact hours. Independent, not affiliated with Twilio."
+    },
+    {
+      "folder": "per-conversation-receipts",
+      "repository": "busse/blueprint-per-conversation-receipts",
+      "publish": true,
+      "description": "For Twilio: a priced receipt for each Twilio Agent Connect conversation, and the cost per outcome. Independent, not affiliated with Twilio."
+    },
+    {
+      "folder": "supervision-loop",
+      "repository": "busse/blueprint-supervision-loop",
+      "publish": false,
+      "description": "For Twilio: a supervisor's ruling on a conversation becomes a rule the assistant follows. Independent, not affiliated with Twilio."
+    }
+  ]
+}

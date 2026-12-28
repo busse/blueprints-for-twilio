@@ -1,0 +1,28 @@
+{
+  "name": "blueprints-for-twilio-site",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Static documentation site for Blueprints for Twilio and the working demo",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev --port 4321",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview --port 4321",
+    "typecheck": "tsc --noEmit",
+    "check:links": "node scripts/check-links.ts",
+    "test": "node --test test/built-pages.test.ts test/forbidden-strings.test.ts test/blueprint-pages.test.ts test/repository-links.test.ts test/ai-tools.test.ts",
+    "check": "npm run typecheck && npm run check:links && npm test"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3"
+  }
+}

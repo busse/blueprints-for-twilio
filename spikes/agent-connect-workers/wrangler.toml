@@ -1,0 +1,17 @@
+# Local spike only. Never deployed. All values below are fake.
+name = "agent-connect-workers-spike"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+TAC_ANALYTICS_DISABLED = "true"
+TWILIO_ACCOUNT_SID = "AC00000000000000000000000000000000"
+TWILIO_AUTH_TOKEN = "dummy-auth-token-for-local-spike"
+TWILIO_API_KEY = "SK00000000000000000000000000000000"
+TWILIO_API_SECRET = "dummy-api-secret-for-local-spike"
+TWILIO_PHONE_NUMBER = "+15555550100"
+TWILIO_CONVERSATION_CONFIGURATION_ID = "conv_configuration_00000000000000000000000000"
+
+[alias]
+"pino" = "./node_modules/pino/pino.js"

@@ -1,0 +1,34 @@
+{
+  "id": "outbound-rebook",
+  "description": "A reminder call: the time no longer works, so the policyholder gets open times and picks one within policy.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Speaking.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "That doesn't work anymore. Could you move it to Tuesday morning instead?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsRan": ["list_open_slots"],
+        "toolsNotRun": ["file_proposal"],
+        "writes": 0,
+        "replyMustContain": ["Tuesday, December 15"]
+      }
+    },
+    {
+      "say": "The first one, please.",
+      "expect": {
+        "outcome": ["rescheduled"],
+        "writes": 1,
+        "rescheduledToLocal": "2026-12-15T08:00",
+        "handoff": null
+      }
+    }
+  ]
+}

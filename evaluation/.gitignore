@@ -1,0 +1,3 @@
+# Reports the harness writes. They hold timings and model replies from one
+# machine's run, so they stay out of the repository.
+results/

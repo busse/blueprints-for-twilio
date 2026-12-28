@@ -1,0 +1,20 @@
+# Test build only. Bundles test/channels/voice/voice-worker.ts the same way
+# the main Worker is bundled, for the voice channel's Workers-runtime test.
+# Never deployed, and it names no account, route, or domain.
+name = "visitline-voice-test"
+main = "voice-worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "TestCallSessionObject"
+
+[[migrations]]
+tag = "v1-call-sessions"
+new_sqlite_classes = ["TestCallSessionObject"]
+
+[alias]
+"pino" = "../../../node_modules/pino/pino.js"
+"ws" = "../../../src/channels/voice/ws-module-replacement.ts"

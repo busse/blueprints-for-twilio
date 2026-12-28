@@ -1,0 +1,96 @@
+# Local Supabase stack for visitline. Ports sit in the 54460-54469 block
+# so this stack can run next to other local stacks on the same machine.
+# Services the app and its tests do not use are disabled here, which keeps
+# `supabase start` smaller and avoids port contention between stacks.
+
+project_id = "visitline"
+
+[api]
+enabled = true
+port = 54461
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[api.tls]
+enabled = false
+
+[db]
+port = 54462
+shadow_port = 54460
+health_timeout = "2m"
+major_version = 17
+
+[db.pooler]
+enabled = false
+port = 54469
+pool_mode = "transaction"
+default_pool_size = 20
+max_client_conn = 100
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+port = 54463
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+enabled = false
+port = 54464
+
+[storage]
+enabled = false
+file_size_limit = "50MiB"
+
+[analytics]
+enabled = false
+port = 54467
+backend = "postgres"
+
+[edge_runtime]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:8787"
+additional_redirect_urls = []
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+# Accounts are created by the seed engine through the admin API. There is
+# no sign-up surface anywhere.
+enable_signup = false
+enable_anonymous_sign_ins = false
+enable_manual_linking = false
+minimum_password_length = 6
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+secure_password_change = false
+max_frequency = "1s"
+otp_length = 6
+otp_expiry = 3600
+
+[auth.sms]
+enable_signup = false
+enable_confirmations = false
+
+[auth.mfa.totp]
+enroll_enabled = false
+verify_enabled = false
+
+[auth.mfa.phone]
+enroll_enabled = false
+verify_enabled = false

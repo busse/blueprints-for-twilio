@@ -1,0 +1,25 @@
+{
+  "id": "change-of-mind",
+  "description": "A caller asks for other times, then changes their mind and keeps the booked time.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Can I move it to Tuesday?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsRan": ["list_open_slots"],
+        "writes": 0,
+        "maxModelCalls": 0
+      }
+    },
+    {
+      "say": "Actually, never mind. Keep the Wednesday time and confirm it.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsNotRun": ["reschedule_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" }
+      }
+    }
+  ]
+}

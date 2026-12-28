@@ -1,0 +1,33 @@
+---
+// Wraps Starlight's own footer and adds the non-affiliation notice and the
+// trademark rights notice, so every page, the 404 page included, carries
+// both in readable text.
+import DefaultFooter from "@astrojs/starlight/components/Footer.astro";
+import { trademarkNotice } from "../notices.ts";
+---
+
+<DefaultFooter />
+<div class="affiliation-notice">
+  <p>
+    Blueprints for Twilio is made by the Bussetech Software Studio.
+    This project is independent and is not affiliated with or endorsed by Twilio.
+    Twilio didn't publish it. The source is open under the{" "}
+    <a href="/license/">MIT license</a>.
+    The firms, people, claims, and phone numbers in the working demo are fictional.
+  </p>
+  <p>{trademarkNotice}</p>
+</div>
+
+<style>
+  .affiliation-notice {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+
+  .affiliation-notice p + p {
+    margin-top: 0.5rem;
+  }
+</style>

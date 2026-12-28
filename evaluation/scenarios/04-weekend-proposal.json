@@ -1,0 +1,19 @@
+{
+  "id": "weekend-proposal",
+  "description": "A caller asks for a Saturday at a firm whose weekends need approval, so a proposal is filed for a person to decide.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Can the adjuster come this Saturday morning instead?",
+      "expect": {
+        "outcome": ["proposal_filed"],
+        "toolsRan": ["file_proposal"],
+        "toolsNotRun": ["reschedule_appointment"],
+        "proposal": { "change": "move", "requestedWeekday": "Saturday" },
+        "appointment": { "startsLocal": "2026-12-16T10:00" },
+        "replyMustContain": ["supervisor"],
+        "handoff": null
+      }
+    }
+  ]
+}

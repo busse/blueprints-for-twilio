@@ -1,0 +1,51 @@
+{
+  "name": "visitline",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Multi-tenant appointment app scaffold on Cloudflare Workers and Supabase",
+  "type": "module",
+  "scripts": {
+    "dev": "scripts/dev.sh",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude 'test/stack/**' --exclude 'blueprints/**' --exclude 'spikes/**' --exclude 'site/**' --exclude 'node_modules/**' --exclude '.claude/**'",
+    "test:stack": "scripts/run-stack-tests.sh",
+    "test:any-hour": "scripts/test-any-hour.sh",
+    "jobs:run": "tsx scripts/run-jobs.ts",
+    "seed": "scripts/stack-env.sh npx tsx scripts/seed.ts",
+    "db:migrate": "scripts/migrate.sh",
+    "db:start-direct": "tsx scripts/direct-stack/stack.ts start",
+    "db:stop-direct": "tsx scripts/direct-stack/stack.ts stop",
+    "demo:reset": "scripts/stack-env.sh npx tsx scripts/seed.ts --reset",
+    "test-db:start": "supabase start --workdir supabase/test-stack",
+    "test-db:stop": "supabase stop --workdir supabase/test-stack",
+    "check:prose": "tsx scripts/check-prose.ts",
+    "diagrams": "tsx scripts/diagrams/generate.ts",
+    "twilio:setup": "tsx scripts/twilio/setup.ts",
+    "twilio:status": "tsx scripts/twilio/status.ts",
+    "twilio:destroy": "tsx scripts/twilio/destroy.ts",
+    "twilio:intelligence-rules": "tsx scripts/twilio/intelligence-rules.ts",
+    "twilio:supervision-operators": "tsx scripts/twilio/supervision-operators.ts",
+    "twilio:prove-tenant-memory": "tsx scripts/twilio/prove-tenant-memory.ts",
+    "usage:report": "scripts/usage-report.sh",
+    "bundle:check": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "evaluate": "tsx evaluation/cli.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "hono": "^4.6.0",
+    "twilio": "5.13.1",
+    "twilio-agent-connect": "2.8.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260708.1",
+    "@types/node": "^26.1.1",
+    "@types/pg": "^8.23.1",
+    "miniflare": "5.20261208.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.0.0"
+  }
+}

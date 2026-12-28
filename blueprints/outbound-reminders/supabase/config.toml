@@ -1,0 +1,63 @@
+# Local Supabase stack for this blueprint. It has its own project id and its
+# own ports, 54480-54489, so it runs next to any other local stack on the
+# same machine without touching it. Services the blueprint doesn't use are
+# off, which keeps `supabase start` small. There is no sign-in: the Worker
+# reaches the database through the REST API with the service role key.
+
+project_id = "outbound-reminders"
+
+[api]
+enabled = true
+port = 54481
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 100
+
+[api.tls]
+enabled = false
+
+[db]
+port = 54482
+shadow_port = 54480
+health_timeout = "2m"
+major_version = 17
+
+[db.pooler]
+enabled = false
+port = 54489
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+port = 54483
+
+[local_smtp]
+enabled = false
+port = 54484
+
+[storage]
+enabled = false
+
+[analytics]
+enabled = false
+port = 54487
+
+[edge_runtime]
+enabled = false
+
+# Nobody signs in. The reminders job and the call both use the service role
+# key, which the stack issues while auth is on. Sign-up stays off.
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:8792"
+enable_signup = false
+enable_anonymous_sign_ins = false

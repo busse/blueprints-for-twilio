@@ -1,0 +1,20 @@
+# The Worker for make dev. It bundles the same src/worker.ts as the
+# deployable wrangler.toml, with the fictional local environment below.
+# Never deployed, and it names no account, route, or domain. make dev passes
+# the local stack's anon key with --var. These values match localBindings()
+# in fakes/values.ts, and test/units.test.ts checks that they do.
+name = "supervision-loop-local"
+main = "../src/worker.ts"
+compatibility_date = "2026-07-01"
+send_metrics = false
+
+[vars]
+FIRM_SLUGS = "quarrystone,cobalt-fen"
+SUPABASE_URL = "http://127.0.0.1:54501"
+TWILIO_WEBHOOK_SIGNING_KEY_ID = "webhooks_sharedkey_00000000000000000000000000"
+TWILIO_WEBHOOK_SIGNING_SECRET = "fake-signing-secret-for-the-local-path"
+PUBLIC_DOMAIN = "supervision-tunnel.example.com"
+AGENT_ACCOUNT_EMAIL_QUARRYSTONE = "assistant@quarrystone.example"
+AGENT_ACCOUNT_PASSWORD_QUARRYSTONE = "local-only-quarrystone-agent"
+AGENT_ACCOUNT_EMAIL_COBALT_FEN = "assistant@cobalt-fen.example"
+AGENT_ACCOUNT_PASSWORD_COBALT_FEN = "local-only-cobalt-fen-agent"

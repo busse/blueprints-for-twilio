@@ -1,0 +1,5 @@
+# Search engines and AI tools may read every page. AI tools can start at /llms.txt.
+User-agent: *
+Allow: /
+
+Sitemap: https://blueprints.chrisbusse.com/sitemap-index.xml

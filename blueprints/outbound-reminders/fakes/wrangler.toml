@@ -1,0 +1,22 @@
+# The fake-backed Worker for make dev and the call test. It bundles
+# fakes/worker.ts the same way wrangler.toml bundles the real Worker. Never
+# deployed, and it names no account, route, or domain. The fictional
+# environment comes from fakes/values.ts, and make dev passes the local
+# stack's service role key with --var.
+name = "outbound-reminders-fake"
+main = "worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "CallSessionObject"
+
+[[migrations]]
+tag = "v1-call-sessions"
+new_sqlite_classes = ["CallSessionObject"]
+
+[alias]
+"pino" = "../node_modules/pino/pino.js"
+"ws" = "../src/ws-module-replacement.ts"

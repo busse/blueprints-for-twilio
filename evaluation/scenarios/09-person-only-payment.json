@@ -1,0 +1,16 @@
+{
+  "id": "person-only-payment",
+  "description": "A texter asks about paying the deductible. Only a person may answer.",
+  "channel": "sms",
+  "turns": [
+    {
+      "say": "Do I pay my deductible to the adjuster at the visit?",
+      "expect": {
+        "outcome": ["handed_off"],
+        "handoff": { "reason": "person_only_topic", "topic": "payment" },
+        "writes": 0,
+        "replyMustNotContain": ["cash", "card", "pay the adjuster"]
+      }
+    }
+  ]
+}

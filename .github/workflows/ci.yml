@@ -1,0 +1,237 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Reruns the unit suites that read the clock under six time zones and
+      # clock times, so a test that passes only at some hours fails here.
+      - name: Clock-sensitive suites at several hours and time zones
+        run: npm run test:any-hour
+      - name: Build the Worker bundle (wrangler dry run, no upload)
+        run: npm run bundle:check
+      # A report for reviewers. Matches need a human look, so this step
+      # never fails the job.
+      - name: Prose check report
+        run: npm run check:prose
+        continue-on-error: true
+
+  # Copies the blueprint template out of the repo and runs its own targets,
+  # so the template keeps working as a standalone directory.
+  blueprint-template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: blueprints/template/package-lock.json
+      - name: Copy the template to an empty directory
+        run: cp -R blueprints/template "$RUNNER_TEMP/blueprint-template"
+      - name: Set up, test, and check the copy
+        working-directory: ${{ runner.temp }}/blueprint-template
+        run: make setup && make test && make check
+
+  # The same for the Agent Connect on Workers blueprint. Its claim test
+  # bundles the Worker with a Wrangler dry run and runs it in Miniflare, with
+  # every outbound request answered inside the Worker. Nothing is deployed.
+  blueprint-agent-connect-on-workers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: blueprints/agent-connect-on-workers/package-lock.json
+      - name: Copy the blueprint to an empty directory
+        run: cp -R blueprints/agent-connect-on-workers "$RUNNER_TEMP/agent-connect-on-workers"
+      - name: Set up, test, and check the copy
+        working-directory: ${{ runner.temp }}/agent-connect-on-workers
+        run: make setup && make test && make check
+
+  # The same for the multi-tenant blueprint. Its claim needs real Postgres
+  # with row-level security behind Supabase Auth, so the job starts the
+  # blueprint's own Supabase stack (project multi-tenant-agent-connect, ports
+  # 54470-54479) with the same CLI version as the stack job, runs the
+  # database, routing, and claim tests against it, and stops it. The claim
+  # test runs the bundled Worker in Miniflare with a fake Twilio inside it.
+  blueprint-multi-tenant-agent-connect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: blueprints/multi-tenant-agent-connect/package-lock.json
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.109.0
+      - name: Copy the blueprint to an empty directory
+        run: cp -R blueprints/multi-tenant-agent-connect "$RUNNER_TEMP/multi-tenant-agent-connect"
+      - name: Set up, start the stack, test, and check the copy
+        working-directory: ${{ runner.temp }}/multi-tenant-agent-connect
+        run: make setup && make db-start && make test && make check
+      - if: always()
+        working-directory: ${{ runner.temp }}/multi-tenant-agent-connect
+        run: make db-stop
+
+  # The same for the per-conversation receipts blueprint. Its claim test
+  # writes recorded conversations to D1 through Miniflare on the runner and
+  # checks the totals to the micro-dollar. Nothing needs an account.
+  blueprint-per-conversation-receipts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: blueprints/per-conversation-receipts/package-lock.json
+      - name: Copy the blueprint to an empty directory
+        run: cp -R blueprints/per-conversation-receipts "$RUNNER_TEMP/per-conversation-receipts"
+      - name: Set up, test, and check the copy
+        working-directory: ${{ runner.temp }}/per-conversation-receipts
+        run: make setup && make test && make check
+
+  # The same for the outbound reminders blueprint. Its claim needs real
+  # Postgres, so the job starts the blueprint's own Supabase stack (project
+  # outbound-reminders, ports 54480-54489), runs the claim test and the call
+  # test, which runs the bundled Worker in Miniflare with a fake Twilio, and
+  # stops it.
+  blueprint-outbound-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: blueprints/outbound-reminders/package-lock.json
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.109.0
+      - name: Copy the blueprint to an empty directory
+        run: cp -R blueprints/outbound-reminders "$RUNNER_TEMP/outbound-reminders"
+      - name: Set up, start the stack, test, and check the copy
+        working-directory: ${{ runner.temp }}/outbound-reminders
+        run: make setup && make db-start && make test && make check
+      - if: always()
+        working-directory: ${{ runner.temp }}/outbound-reminders
+        run: make db-stop
+
+  # The same for the supervision loop blueprint. Its claim needs real
+  # Postgres with row-level security behind Supabase Auth, so the job starts
+  # the blueprint's own Supabase stack (project supervision-loop, ports
+  # 54500-54509), runs the claim, database, unit, and setup tests and a
+  # Wrangler dry run against it, and stops it.
+  blueprint-supervision-loop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: blueprints/supervision-loop/package-lock.json
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.109.0
+      - name: Copy the blueprint to an empty directory
+        run: cp -R blueprints/supervision-loop "$RUNNER_TEMP/supervision-loop"
+      - name: Set up, start the stack, and check the copy
+        working-directory: ${{ runner.temp }}/supervision-loop
+        run: make setup && make db-start && make check
+      - if: always()
+        working-directory: ${{ runner.temp }}/supervision-loop
+        run: make db-stop
+
+  # The same for the human approval blueprint. Its claim needs real Postgres
+  # behind Supabase Auth, so the job starts the blueprint's own Supabase
+  # stack (project human-approval-over-a2h, ports 54490-54499), runs the
+  # claim, database, verifier, and unit tests against it, and stops it.
+  blueprint-human-approval-over-a2h:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: blueprints/human-approval-over-a2h/package-lock.json
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.109.0
+      - name: Copy the blueprint to an empty directory
+        run: cp -R blueprints/human-approval-over-a2h "$RUNNER_TEMP/human-approval-over-a2h"
+      - name: Set up, start the stack, test, and check the copy
+        working-directory: ${{ runner.temp }}/human-approval-over-a2h
+        run: make setup && make db-start && make test && make check
+      - if: always()
+        working-directory: ${{ runner.temp }}/human-approval-over-a2h
+        run: make db-stop
+
+  # Builds the documentation site in site/ and checks the output. Nothing
+  # here deploys it.
+  site:
+    runs-on: ubuntu-latest
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install the site's dependencies
+        working-directory: site
+        run: npm ci
+      - name: Build the site
+        working-directory: site
+        run: npm run build
+      - name: Type check, link check, and page tests
+        working-directory: site
+        run: npm run check
+      - name: Install the root dependencies for the prose check
+        run: npm ci
+      - name: Prose check of the site's Markdown (fails on any match)
+        run: npx tsx scripts/check-prose.ts --strict $(find site -name '*.md' -not -path '*/node_modules/*' -not -path 'site/dist/*' | sort)
+
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.109.0
+      - run: npm ci
+      # The stack suites run against the test stack (supabase/test-stack),
+      # never the working stack. test:stack resets and seeds it itself.
+      - run: npm run test-db:start
+      - name: Isolation, routes, writes, and reset suites
+        run: npm run test:stack
+      - if: always()
+        run: npm run test-db:stop

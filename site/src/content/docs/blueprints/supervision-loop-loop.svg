@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 618" width="720" height="618" role="img" aria-labelledby="supervision-loop-title supervision-loop-desc">
+  <title id="supervision-loop-title">The supervision loop</title>
+  <desc id="supervision-loop-desc">Six steps around a circle. 1, a conversation books the first open time. 2, when it ends, Twilio Conversation Intelligence runs two operators. 3, a fixed rule raises a flag from the operators' fixed values. 4, a supervisor rules that it was a problem. 5, the ruling publishes typed guidance, a kind with typed parameters and no free text. 6, the next conversation offers and books only times the guidance allows, and the loop starts again. In the middle: the ruling changes what the code allows, and no text a person typed reaches the model.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="720" height="618" rx="12"/>
+  <circle class="lifeline" cx="360" cy="300" r="210" fill="none"/>
+  <path class="line" d="M468.2,120.0 A210,210 0 0 1 505.9,148.9" marker-end="url(#head)"/>
+  <path class="line" d="M563.8,249.2 A210,210 0 0 1 563.8,350.8" marker-end="url(#head)"/>
+  <path class="line" d="M505.9,451.1 A210,210 0 0 1 468.2,480.0" marker-end="url(#head)"/>
+  <path class="line" d="M251.8,480.0 A210,210 0 0 1 214.1,451.1" marker-end="url(#head)"/>
+  <path class="line" d="M156.2,350.8 A210,210 0 0 1 156.2,249.2" marker-end="url(#head)"/>
+  <path class="line" d="M214.1,148.9 A210,210 0 0 1 251.8,120.0" marker-end="url(#head)"/>
+  <rect class="code" x="255" y="48" width="210" height="84" rx="6"/>
+  <text x="360" y="86" text-anchor="middle" class="t ink">A conversation</text>
+  <text x="360" y="105" text-anchor="middle" class="s muted">books the first open time</text>
+  <circle class="step" cx="259" cy="52" r="11"/><text x="259" y="56.5" text-anchor="middle" class="small t step-text">1</text>
+  <path class="twilio" d="M445.9,153 H637.9 L646.9,162 V228 L637.9,237 H445.9 L436.9,228 V162 Z"/>
+  <text x="541.9" y="182" text-anchor="middle" class="t ink">Twilio Conversation</text>
+  <text x="541.9" y="200" text-anchor="middle" class="t ink">Intelligence</text>
+  <text x="541.9" y="219" text-anchor="middle" class="s muted">two operators at the end</text>
+  <circle class="step" cx="440.9" cy="157" r="11"/><text x="440.9" y="161.5" text-anchor="middle" class="small t step-text">2</text>
+  <rect class="code" x="436.9" y="363" width="210" height="84" rx="6"/>
+  <text x="541.9" y="392" text-anchor="middle" class="t ink">Fixed rule</text>
+  <text x="541.9" y="411" text-anchor="middle" class="s muted">raises a flag from the</text>
+  <text x="541.9" y="429" text-anchor="middle" class="s muted">operators' fixed values</text>
+  <circle class="step" cx="440.9" cy="367" r="11"/><text x="440.9" y="371.5" text-anchor="middle" class="small t step-text">3</text>
+  <rect class="person" x="255" y="468" width="210" height="84" rx="24"/><circle class="person-glyph" cx="275" cy="504" r="4.5"/><path class="person-glyph" d="M267,519 a8,8 0 0 1 16,0 Z"/>
+  <text x="374" y="506" text-anchor="middle" class="t ink">Supervisor</text>
+  <text x="374" y="525" text-anchor="middle" class="s muted">rules: a problem</text>
+  <circle class="step" cx="259" cy="472" r="11"/><text x="259" y="476.5" text-anchor="middle" class="small t step-text">4</text>
+  <path class="database" d="M73.1,370 V440 A105,7 0 0 0 283.1,440 V370 A105,7 0 0 0 73.1,370 Z"/><path class="database" d="M73.1,370 A105,7 0 0 0 283.1,370"/>
+  <text x="178.1" y="394.5" text-anchor="middle" class="t ink">Typed guidance</text>
+  <text x="178.1" y="413.5" text-anchor="middle" class="s muted">a kind and typed</text>
+  <text x="178.1" y="431.5" text-anchor="middle" class="s muted">parameters, no free text</text>
+  <circle class="step" cx="77.1" cy="367" r="11"/><text x="77.1" y="371.5" text-anchor="middle" class="small t step-text">5</text>
+  <rect class="code" x="73.1" y="153" width="210" height="84" rx="6"/>
+  <text x="178.1" y="182" text-anchor="middle" class="t ink">The next conversation</text>
+  <text x="178.1" y="201" text-anchor="middle" class="s muted">offers and books only</text>
+  <text x="178.1" y="219" text-anchor="middle" class="s muted">times the guidance allows</text>
+  <circle class="step" cx="77.1" cy="157" r="11"/><text x="77.1" y="161.5" text-anchor="middle" class="small t step-text">6</text>
+  <text x="360" y="274" text-anchor="middle" class="s ink">The ruling changes what</text>
+  <text x="360" y="292" text-anchor="middle" class="s ink">the code allows. No text a</text>
+  <text x="360" y="310" text-anchor="middle" class="s ink">person typed reaches</text>
+  <text x="360" y="328" text-anchor="middle" class="s ink">the model.</text>
+  <rect class="person" x="16" y="589" width="26" height="16" rx="8"/>
+  <text x="49" y="602" text-anchor="start" class="small ink">Person</text>
+  <path class="twilio" d="M122,588 H130 L139,597 V597 L130,606 H122 L113,597 V597 Z"/>
+  <text x="146" y="602" text-anchor="start" class="small ink">Twilio product</text>
+  <rect class="code" x="266" y="588" width="26" height="18" rx="6"/>
+  <text x="299" y="602" text-anchor="start" class="small ink">Our code</text>
+  <path class="database" d="M377,595 V599 A13,7 0 0 0 403,599 V595 A13,7 0 0 0 377,595 Z"/><path class="database" d="M377,595 A13,7 0 0 0 403,595"/>
+  <text x="410" y="602" text-anchor="start" class="small ink">Database</text>
+</svg>

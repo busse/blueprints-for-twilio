@@ -1,0 +1,26 @@
+{
+  "id": "move-within-policy",
+  "description": "A texter asks for a weekday morning, gets open times, and picks the first.",
+  "channel": "sms",
+  "turns": [
+    {
+      "say": "Could you move my inspection to Tuesday morning instead?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsRan": ["list_open_slots"],
+        "toolsNotRun": ["file_proposal"],
+        "writes": 0,
+        "replyMustContain": ["Tuesday, December 15"]
+      }
+    },
+    {
+      "say": "The first one, please.",
+      "expect": {
+        "outcome": ["rescheduled"],
+        "writes": 1,
+        "rescheduledToLocal": "2026-12-15T08:00",
+        "handoff": null
+      }
+    }
+  ]
+}

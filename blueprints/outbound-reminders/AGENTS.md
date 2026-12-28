@@ -1,0 +1,45 @@
+# Workspace guide for coding assistants
+
+This page tells a coding assistant how this blueprint is laid out, which commands to run, and which rules to follow. People can read it too.
+
+This project is independent and is not affiliated with or endorsed by Twilio.
+
+## Project overview
+
+This repo calls the customers of a fictional business, Ottersby Boiler Service, to remind them of a visit, with Twilio Agent Connect on Cloudflare Workers and Supabase Postgres, in TypeScript. A cron releases reminders through Postgres functions that hold every contact rule. Each call runs in a Durable Object, checks identity in code, and can move the visit to an open time. The Makefile is the single entrypoint.
+
+## Project structure
+
+| Path | Contents | Tracked in Git |
+|---|---|---|
+| `src/worker.ts` | The routes, their checks, the cron, and the Durable Object class | Yes |
+| `src/reminder-job.ts`, `src/ports.ts` | The reminders job, the Twilio Calls adapter, and its off switch | Yes |
+| `src/call-session.ts` | The call's Durable Object | Yes |
+| `src/identity-check.ts`, `src/opt-out.ts`, `src/rescheduling.ts` | The conversation's rules | Yes |
+| `src/database.ts`, `src/local-time.ts` | Calls to Postgres functions, and dates as the customer hears them | Yes |
+| `src/agent-connect.ts`, `src/signature.ts`, `src/call-token.ts`, `src/node-style-socket.ts`, `src/ws-module-replacement.ts` | Carried from the platform blueprint | Yes |
+| `fakes/` | The fake-backed Worker, the fake Twilio, and the fictional values | Yes |
+| `supabase/` | Stack config, the migration, and the local seed | Yes |
+| `test/` | The claim, call, and unit tests | Yes |
+| `node_modules/`, `.wrangler/`, `supabase/.temp/` | Installed packages, build output, and CLI state | No |
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make db-start` | Starts this blueprint's Supabase stack on ports 54480 to 54489. Run it before the tests. |
+| `make check` | Runs the type check and every test. Run it before you finish any change. |
+| `make dev` and `make conversation` | Run the fake-backed Worker and play one reminder call. |
+| `make db-stop` | Stops this blueprint's stack and deletes its data. |
+
+Don't run `make deploy` unless the person you're working with asks you to, and never set `OUTBOUND_CALLS_ENABLED` to `true` on a deployment yourself. Never stop or reset a Supabase stack with another project id.
+
+## Rules
+
+- Use synthetic data only. Invent names, use `.example` email domains, and use phone numbers from 555-0100 to 555-0199.
+- Keep every contact rule in the database. The job places what `reminders_release` returns and decides nothing.
+- Never let a model decide an opt-out or an identity check, and never read the visit before the call records a yes.
+- Never log a phone number, what anyone said, or a provider's error message.
+- Keep `TAC_ANALYTICS_DISABLED=true`.
+- Write TypeScript in strict mode, with functions, named exports, and full words in names. The Durable Object class is the one class, because the Workers runtime needs it.
+- Use conventional commit messages in the imperative mood.

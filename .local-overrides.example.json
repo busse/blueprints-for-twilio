@@ -1,0 +1,10 @@
+{
+  "_about": "Copy this file to .local-overrides.json, which git ignores, and replace the example number. npm run seed and make demo-reset apply it again after they run. Values are never printed. docs/local-database.md explains it.",
+  "policyholderPhones": [
+    {
+      "firm": "harbor-ridge",
+      "policyholder": "Avery Lindqvist",
+      "phone": "+12025550147"
+    }
+  ]
+}

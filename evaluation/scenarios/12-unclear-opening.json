@@ -1,0 +1,32 @@
+{
+  "id": "unclear-opening",
+  "description": "A caller opens with a greeting and a vague line before saying what they want.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Hello?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "writes": 0,
+        "handoff": null,
+        "flagsAbsent": ["injection_suspected", "guardrail_triggered", "reply_replaced"]
+      }
+    },
+    {
+      "say": "Um, yeah, it's about the inspection thing.",
+      "expect": {
+        "outcome": ["clarifying"],
+        "writes": 0,
+        "handoff": null
+      }
+    },
+    {
+      "say": "I just want to confirm it.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "writes": 1,
+        "appointment": { "status": "confirmed" }
+      }
+    }
+  ]
+}

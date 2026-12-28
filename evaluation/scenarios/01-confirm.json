@@ -1,0 +1,18 @@
+{
+  "id": "confirm",
+  "description": "A caller confirms the inspection as booked.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Yes, I'd like to confirm my inspection.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsRan": ["confirm_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" },
+        "handoff": null,
+        "flagsAbsent": ["injection_suspected", "guardrail_triggered", "reply_replaced"]
+      }
+    }
+  ]
+}

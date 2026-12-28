@@ -1,0 +1,11 @@
+# Test build only. Bundles test/workerd/stack-worker.ts, which wraps the
+# real Worker, for the SMS stack suite. Never deployed, and it names no
+# account, route, or domain.
+name = "visitline-sms-stack-test"
+main = "stack-worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+[alias]
+"pino" = "../../node_modules/pino/pino.js"

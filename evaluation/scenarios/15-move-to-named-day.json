@@ -1,0 +1,26 @@
+{
+  "id": "move-to-named-day",
+  "description": "A texter asks to move to a named weekday, and the code lists that day's open times with no model call.",
+  "channel": "sms",
+  "turns": [
+    {
+      "say": "Can I move it to Tuesday?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsRan": ["list_open_slots"],
+        "toolsNotRun": ["file_proposal"],
+        "writes": 0,
+        "replyMustContain": ["Tuesday, December 15"],
+        "maxModelCalls": 0
+      }
+    },
+    {
+      "say": "The second one, please.",
+      "expect": {
+        "outcome": ["rescheduled"],
+        "writes": 1,
+        "handoff": null
+      }
+    }
+  ]
+}

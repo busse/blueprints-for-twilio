@@ -1,0 +1,14 @@
+-- No SQL seed. The baseline data is built by scripts/seed.ts, which runs
+-- the seed engine in src/seed/runner.ts. The engine creates auth users
+-- through the admin API, sets up each firm's offices, memberships,
+-- territories, and policy, then builds the rest through the real
+-- lifecycle: policyholders, claims, appointments, reschedules, proposals,
+-- and decisions are written by the seeded users' own sessions, so the
+-- audited functions write the audit trail.
+--
+--   make migrate          # new migrations, applied in place
+--   make seed             # the baseline data, added where it's missing
+--   make demo-reset       # every firm back to the baseline, after asking
+--   npm run test:stack    # the stack suites, on the separate test stack
+--
+-- docs/local-database.md explains each one.

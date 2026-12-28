@@ -1,0 +1,26 @@
+{
+  "id": "outbound-plain-yes",
+  "description": "A reminder call: the policyholder answers the visit question with a plain yes, and the code confirms it.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, this is Avery.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yep that works for me.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsRan": ["confirm_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" },
+        "handoff": null,
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

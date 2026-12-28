@@ -1,0 +1,15 @@
+node_modules/
+.direct-stack/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/
+.DS_Store
+!.env.example
+.claude/
+supabase/test-stack/supabase/.temp/
+supabase/test-stack/supabase/.branches/
+.local-overrides.json

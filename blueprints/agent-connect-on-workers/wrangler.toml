@@ -1,0 +1,35 @@
+name = "agent-connect-on-workers"
+main = "src/worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+# No routes, custom domains, or account id. make deploy publishes to the
+# account Wrangler is signed in to, on its workers.dev subdomain.
+
+# Public values only. Secrets go in .env for make dev, and in Worker secrets
+# for a deployment (see README.md).
+[vars]
+# The Agent Connect SDK sends usage telemetry unless this is "true". The
+# Worker refuses to build an Agent Connect instance without it.
+TAC_ANALYTICS_DISABLED = "true"
+# "rule-based" needs no model key. "anthropic" needs the ANTHROPIC_API_KEY secret.
+ASSISTANT_MODEL = "rule-based"
+
+# Each phone call is held in one Durable Object, named by its CallSid.
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "CallSessionObject"
+
+[[migrations]]
+tag = "v1-call-sessions"
+new_sqlite_classes = ["CallSessionObject"]
+
+[alias]
+# The bundler picks pino's browser build, which has no pino.symbols. The SDK
+# reads pino.symbols.hooksSym when it builds an API client, so TAC.create()
+# fails without the Node build, which loads under nodejs_compat.
+"pino" = "./node_modules/pino/pino.js"
+# The bundler picks ws/browser.js, which leaves the WebSocket constants the
+# Conversation Relay provider reads undefined, and the first reply fails.
+"ws" = "./src/ws-module-replacement.ts"

@@ -1,0 +1,120 @@
+name: split
+
+# Pushes each blueprint folder to its own generated repository, as one commit
+# per range of source commits, when its row in the mapping has publish set to
+# true. scripts/split/targets.json maps each folder to
+# its repository, and scripts/split/split.ts writes and link-checks each tree.
+#
+# It does nothing until it's switched on. Every job runs only in
+# busse/blueprints-for-twilio, and only when the repository variable
+# SPLIT_ENABLED is true. The push needs the secret SPLIT_PUSH_TOKEN, with
+# write access to the generated repositories. docs/publishing.md has the
+# steps to switch it on.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "blueprints/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, so the generated repositories receive their commits in
+# order.
+concurrency:
+  group: split
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'busse/blueprints-for-twilio' && vars.SPLIT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - id: targets
+        name: Read the target mapping
+        run: echo "targets=$(jq -c '[.blueprints[] | select(.publish)]' scripts/split/targets.json)" >> "$GITHUB_OUTPUT"
+
+  push:
+    needs: plan
+    if: github.repository == 'busse/blueprints-for-twilio' && vars.SPLIT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write the tree and check its links
+        env:
+          FOLDER: ${{ matrix.target.folder }}
+        run: npx tsx scripts/split/split.ts --out "$RUNNER_TEMP/split" --only "$FOLDER"
+      - name: Commit the source range to the generated repository and push it
+        env:
+          FOLDER: ${{ matrix.target.folder }}
+          REPOSITORY: ${{ matrix.target.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SPLIT_PUSH_TOKEN: ${{ secrets.SPLIT_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SPLIT_PUSH_TOKEN" ]; then
+            echo "::error::The secret SPLIT_PUSH_TOKEN is not set. docs/publishing.md says how to create it."
+            exit 1
+          fi
+
+          # A push covers the commits since the previous head of main. A manual
+          # run, or a push whose previous head is unknown, covers the current
+          # commit only.
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] \
+            && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$GITHUB_SHA"
+            commits="$(git log --format='%h %s' "$range" -- "blueprints/$FOLDER")"
+            if [ -z "$commits" ]; then
+              echo "No commit in $range changes blueprints/$FOLDER."
+              exit 0
+            fi
+          else
+            range="$GITHUB_SHA"
+            commits="$(git log -1 --format='%h %s' "$GITHUB_SHA")"
+          fi
+
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SPLIT_PUSH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$header"
+          target="$RUNNER_TEMP/target"
+          git -c "http.https://github.com/.extraheader=$header" clone --quiet "https://github.com/$REPOSITORY.git" "$target"
+          rsync -a --delete --exclude .git "$RUNNER_TEMP/split/$FOLDER/" "$target/"
+
+          cd "$target"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "$REPOSITORY already matches blueprints/$FOLDER at $GITHUB_SHA."
+            exit 0
+          fi
+          {
+            echo "chore: sync from $GITHUB_REPOSITORY@${GITHUB_SHA:0:12}"
+            echo
+            echo "Generated from blueprints/$FOLDER in $GITHUB_REPOSITORY, source range $range:"
+            echo
+            echo "$commits"
+            echo
+            echo "Send changes to https://github.com/$GITHUB_REPOSITORY."
+          } > "$RUNNER_TEMP/message.txt"
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet --file "$RUNNER_TEMP/message.txt"
+          git -c "http.https://github.com/.extraheader=$header" push --quiet origin HEAD:main
+          echo "Pushed $(git rev-parse --short HEAD) to $REPOSITORY."

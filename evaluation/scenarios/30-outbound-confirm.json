@@ -1,0 +1,27 @@
+{
+  "id": "outbound-confirm",
+  "description": "A reminder call: the policyholder confirms who they are, hears the visit, and confirms it.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, this is Avery.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0,
+        "replyMustContain": ["Wednesday, December 16 at 10:00am with Corin", "Does that time still work"]
+      }
+    },
+    {
+      "say": "Yes, that time works.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsRan": ["confirm_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" },
+        "handoff": null,
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

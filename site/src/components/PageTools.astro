@@ -1,0 +1,96 @@
+---
+// The tools for taking a page to an AI tool. On a wide screen they open the
+// right column, where Twilio's documentation has them. Without that column,
+// they sit under the title.
+// The links open the reader's own tool with a prompt. Nothing is sent by itself.
+import { blueprintOf, markdownPath, promptFor } from "../site.ts";
+
+type Props = { place: "column" | "title" };
+
+const { place } = Astro.props;
+const { id, entry, toc } = Astro.locals.starlightRoute;
+const isShown = entry.id !== "404";
+const prompt = promptFor(id);
+const words = encodeURIComponent(prompt);
+const markdown = markdownPath(id);
+const isColumn = place === "column";
+const isBlueprint = blueprintOf(id) !== undefined;
+---
+
+{
+  isShown && (
+    <div class:list={["page-tools", "not-content", isColumn ? "page-tools-column" : toc && "page-tools-narrow"]} role="group" aria-label="Page tools" data-pagefind-ignore>
+      {isColumn && <h2>Page tools</h2>}
+      <button type="button" data-copy-page={markdown}>Copy as Markdown</button>
+      {isColumn && <p class="page-tools-note">For your AI tool, or to share</p>}
+      <details>
+        <summary>Build with AI</summary>
+        <div class="page-tools-menu">
+          <p>{isBlueprint ? "Start this blueprint in your own AI tool. You see the prompt before you send it." : id === "build-with-ai" ? "Find the blueprint that fits, in your own AI tool. You see the prompt before you send it." : "Ask about this page in your own AI tool. You see the prompt before you send it."}</p>
+          <button type="button" data-copy-text={prompt}>Copy the prompt</button>
+          <a href={`https://claude.ai/new?q=${words}`} rel="noopener">Open in Claude</a>
+          <a href={`https://chatgpt.com/?hint=search&q=${words}`} rel="noopener">Open in ChatGPT</a>
+          <a href={`https://cursor.com/link/prompt?text=${words}`} rel="noopener">Open in Cursor</a>
+          <a href={markdown}>View this page as Markdown</a>
+          <a href="/build-with-ai/">How to build with AI</a>
+        </div>
+      </details>
+      {isColumn && <p class="page-tools-note">Pick this up with your own AI tool</p>}
+      <span class="page-tools-result" role="status" />
+    </div>
+  )
+}
+
+<script>
+  const copy = async (text: string): Promise<boolean> => {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Falls through to the older way below.
+      }
+    }
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.append(field);
+    field.select();
+    const isCopied = document.execCommand("copy");
+    field.remove();
+    return isCopied;
+  };
+
+  for (const tools of document.querySelectorAll<HTMLElement>(".page-tools")) {
+    const result = tools.querySelector<HTMLElement>(".page-tools-result");
+    const menu = tools.querySelector("details");
+    const say = (words: string): void => {
+      if (!result) return;
+      result.textContent = words;
+      setTimeout(() => { if (result.textContent === words) result.textContent = ""; }, 4000);
+    };
+    const pageButton = tools.querySelector<HTMLButtonElement>("[data-copy-page]");
+    const address = pageButton?.dataset["copyPage"] ?? "";
+    // Read ahead of the click: Safari allows a copy only straight after one.
+    const page = fetch(address).then((response) => (response.ok ? response.text() : "")).catch(() => "");
+    let text = "";
+    void page.then((words) => { text = words; });
+    pageButton?.addEventListener("click", async () => {
+      if (text === "") { location.href = address; return; }
+      say((await copy(text)) ? "Copied. Paste it into your AI tool." : "Your browser didn't allow the copy. Select View this page as Markdown.");
+    });
+    const promptButton = tools.querySelector<HTMLButtonElement>("[data-copy-text]");
+    promptButton?.addEventListener("click", async () => {
+      const isCopied = await copy(promptButton.dataset["copyText"] ?? "");
+      if (menu) menu.open = false;
+      say(isCopied ? "Prompt copied." : "Your browser didn't allow the copy.");
+    });
+    document.addEventListener("click", (event) => {
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    });
+    tools.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && menu?.open) { menu.open = false; menu.querySelector("summary")?.focus(); }
+    });
+  }
+</script>

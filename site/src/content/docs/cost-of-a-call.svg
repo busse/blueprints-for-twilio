@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" width="720" height="420" role="img" aria-labelledby="cost-of-a-call-title cost-of-a-call-desc">
+  <title id="cost-of-a-call-title">Where each dollar of a call went</title>
+  <desc id="cost-of-a-call-desc">Two bars, each standing for one dollar. The first is Twilio's bill for December 10 and 11, 2026, $3.479240 for eight synthetic test calls with a sentiment rule on for part of the period: of each dollar, about 70 cents went to Conversation Intelligence language operators, 22 cents to Conversation Relay, 5 cents to real-time transcription, 3 cents to voice calls, and under a cent to Conversation Orchestrator. Model tokens aren't on Twilio's bill. The second is the two calls whose receipts are stored, with only the summary at the end: of each dollar, about 67 cents went to Conversation Relay, 17 cents to transcription, 8 cents to voice calls, 8 cents to Conversation Intelligence, and under a cent each to model tokens and Conversation Orchestrator. These are eight demonstration calls on one account, and they aren't a benchmark.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="720" height="420" rx="12"/>
+  <text x="16" y="28" text-anchor="start" class="t ink">Twilio's bill, December 10 and 11, 2026</text>
+  <text x="16" y="47" text-anchor="start" class="s muted">$3.48 for 7 billed calls, with a sentiment rule on every message for part of it</text>
+  <rect class="series-1" x="16.0" y="58" width="482.5" height="34"/>
+  <text x="257.2" y="80" text-anchor="middle" class="s t on-series">70¢</text>
+  <rect class="series-2" x="498.5" y="58" width="152.3" height="34"/>
+  <text x="574.6" y="80" text-anchor="middle" class="s t on-series">22¢</text>
+  <rect class="series-3" x="650.8" y="58" width="34.4" height="34"/>
+  <rect class="series-4" x="685.1" y="58" width="18.5" height="34"/>
+  <rect class="series-6" x="703.6" y="58" width="1.5" height="34"/>
+  <text x="16" y="124" text-anchor="start" class="t ink">The two calls with stored receipts</text>
+  <text x="16" y="143" text-anchor="start" class="s muted">$0.32 for 2 calls, with only the summary at the end</text>
+  <rect class="series-1" x="16.0" y="154" width="53.0" height="34"/>
+  <text x="42.5" y="176" text-anchor="middle" class="s t on-series">8¢</text>
+  <rect class="series-2" x="69.0" y="154" width="457.6" height="34"/>
+  <text x="297.8" y="176" text-anchor="middle" class="s t on-series">67¢</text>
+  <rect class="series-3" x="526.6" y="154" width="116.7" height="34"/>
+  <text x="585" y="176" text-anchor="middle" class="s t on-series">17¢</text>
+  <rect class="series-4" x="643.3" y="154" width="55.6" height="34"/>
+  <text x="671.1" y="176" text-anchor="middle" class="s t on-series">8¢</text>
+  <rect class="series-5" x="698.9" y="154" width="4.3" height="34"/>
+  <rect class="series-6" x="703.1" y="154" width="1.5" height="34"/>
+  <text x="16" y="220" text-anchor="start" class="t ink">Of each dollar</text>
+  <text x="560" y="220" text-anchor="end" class="s t muted">The bill</text>
+  <text x="700" y="220" text-anchor="end" class="s t muted">Two calls</text>
+  <path class="region" d="M16,229 H704"/>
+  <rect class="series-1" x="16" y="238" width="14" height="14" rx="3"/>
+  <text x="40" y="250" text-anchor="start" class="s ink">Twilio Conversation Intelligence operators</text>
+  <text x="560" y="250" text-anchor="end" class="s ink">70¢</text>
+  <text x="700" y="250" text-anchor="end" class="s ink">8¢</text>
+  <rect class="series-2" x="16" y="264" width="14" height="14" rx="3"/>
+  <text x="40" y="276" text-anchor="start" class="s ink">Twilio Conversation Relay</text>
+  <text x="560" y="276" text-anchor="end" class="s ink">22¢</text>
+  <text x="700" y="276" text-anchor="end" class="s ink">67¢</text>
+  <rect class="series-3" x="16" y="290" width="14" height="14" rx="3"/>
+  <text x="40" y="302" text-anchor="start" class="s ink">Real-time transcription</text>
+  <text x="560" y="302" text-anchor="end" class="s ink">5¢</text>
+  <text x="700" y="302" text-anchor="end" class="s ink">17¢</text>
+  <rect class="series-4" x="16" y="316" width="14" height="14" rx="3"/>
+  <text x="40" y="328" text-anchor="start" class="s ink">Voice calls</text>
+  <text x="560" y="328" text-anchor="end" class="s ink">3¢</text>
+  <text x="700" y="328" text-anchor="end" class="s ink">8¢</text>
+  <rect class="series-5" x="16" y="342" width="14" height="14" rx="3"/>
+  <text x="40" y="354" text-anchor="start" class="s ink">Model tokens, which Twilio doesn't bill</text>
+  <text x="560" y="354" text-anchor="end" class="s ink">none</text>
+  <text x="700" y="354" text-anchor="end" class="s ink">under 1¢</text>
+  <rect class="series-6" x="16" y="368" width="14" height="14" rx="3"/>
+  <text x="40" y="380" text-anchor="start" class="s ink">Twilio Conversation Orchestrator ingestion</text>
+  <text x="560" y="380" text-anchor="end" class="s ink">under 1¢</text>
+  <text x="700" y="380" text-anchor="end" class="s ink">under 1¢</text>
+</svg>

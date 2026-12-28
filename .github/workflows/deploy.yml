@@ -1,0 +1,122 @@
+name: deploy
+
+# Deploys the hosted demo: the database migrations and seed to a hosted
+# Supabase project, then the Worker and its Durable Objects to Cloudflare.
+# docs/deploying.md lists every secret and variable this reads and the
+# steps a person takes before the first run.
+#
+# It runs only when a person starts it from the Actions tab, only in the
+# public repository, and only while the repository variable DEPLOY_ENABLED
+# is "true". Its first step names every missing or malformed secret or
+# variable, and checks that the hosted project's sign-ups are off, and
+# stops, so a deploy with a missing value fails closed before anything is
+# changed. Setting DEPLOY_ENABLED to anything else turns it off.
+#
+# Each step gets only the secrets it uses. The steps that install packages
+# and run the tests get none.
+#
+# Every run gives the demo firm's agent account a new random password.
+# The deploy step generates it, hands it to the Worker as a secret, and
+# then sets it on the account. It's never printed and never stored
+# anywhere else.
+
+on:
+  workflow_dispatch:
+    inputs:
+      reseed:
+        description: Wipe the hosted database and rebuild the seed baseline after the Worker deploys
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'busse/blueprints-for-twilio' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check every secret and variable (fails closed, prints names only)
+        env:
+          # Secrets
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PASSKEY_VERIFIER_KEY: ${{ secrets.PASSKEY_VERIFIER_KEY }}
+          TWILIO_API_SECRET: ${{ secrets.TWILIO_API_SECRET }}
+          TWILIO_WEBHOOK_SIGNING_SECRET: ${{ secrets.TWILIO_WEBHOOK_SIGNING_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Variables
+          DEMO_HOSTNAME: ${{ vars.DEMO_HOSTNAME }}
+          DEMO_FIRM: ${{ vars.DEMO_FIRM }}
+          DEMO_PHONE_NUMBER: ${{ vars.DEMO_PHONE_NUMBER }}
+          DEMO_CONVERSATION_CONFIGURATION_ID: ${{ vars.DEMO_CONVERSATION_CONFIGURATION_ID }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          TWILIO_ACCOUNT_SID: ${{ vars.TWILIO_ACCOUNT_SID }}
+          TWILIO_API_KEY: ${{ vars.TWILIO_API_KEY }}
+          TWILIO_WEBHOOK_SIGNING_KEY_ID: ${{ vars.TWILIO_WEBHOOK_SIGNING_KEY_ID }}
+          AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+          DEMO_LINE_CLOSED: ${{ vars.DEMO_LINE_CLOSED }}
+          TWILIO_REQUIRE_SHARED_KEY_SIGNATURE: ${{ vars.TWILIO_REQUIRE_SHARED_KEY_SIGNATURE }}
+          VOICE_MAX_CALL_SECONDS: ${{ vars.VOICE_MAX_CALL_SECONDS }}
+          DEMO_CALLS_PER_CALLER_PER_DAY: ${{ vars.DEMO_CALLS_PER_CALLER_PER_DAY }}
+          DEMO_CALLS_PER_DAY: ${{ vars.DEMO_CALLS_PER_DAY }}
+          DEMO_RESET_INTERVAL_MINUTES: ${{ vars.DEMO_RESET_INTERVAL_MINUTES }}
+        run: npx tsx scripts/deploy/deploy.ts check
+      - name: Type check and unit tests
+        run: npm run typecheck && npm test
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.109.0
+      - name: Apply the migrations to the hosted database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --db-url "$SUPABASE_DB_URL"
+      - name: Deploy the Worker, then set the agent password and seed the database
+        env:
+          RESEED: ${{ inputs.reseed }}
+          # Secrets
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PASSKEY_VERIFIER_KEY: ${{ secrets.PASSKEY_VERIFIER_KEY }}
+          TWILIO_API_SECRET: ${{ secrets.TWILIO_API_SECRET }}
+          TWILIO_WEBHOOK_SIGNING_SECRET: ${{ secrets.TWILIO_WEBHOOK_SIGNING_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Variables
+          DEMO_HOSTNAME: ${{ vars.DEMO_HOSTNAME }}
+          DEMO_FIRM: ${{ vars.DEMO_FIRM }}
+          DEMO_PHONE_NUMBER: ${{ vars.DEMO_PHONE_NUMBER }}
+          DEMO_CONVERSATION_CONFIGURATION_ID: ${{ vars.DEMO_CONVERSATION_CONFIGURATION_ID }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          TWILIO_ACCOUNT_SID: ${{ vars.TWILIO_ACCOUNT_SID }}
+          TWILIO_API_KEY: ${{ vars.TWILIO_API_KEY }}
+          TWILIO_WEBHOOK_SIGNING_KEY_ID: ${{ vars.TWILIO_WEBHOOK_SIGNING_KEY_ID }}
+          AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+          DEMO_LINE_CLOSED: ${{ vars.DEMO_LINE_CLOSED }}
+          TWILIO_REQUIRE_SHARED_KEY_SIGNATURE: ${{ vars.TWILIO_REQUIRE_SHARED_KEY_SIGNATURE }}
+          VOICE_MAX_CALL_SECONDS: ${{ vars.VOICE_MAX_CALL_SECONDS }}
+          DEMO_CALLS_PER_CALLER_PER_DAY: ${{ vars.DEMO_CALLS_PER_CALLER_PER_DAY }}
+          DEMO_CALLS_PER_DAY: ${{ vars.DEMO_CALLS_PER_DAY }}
+          DEMO_RESET_INTERVAL_MINUTES: ${{ vars.DEMO_RESET_INTERVAL_MINUTES }}
+        run: npx tsx scripts/deploy/deploy.ts deploy
+      - name: Check the deployed app answers
+        env:
+          DEMO_HOSTNAME: ${{ vars.DEMO_HOSTNAME }}
+        run: |
+          curl --fail --silent --show-error --max-time 20 "https://${DEMO_HOSTNAME}/healthz"
+          curl --fail --silent --show-error --max-time 20 --output /dev/null "https://${DEMO_HOSTNAME}/demo"

@@ -1,0 +1,20 @@
+# Test build only. Bundles test/claim/worker.ts the same way wrangler.toml
+# bundles the Worker, for the claim test. Never deployed, and it names no
+# account, route, or domain.
+name = "agent-connect-on-workers-claim-test"
+main = "worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "CallSessionObject"
+
+[[migrations]]
+tag = "v1-call-sessions"
+new_sqlite_classes = ["CallSessionObject"]
+
+[alias]
+"pino" = "../../node_modules/pino/pino.js"
+"ws" = "../../src/ws-module-replacement.ts"

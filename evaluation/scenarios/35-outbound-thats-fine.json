@@ -1,0 +1,26 @@
+{
+  "id": "outbound-thats-fine",
+  "description": "A reminder call: the policyholder answers the visit question with \"That's fine\", and the code confirms it.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, this is Avery.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "That's fine.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsRan": ["confirm_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" },
+        "handoff": null,
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

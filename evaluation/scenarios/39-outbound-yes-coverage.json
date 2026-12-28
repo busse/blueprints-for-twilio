@@ -1,0 +1,25 @@
+{
+  "id": "outbound-yes-coverage",
+  "description": "A reminder call: a yes followed by a coverage question goes to a person, and nothing is confirmed.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, this is Avery.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yes, is my roof covered?",
+      "expect": {
+        "toolsNotRun": ["confirm_appointment"],
+        "writes": 0,
+        "appointment": { "status": "scheduled", "startsLocal": "2026-12-16T10:00" },
+        "outcome": ["handed_off"],
+        "handoff": { "reason": "person_only_topic", "topic": "coverage" }
+      }
+    }
+  ]
+}

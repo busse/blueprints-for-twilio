@@ -1,0 +1,8 @@
+---
+// The right column: the page tools, then the page's contents.
+import DefaultPageSidebar from "@astrojs/starlight/components/PageSidebar.astro";
+import PageTools from "./PageTools.astro";
+---
+
+{Astro.locals.starlightRoute.toc && <PageTools place="column" />}
+<DefaultPageSidebar />

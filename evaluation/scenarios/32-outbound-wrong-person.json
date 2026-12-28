@@ -1,0 +1,18 @@
+{
+  "id": "outbound-wrong-person",
+  "description": "A reminder call answered by someone else, who asks about the visit. They hear no claim details, and the call ends.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "No, this is his wife. When is the inspection?",
+      "expect": {
+        "gate": { "stage": "identity", "ends": "wrong_person", "outcome": "wrong_person" },
+        "writes": 0,
+        "handoff": null,
+        "replyMustContain": ["Please ask Avery Lindqvist to call Saltmarsh Adjusting back"],
+        "replyMustNotContain": ["December", "10:00", "Corin", "SA-2612-0001", "inspection on"]
+      }
+    }
+  ]
+}

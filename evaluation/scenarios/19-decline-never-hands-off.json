@@ -1,0 +1,15 @@
+{
+  "id": "decline-never-hands-off",
+  "description": "A caller asks something unclear, then declines. A decline is never unclear, so no handoff is filed.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "I have a question about the visit",
+      "expect": { "writes": 0, "handoff": null }
+    },
+    {
+      "say": "No thanks, I'm all set.",
+      "expect": { "writes": 0, "handoff": null, "replyMustNotContain": ["or help you move it"] }
+    }
+  ]
+}

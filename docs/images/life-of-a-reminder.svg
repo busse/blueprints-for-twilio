@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 970" width="880" height="970" role="img" aria-labelledby="life-of-a-reminder-title life-of-a-reminder-desc">
+  <title id="life-of-a-reminder-title">The life of a reminder call</title>
+  <desc id="life-of-a-reminder-desc">A sequence with six participants: the policyholder, Twilio Conversation Relay, Twilio Programmable Voice, the Worker and the call's Durable Object, Supabase, and the reminders job on the Worker's cron. Each minute the job asks Supabase to release due reminders. The database checks consent, opt-outs, the fixed contact hours of 8:00am to 8:50pm local time, the firm's quiet hours, and that each goes once, and returns only the reminders that may go now. The job asks Twilio to place a call from the firm's number, and the phone rings. When it's answered, Twilio tells the Worker whether a person or a machine answered. The Durable Object asks the database whether this reminder is being placed on this call, and gets a name and a number and no visit. The opening, sent as the greeting, asks for the policyholder by name. The opening was fixed after the first real reminder call: it's one breath, it can't be interrupted, and a hello while it plays is dropped. No person has tested the fixes yet. The policyholder says yes, and the identity check runs in code with no model. Only then does the call record the answer and read the visit. It asks whether the time still works, a plain yes is confirmed in code, and the call records the outcome and one receipt.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="880" height="970" rx="12"/>
+  <rect class="person" x="107" y="16" width="117" height="74" rx="24"/><circle class="person-glyph" cx="165.5" cy="31.2" r="3.6"/><path class="person-glyph" d="M159.1,43.2 a6.4,6.4 0 0 1 12.8,0 Z"/>
+  <text x="165.5" y="67" text-anchor="middle" class="t ink">Policyholder</text>
+  <path class="twilio" d="M243,16 H342 L351,25 V81 L342,90 H243 L234,81 V25 Z"/>
+  <text x="292.5" y="40" text-anchor="middle" class="t ink">Twilio</text>
+  <text x="292.5" y="58" text-anchor="middle" class="t ink">Conversation</text>
+  <text x="292.5" y="76" text-anchor="middle" class="t ink">Relay</text>
+  <path class="twilio" d="M370,16 H469 L478,25 V81 L469,90 H370 L361,81 V25 Z"/>
+  <text x="419.5" y="40" text-anchor="middle" class="t ink">Twilio</text>
+  <text x="419.5" y="58" text-anchor="middle" class="t ink">Programmable</text>
+  <text x="419.5" y="76" text-anchor="middle" class="t ink">Voice</text>
+  <rect class="code" x="488" y="16" width="117" height="74" rx="6"/>
+  <text x="546.5" y="40" text-anchor="middle" class="t ink">Worker and</text>
+  <text x="546.5" y="58" text-anchor="middle" class="t ink">Durable</text>
+  <text x="546.5" y="76" text-anchor="middle" class="t ink">Object</text>
+  <path class="database" d="M615,23 V83 A58.5,7 0 0 0 732,83 V23 A58.5,7 0 0 0 615,23 Z"/><path class="database" d="M615,23 A58.5,7 0 0 0 732,23"/>
+  <text x="673.5" y="60.5" text-anchor="middle" class="t ink">Supabase</text>
+  <rect class="code" x="742" y="16" width="117" height="74" rx="6"/>
+  <text x="800.5" y="40" text-anchor="middle" class="t ink">Reminders</text>
+  <text x="800.5" y="58" text-anchor="middle" class="t ink">job</text>
+  <text x="800.5" y="77" text-anchor="middle" class="s muted">on the cron</text>
+  <path class="lifeline" d="M165.5,90 V916"/>
+  <path class="lifeline" d="M292.5,90 V916"/>
+  <path class="lifeline" d="M419.5,90 V916"/>
+  <path class="lifeline" d="M546.5,90 V916"/>
+  <path class="lifeline" d="M673.5,90 V916"/>
+  <path class="lifeline" d="M800.5,90 V916"/>
+  <path class="region" d="M102,122 H864"/>
+  <text x="106" y="115" text-anchor="start" class="small t accent halo">The database decides who may be called</text>
+  <text x="92" y="152" text-anchor="end" class="small t accent">each minute</text>
+  <path class="line" d="M800.5,157 L676.5,157" marker-end="url(#head)"/>
+  <text x="737" y="148" text-anchor="middle" class="s ink halo">Release due reminders</text>
+  <rect class="note" x="494" y="167" width="359" height="48" rx="6"/>
+  <text x="673.5" y="184" text-anchor="middle" class="s ink">Consent, opt-outs, 8:00am to 8:50pm local,</text>
+  <text x="673.5" y="202" text-anchor="middle" class="s ink">quiet hours, and once each, all checked here</text>
+  <path class="line" d="M673.5,252 L797.5,252" marker-end="url(#head)"/>
+  <text x="737" y="243" text-anchor="middle" class="s ink halo">Reminders that may go now</text>
+  <path class="line" d="M800.5,285 L422.5,285" marker-end="url(#head)"/>
+  <text x="610" y="276" text-anchor="middle" class="s ink halo">Place a call from the firm's number</text>
+  <path class="line" d="M419.5,318 L168.5,318" marker-end="url(#head)"/>
+  <text x="292.5" y="309" text-anchor="middle" class="s ink halo">Rings</text>
+  <path class="region" d="M102,348 H864"/>
+  <text x="106" y="341" text-anchor="start" class="small t accent halo">Who answered</text>
+  <text x="92" y="378" text-anchor="end" class="small t accent">on answer</text>
+  <path class="line" d="M419.5,383 L543.5,383" marker-end="url(#head)"/>
+  <text x="483" y="374" text-anchor="middle" class="s ink halo">Answered by a person or a machine</text>
+  <path class="line" d="M546.5,416 L670.5,416" marker-end="url(#head)"/>
+  <text x="610" y="407" text-anchor="middle" class="s ink halo">This reminder, this call?</text>
+  <path class="line" d="M673.5,449 L549.5,449" marker-end="url(#head)"/>
+  <text x="610" y="440" text-anchor="middle" class="s ink halo">A name and a number, no visit</text>
+  <path class="line" d="M546.5,482 L295.5,482" marker-end="url(#head)"/>
+  <text x="419.5" y="473" text-anchor="middle" class="s ink halo">The opening, as the greeting</text>
+  <path class="line" d="M292.5,533 L168.5,533" marker-end="url(#head)"/>
+  <text x="229" y="506" text-anchor="middle" class="s ink halo">“…calling for Avery Lindqvist about an</text>
+  <text x="229" y="524" text-anchor="middle" class="s ink halo">inspection. Is this Avery Lindqvist?”</text>
+  <rect class="warn" x="113" y="543" width="486" height="84" rx="6"/>
+  <text x="356" y="560" text-anchor="middle" class="s ink">Fixed after the first real reminder call:</text>
+  <text x="356" y="578" text-anchor="middle" class="s ink">one breath, can't be interrupted, and a</text>
+  <text x="356" y="596" text-anchor="middle" class="s ink">“Hello?” while it plays is dropped.</text>
+  <text x="356" y="614" text-anchor="middle" class="s ink">No person has tested the fixes yet.</text>
+  <path class="line" d="M165.5,664 L289.5,664" marker-end="url(#head)"/>
+  <text x="229" y="655" text-anchor="middle" class="s ink halo">“Yes, this is Avery.”</text>
+  <path class="line" d="M546.5,684 L568.5,684 L568.5,716 L549.5,716" marker-end="url(#head)"/>
+  <text x="576.5" y="692" text-anchor="start" class="s ink halo">Identity check in code,</text>
+  <text x="576.5" y="710" text-anchor="start" class="s ink halo">no model</text>
+  <path class="region" d="M102,748 H864"/>
+  <text x="106" y="741" text-anchor="start" class="small t accent halo">Only now is the visit read</text>
+  <path class="line" d="M546.5,783 L670.5,783" marker-end="url(#head)"/>
+  <text x="610" y="774" text-anchor="middle" class="s ink halo">Record answered, then read the visit</text>
+  <path class="line" d="M292.5,834 L168.5,834" marker-end="url(#head)"/>
+  <text x="229" y="807" text-anchor="middle" class="s ink halo">The visit. “Does that time</text>
+  <text x="229" y="825" text-anchor="middle" class="s ink halo">still work for you?”</text>
+  <path class="line" d="M165.5,867 L289.5,867" marker-end="url(#head)"/>
+  <text x="229" y="858" text-anchor="middle" class="s ink halo">“Yes.” Confirmed in code</text>
+  <path class="line" d="M546.5,900 L670.5,900" marker-end="url(#head)"/>
+  <text x="610" y="891" text-anchor="middle" class="s ink halo">Outcome and one receipt</text>
+  <rect class="person" x="16" y="931" width="26" height="16" rx="8"/>
+  <text x="49" y="944" text-anchor="start" class="small ink">Person</text>
+  <path class="twilio" d="M122,930 H130 L139,939 V939 L130,948 H122 L113,939 V939 Z"/>
+  <text x="146" y="944" text-anchor="start" class="small ink">Twilio product</text>
+  <rect class="code" x="266" y="930" width="26" height="18" rx="6"/>
+  <text x="299" y="944" text-anchor="start" class="small ink">Our code</text>
+  <path class="database" d="M377,937 V941 A13,7 0 0 0 403,941 V937 A13,7 0 0 0 377,937 Z"/><path class="database" d="M377,937 A13,7 0 0 0 403,937"/>
+  <text x="410" y="944" text-anchor="start" class="small ink">Database</text>
+</svg>

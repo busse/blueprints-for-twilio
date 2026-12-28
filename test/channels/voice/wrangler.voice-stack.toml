@@ -1,0 +1,20 @@
+# Test build only. Bundles test/channels/voice/stack-worker.ts, which wraps
+# the real Worker and its call object, for the voice stack test. Never
+# deployed, and it names no account, route, or domain.
+name = "visitline-voice-stack-test"
+main = "stack-worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "CallSessionObject"
+
+[[migrations]]
+tag = "v1-call-sessions"
+new_sqlite_classes = ["CallSessionObject"]
+
+[alias]
+"pino" = "../../../node_modules/pino/pino.js"
+"ws" = "../../../src/channels/voice/ws-module-replacement.ts"

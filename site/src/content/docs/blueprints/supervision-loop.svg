@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 420" width="840" height="420" role="img" aria-labelledby="supervision-architecture-title supervision-architecture-desc">
+  <title id="supervision-architecture-title">Supervision loop architecture</title>
+  <desc id="supervision-architecture-desc">A policyholder's message reaches the turn in a platform blueprint's channel, which guards the assistant's tools and books through the appointment_reschedule function in Supabase as the firm's agent. When the conversation ends, Twilio Conversation Intelligence runs two operators and posts their signed results to the Worker's webhook, which checks the signature, reads the results strictly, and records a flag by a fixed rule. A supervisor rules on the flag. A ruling publishes typed guidance, a kind with typed parameters and no free text. The turn reads the guidance at every turn, and appointment_reschedule checks it again.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="840" height="420" rx="12"/>
+  <rect class="region" x="190" y="16" width="220" height="110" rx="10"/>
+  <text x="202" y="35" text-anchor="start" class="small muted t">Platform blueprint's channel</text>
+  <rect class="region" x="480" y="16" width="344" height="110" rx="10"/>
+  <text x="492" y="35" text-anchor="start" class="small muted t">Twilio</text>
+  <rect class="region" x="480" y="150" width="344" height="110" rx="10"/>
+  <text x="492" y="169" text-anchor="start" class="small muted t">Cloudflare Workers</text>
+  <rect class="region" x="190" y="150" width="220" height="220" rx="10"/>
+  <text x="202" y="169" text-anchor="start" class="small muted t">Supabase, row-level security</text>
+  <rect class="person" x="16" y="54" width="120" height="56" rx="24"/><circle class="person-glyph" cx="36" cy="76" r="4.5"/><path class="person-glyph" d="M28,91 a8,8 0 0 1 16,0 Z"/>
+  <text x="90" y="78" text-anchor="middle" class="t ink">Policy-</text>
+  <text x="90" y="97" text-anchor="middle" class="s muted">holder</text>
+  <rect class="code" x="206" y="46" width="188" height="64" rx="6"/>
+  <text x="300" y="74" text-anchor="middle" class="t ink">Turn</text>
+  <text x="300" y="93" text-anchor="middle" class="s muted">guidance guard at the tools</text>
+  <path class="twilio" d="M505,46 H799 L808,55 V101 L799,110 H505 L496,101 V55 Z"/>
+  <text x="652" y="74" text-anchor="middle" class="t ink">Twilio Conversation Intelligence</text>
+  <text x="652" y="93" text-anchor="middle" class="s muted">two operators, enum and boolean results</text>
+  <rect class="code" x="496" y="180" width="312" height="64" rx="6"/>
+  <text x="652" y="208" text-anchor="middle" class="t ink">POST /intelligence-webhook</text>
+  <text x="652" y="227" text-anchor="middle" class="s muted">signature, strict reader, fixed rule</text>
+  <path class="database" d="M206,187 V223 A94,7 0 0 0 394,223 V187 A94,7 0 0 0 206,187 Z"/><path class="database" d="M206,187 A94,7 0 0 0 394,187"/>
+  <text x="300" y="212.5" text-anchor="middle" class="t ink">Flags and rulings</text>
+  <path class="database" d="M206,251 V287 A94,7 0 0 0 394,287 V251 A94,7 0 0 0 206,251 Z"/><path class="database" d="M206,251 A94,7 0 0 0 394,251"/>
+  <text x="300" y="276.5" text-anchor="middle" class="t ink">Typed guidance</text>
+  <path class="database" d="M206,313 V349 A94,7 0 0 0 394,349 V313 A94,7 0 0 0 206,313 Z"/><path class="database" d="M206,313 A94,7 0 0 0 394,313"/>
+  <text x="300" y="338.5" text-anchor="middle" class="t ink">appointment_reschedule</text>
+  <rect class="person" x="16" y="180" width="120" height="56" rx="24"/><circle class="person-glyph" cx="36" cy="202" r="4.5"/><path class="person-glyph" d="M28,217 a8,8 0 0 1 16,0 Z"/>
+  <text x="90" y="204" text-anchor="middle" class="t ink">Super-</text>
+  <text x="90" y="223" text-anchor="middle" class="s muted">visor</text>
+  <path class="line" d="M136,82 L204,82" marker-end="url(#head)"/>
+  <path class="off" d="M394,70 L494,70" marker-end="url(#head-off)"/>
+  <text x="445" y="62" text-anchor="middle" class="s off-text halo">ends</text>
+  <path class="line" d="M652,110 L652,178" marker-end="url(#head)"/>
+  <text x="660" y="150" text-anchor="start" class="s ink halo">signed results</text>
+  <path class="line" d="M496,205 L396,205" marker-end="url(#head)"/>
+  <text x="450" y="197" text-anchor="middle" class="s ink halo">flag</text>
+  <path class="line" d="M136,208 L204,208" marker-end="url(#head)"/>
+  <text x="157" y="200" text-anchor="middle" class="small ink halo">rules</text>
+  <path class="line" d="M300,230 L300,242" marker-end="url(#head)"/>
+  <path class="line" d="M394,269 L420,269 L420,96 L396,96" marker-end="url(#head)"/>
+  <text x="430" y="296" text-anchor="start" class="s ink halo">read</text>
+  <text x="430" y="314" text-anchor="start" class="s ink halo">each turn</text>
+  <path class="line" d="M300,294 L300,304" marker-end="url(#head)"/>
+  <path class="line" d="M206,98 L178,98 L178,331 L204,331" marker-end="url(#head)"/>
+  <text x="170" y="300" text-anchor="end" class="s ink halo">books</text>
+  <rect class="person" x="16" y="389" width="26" height="16" rx="8"/>
+  <text x="49" y="402" text-anchor="start" class="small ink">Person</text>
+  <path class="twilio" d="M122,388 H130 L139,397 V397 L130,406 H122 L113,397 V397 Z"/>
+  <text x="146" y="402" text-anchor="start" class="small ink">Twilio product</text>
+  <rect class="code" x="266" y="388" width="26" height="18" rx="6"/>
+  <text x="299" y="402" text-anchor="start" class="small ink">Our code</text>
+  <path class="database" d="M377,395 V399 A13,7 0 0 0 403,399 V395 A13,7 0 0 0 377,395 Z"/><path class="database" d="M377,395 A13,7 0 0 0 403,395"/>
+  <text x="410" y="402" text-anchor="start" class="small ink">Database</text>
+</svg>

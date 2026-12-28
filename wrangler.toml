@@ -1,0 +1,77 @@
+name = "visitline"
+main = "src/worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+# No routes, custom domains, or account id are configured here. The deploy
+# workflow (.github/workflows/deploy.yml, docs/deploying.md) passes the
+# custom domain, the variables, and the secrets on the command line, so a
+# local copy of this file can never deploy anywhere by itself.
+
+[observability]
+enabled = true
+
+# One cron: every minute, the approvals job (src/approvals/jobs.ts) expires
+# proposals past their deadline, so each takes its default (decline), and
+# delivers prepared approval texts. The reminders job (src/reminders/jobs.ts)
+# runs on the same cron. src/worker.ts matches this exact string.
+#
+# With DEMO_LINE = "true", the same cron also runs the hosted demo's reset
+# (src/jobs/demo-reset.ts) once every DEMO_RESET_INTERVAL_MINUTES, so the
+# interval is configuration and needs no cron of its own. The reset job
+# (src/jobs/reset.ts) also runs for any other cron, and none is registered.
+[triggers]
+crons = ["* * * * *"]
+
+# Public values only. SUPABASE_ANON_KEY is public by design because
+# row-level security is the authorization boundary. The service-role key
+# and the reset dispatch token are secrets and never belong in this file.
+[vars]
+SUPABASE_URL = ""
+SUPABASE_ANON_KEY = ""
+APP_BUILD_ID = "dev"
+# The Agent Connect SDK sends usage telemetry to Segment unless this is
+# "true". The SMS channel refuses to start without it.
+TAC_ANALYTICS_DISABLED = "true"
+# The SMS channel's model: "scripted" (rule-based, no provider, no key) or
+# "anthropic" (needs the ANTHROPIC_API_KEY secret). See docs/sms-channel.md.
+AGENT_MODEL = "scripted"
+# The public demo line's limits (src/channels/voice/demo-line.ts) are left
+# out here, so each takes its default in code: DEMO_LINE off,
+# DEMO_LINE_CLOSED open, VOICE_MAX_CALL_SECONDS 600 (240 on the demo line),
+# DEMO_CALLS_PER_CALLER_PER_DAY 3, DEMO_CALLS_PER_DAY 25, and
+# DEMO_RESET_INTERVAL_MINUTES 60. The deploy script sets them.
+
+# The voice channel holds each phone call in one Durable Object, named by
+# the call's CallSid (src/channels/voice/, docs/voice-channel.md). The
+# class is in src/worker.ts.
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "CallSessionObject"
+
+[[migrations]]
+tag = "v1-call-sessions"
+new_sqlite_classes = ["CallSessionObject"]
+
+# The public demo line's one counter object, which holds the daily caps'
+# records (src/channels/voice/demo-line-counter.ts). The class is in
+# src/worker.ts.
+[[durable_objects.bindings]]
+name = "DEMO_LINE_COUNTER"
+class_name = "DemoLineObject"
+
+[[migrations]]
+tag = "v2-demo-line-counter"
+new_sqlite_classes = ["DemoLineObject"]
+
+# The bundler picks pino's browser build by default, which has no
+# pino.symbols. The Agent Connect SDK reads pino.symbols.hooksSym whenever
+# it builds an API client, so the Node build is used instead. It loads in
+# workerd under nodejs_compat. See spikes/agent-connect-workers/README.md.
+[alias]
+"pino" = "./node_modules/pino/pino.js"
+# The bundler picks ws/browser.js by default, which leaves the WebSocket
+# constants the SDK's Conversation Relay provider reads undefined, and the
+# first spoken reply fails. See spikes/agent-connect-voice/README.md.
+"ws" = "./src/channels/voice/ws-module-replacement.ts"

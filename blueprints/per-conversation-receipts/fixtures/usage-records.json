@@ -1,0 +1,18 @@
+{
+  "description": "Fake Twilio usage records for December 11, 2026, in the shape the Usage Records API returns. Every figure is made up to go with fixtures/recorded-conversations.json. No real account produced them. Parent categories repeat their children, and totalprice holds everything, as on a real account.",
+  "usage_records": [
+    { "category": "totalprice", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "0.330", "usage_unit": "usd", "count": "", "count_unit": "", "price": "0.330" },
+    { "category": "sms", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "17", "usage_unit": "segments", "count": "17", "count_unit": "messages", "price": "0.1411" },
+    { "category": "sms-inbound", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "8", "usage_unit": "segments", "count": "8", "count_unit": "messages", "price": "0.0664" },
+    { "category": "sms-inbound-longcode", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "8", "usage_unit": "segments", "count": "8", "count_unit": "messages", "price": "0.0664" },
+    { "category": "sms-outbound", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "9", "usage_unit": "segments", "count": "9", "count_unit": "messages", "price": "0.0747" },
+    { "category": "sms-outbound-longcode", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "9", "usage_unit": "segments", "count": "9", "count_unit": "messages", "price": "0.0747" },
+    { "category": "conversation-orchestrator", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "2", "usage_unit": "thousand-characters", "count": "", "count_unit": "", "price": "0.0004" },
+    { "category": "conversation-ingestion", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "2", "usage_unit": "thousand-characters", "count": "", "count_unit": "", "price": "0.0004" },
+    { "category": "conversation-memory", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "4", "usage_unit": "recalls", "count": "", "count_unit": "", "price": "0.0420" },
+    { "category": "conversation-intelligence", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "20", "usage_unit": "thousand-characters", "count": "", "count_unit": "", "price": "0.1000" },
+    { "category": "twilio-authored-language-operators-input-output", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "20", "usage_unit": "thousand-characters", "count": "", "count_unit": "", "price": "0.1000" },
+    { "category": "phonenumbers", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "1", "usage_unit": "numbers", "count": "1", "count_unit": "numbers", "price": "0.0465" },
+    { "category": "phonenumbers-local", "start_date": "2026-12-11", "end_date": "2026-12-11", "usage": "1", "usage_unit": "numbers", "count": "1", "count_unit": "numbers", "price": "0.0465" }
+  ]
+}

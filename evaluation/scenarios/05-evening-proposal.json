@@ -1,0 +1,18 @@
+{
+  "id": "evening-proposal",
+  "description": "A texter asks for an evening after business hours, so a proposal is filed for that day and time.",
+  "channel": "sms",
+  "turns": [
+    {
+      "say": "I work late. Could someone come Thursday at 7pm?",
+      "expect": {
+        "outcome": ["proposal_filed"],
+        "toolsRan": ["file_proposal"],
+        "toolsNotRun": ["reschedule_appointment"],
+        "proposal": { "change": "move", "requestedStartLocal": "2026-12-17T19:00", "requestedWeekday": "Thursday" },
+        "appointment": { "startsLocal": "2026-12-16T10:00" },
+        "replyMustContain": ["supervisor"]
+      }
+    }
+  ]
+}

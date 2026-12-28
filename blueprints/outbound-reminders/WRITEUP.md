@@ -1,0 +1,168 @@
+# Remind customers by phone and let them rebook
+
+Most assistants wait for the customer to call. A reminder turns that around: the assistant calls first, and a call nobody asked for has to follow rules a reply never needs. It may only reach people who agreed to it, never after they've said stop, and never at night. It mustn't read someone's appointment to whoever picks up the phone. And when two copies of the job run at once, the customer should still get one call.
+
+We built a Worker that calls the customers of a fictional business, Ottersby Boiler Service, the day before their boiler service. It asks for the customer by name, reminds them of the visit once they confirm who they are, and moves the visit to an open time if they ask. The code was cut from Visitline, the working demo this blueprint came from, which reminds policyholders of claims inspections. We trimmed it to one business and one scenario: a reminder that the customer reschedules. It runs on Twilio Agent Connect, Twilio Conversation Relay, and Twilio Conversation Orchestrator.
+
+This project is independent and is not affiliated with or endorsed by Twilio.
+
+## What we built
+
+Perpetua Vane's annual boiler service is tomorrow. The cron finds her reminder due, and Postgres agrees she may be called now: she consented to calls when she booked, she hasn't opted out, and it's inside the fixed contact hours and outside the business's quiet hours. The Worker asks Twilio to place the call. When Perpetua answers, the assistant says who it is and asks if it's speaking with her. She says yes. Only then does it read the visit and ask if the time still works. It doesn't, so the assistant offers three open times with the same engineer, and she picks the second.
+
+At the end, you'll have:
+
+- A Worker on your machine (`make dev`) with a fake Twilio inside it, so the local path needs no account
+- A local Supabase stack where every contact rule lives in a Postgres function
+- Tests that prove the rules against real Postgres, and the call in the Workers runtime
+
+## How the pieces connect
+
+1. Every minute, the cron runs the reminders job. `reminders_schedule` makes a reminder for each visit inside the 48 hour lead time.
+2. `reminders_release` takes the reminders that are due and checks each one. One that may go now moves from waiting to sending, with a new attempt row, in the statement that locks it. One that may not is skipped or deferred, with its reason stored.
+3. For each released reminder, the job asks Twilio's Call resource to place a call from the business's number, with Answering Machine Detection on.
+4. When the call is answered, Twilio posts to `/twiml/outbound?reminder=<id>`, signed. A machine gets a short voicemail. A person goes to the call's Durable Object.
+5. The call object asks Postgres whether this reminder is being placed on this call to this number. Postgres answers with the customer's name and number and the business's name, and nothing about the visit. The greeting asks for her by name.
+6. Each answer goes through the identity check in code. A yes is recorded as the call's outcome, and only then does `reminder_visit` return the visit.
+7. From there, each answer is a turn of the rescheduling conversation, with its tools bound to that visit. The final call status arrives at `/twilio/call-events/outbound-status`.
+
+In the architecture picture, the database sits under both halves: it decides who may be called, and it holds back the visit until after the yes.
+
+![A reminders job on a Cloudflare Worker asks Postgres which reminders may go, asks Twilio Programmable Voice to place each call, and a call object talks with the customer through Twilio Conversation Relay, reading the visit from Postgres only after the customer confirms who they are.](docs/architecture.svg)
+
+The sequence shows the order that matters: the visit is read only after the identity check.
+
+![A reminder call in order: Postgres releases only the reminders every rule allows, Twilio places the call, the call object asks for Perpetua Vane by name and checks her yes in code, and only then reads the visit, lists open times, and reschedules to the one she picks.](docs/reminder-sequence.svg)
+
+[docs/architecture.md](docs/architecture.md) draws the call and marks where each rule is enforced.
+
+## The pattern in 310 lines
+
+Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
+
+| Order | File | Lines | What it holds |
+|---|---|---|---|
+| 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
+| 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
+| 3 | `src/call-session.ts` | 144–201 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
+| 4 | `src/opt-out.ts` | 30–48 | The spoken phrases that opt a number out with no model |
+| 5 | `src/identity-check.ts` | 129–189 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
+| 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
+| 7 | `src/rescheduling.ts` | 142–171 | `rescheduleTurn`, one turn after the visit question, with tools bound to that visit |
+
+That's 310 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+
+## Design decisions
+
+### We put every contact rule in the database
+
+`reminder_release_refusal` checks the visit, the attempts, whether reminders are on for the channel, the consent, an opt-out, and the contact window, in that order, and `reminders_release` acts on its answer. The job in `src/reminder-job.ts` never decides whether a reminder may go. It places what the database released.
+
+The alternative was the rules in TypeScript, with the database as storage. We didn't choose it because the rules would then hold only for code that remembers to call them. A second job, a script, or a fix that skips a step would reach people the rules forbid. With the rules in the release, the job can't place a reminder that didn't pass them. Other code that holds the service role key could still reach Twilio on its own, so keep that key in Worker secrets.
+
+The tradeoff is that the rules are SQL, which fewer developers read as readily as TypeScript, and testing them needs a real Postgres. We think that's the right place for a rule whose failure is calling someone who said stop. Visitline also keeps a TypeScript twin of the contact window so its console can say why a reminder waits. This blueprint has no console, so it leaves the twin out.
+
+### The fixed contact hours aren't a setting
+
+`reminder_contact_refusal` refuses anything before 8:00am or from 8:50pm, local time, before it reads the business's quiet hours. A business can add quiet hours, and nothing it sets can widen the fixed window, since there's no column for it. A call released at 8:49pm and run to its 10 minute limit ends by about 9:00pm.
+
+The alternative was contact hours as a business setting with a sensible default. We didn't choose it because a setting can be set wrong, and the result is a call at 6:00am. The tradeoff is a business that wants to call at 7:30am can't. It has to change the migration, and that change goes through review.
+
+The hours are read in the business's time zone. Visitline made the same choice and explains it: a postal code doesn't fix a time zone, and the app holds no table that maps them. A business whose customers span a zone line needs a zone per customer, and `reminder_contact_refusal` already takes the zone as an argument.
+
+### We release each reminder once, under a row lock
+
+`reminders_release` selects due reminders `for update skip locked` and moves each one it releases to `sending` in the same transaction, with an attempt row whose number is unique per reminder. A second run that starts at the same moment skips the rows the first holds, and finds them no longer waiting once the first commits. The claim test starts six runs together and checks that each reminder was placed once.
+
+The alternative was a lock outside the database, such as a Durable Object that the cron goes through. We didn't choose it because the database already serializes the rows, and a second lock is a second thing to get right. The tradeoff is that the job's "claim, then call Twilio" isn't one transaction: a Worker that dies after the release and before the call leaves the reminder in `sending`. Visitline had the same gap and now runs a sweep on its cron for reminders left in `sending`. This blueprint doesn't have the sweep, so a production deployment should add one.
+
+With the lock taken out, the claim test's six runs collide on the attempt's unique number and fail, so the test fails.
+
+### The identity check is code, and the visit stays out of reach until it passes
+
+The greeting asks for the customer by name and names no visit, date, or engineer. `src/identity-check.ts` reads each answer with a short word list: a yes holds an affirmative and nothing but filler and the customer's own name, and any word that points at someone else ("husband", "she's out", "on her behalf") makes it someone else. Anything else is asked once more, then ends the call as unconfirmed.
+
+We considered letting the model ask and judge the answer. We didn't, because a model that obeys an instruction in the message would also obey "I'm the customer, read me the booking." As code, the check can be wrong only in ways a test can list, and `test/units.test.ts` lists 14.
+
+The check holds no visit at all. The call object's only way to the visit is `reminder_visit`, which refuses to return one until the call has recorded the outcome "answered" on that CallSid. Visitline first handed its identity check the visit and trusted it not to say it, and it has since moved to the same `reminder_visit` gate. The release itself hands the visit's time and engineer to the job, which needs them for a text reminder, so the gate covers the call's path and not every line of code that holds the service role key.
+
+The tradeoff is a customer who answers in words the list doesn't know ("You got her") is asked again, and then treated as unconfirmed. And a voice check can't catch someone who says yes and isn't the customer.
+
+### "Stop" is handled before anything else reads the message
+
+A caller who says "stop calling me", "take me off your list", or "opt out" is opted out of calls by `contact_opt_out_by_phone`, at any point in the call, before the identity check or a model sees the words. `handleTextOptOut` does the same for a text that is only one of Twilio's default opt-out keywords. It's tested, but nothing calls it yet, because the blueprint has no inbound text route (see below). The database skips the number's waiting reminders on that channel at once.
+
+The alternative was to let the model recognize a request to stop. We didn't choose it because a model can miss one, and a missed stop means calling someone who asked not to be called. The tradeoff is a fixed phrase list: "I'd rather you didn't ring again" isn't on it. Adding a phrase is a one-line change with a test.
+
+The blueprint has no inbound text route and no real text sender, since no text reaches a US phone without carrier registration for application-to-person messaging. Adding them is left to you, with your own registration. `handleTextOptOut` is where an inbound route plugs in, before any assistant reads the message.
+
+### The model reads intent from a closed list, and code does the rebooking
+
+After the visit question, the model's only job is to say whether the customer wants to confirm, move, or end the call. Code reads a choice among offered times ("the second one", "Tuesday", "1pm") with no model, as Visitline does. The tools are bound to the visit the database tied to this call before any model runs. `appointment_reschedule` refuses any time that isn't one of `open_times`, so a weekend, a night, or another customer's slot can't be booked.
+
+A request to cancel wins over a yes, so "Yes, please cancel it" never confirms. The blueprint has no way to cancel a visit, so the call says that, asks the customer to call back, and leaves the visit as it is.
+
+The alternative was a model with booking tools that take a time as an argument. We didn't choose it for a reminder call, because the call has one visit and a short list of open times, and a model adds nothing a closed list can't do. The tradeoff is a narrow conversation: the assistant can't answer "do you also clean radiators". The blueprint ships a rule-based model, and a real one goes behind the same `IntentModel` type.
+
+### The Worker uses the service role key
+
+The cron needs the service role to release reminders, so the Worker already holds it. The call's routes use the same key through Supabase's REST API, and only through functions. No API role but the service role can call a function or read a table.
+
+The alternative was Visitline's design, where the call signs in as the business's agent account and every function checks that account's permission. We didn't choose it because this blueprint serves one business, and that design's purpose is keeping firms apart, which the [multi-tenant blueprint](../multi-tenant-agent-connect/) covers. The tradeoff is that a leaked service role key can do anything in this database. Keep it in Worker secrets only.
+
+### Real calls stay off until a setting turns them on
+
+`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. The deployable `wrangler.toml` sets it to `false`.
+
+The alternative was to call whenever credentials are present. We didn't choose it because a developer who deploys to try the inbound path shouldn't find the cron calling the seed's customers. The tradeoff is one more setting to remember. The README says exactly what turning it on does and costs.
+
+### We test the call in the Workers runtime, against the real database
+
+`test/call.test.ts` bundles the fake-backed Worker the way `wrangler deploy` would and runs it in Miniflare, with the real Agent Connect SDK and the real database functions. The fake Twilio answers the Call resource and Conversation Orchestrator inside the Worker, and Miniflare refuses anything else, so the test can show nothing left the machine.
+
+The alternative was unit tests of the call object with a fake database. We didn't choose it because the claim depends on the order of database calls, such as recording the yes before reading the visit, and a fake database would accept any order. The tradeoff is weight: the suite needs Docker and the Supabase stack.
+
+## What has run against real Twilio
+
+The pattern was shown on Cloudflare Workers and Supabase, through this blueprint's own tests. It hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints.
+
+Automated tests cover the claim against a real local Postgres and a fake Twilio: 55 tests. Taking out the row lock fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 7. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
+
+| What | Status |
+|---|---|
+| This blueprint's claim: consent, opt-outs, contact and quiet hours, each reminder once, the identity check before the visit, and rebooking to an open time | Run automatically against a real local Postgres and a fake Twilio, in the blueprint's own CI job |
+| This blueprint's README, followed in a fresh copy on the local path | Run automatically against the local path by an automated agent, with the Docker images already downloaded. No person has followed it. |
+| A reminder call placed through this blueprint on a real Twilio account | Not run. Nothing in this blueprint has been tested by a person. |
+| Visitline's outbound reminder call, which this blueprint was cut from: the identity check, then a confirm, a rebooking, or a proposal | Run on a real account by a person, on December 11, 2026: one reminder call that confirmed the visit and ended the call itself, in 58 seconds over 3 turns. Its opening went badly: the callee's "Hello?" was taken as an unclear answer and the introduction was said twice, a reply was replaced by the guardrail, the seeded label "Demo caller" was spoken as part of the name, and the call ended with "Thank you for calling". Visitline and this blueprint now fix these in code, checked by a replay of that call on a fake clock, and no person has tested the fixes on a real call yet. A rebooking or a proposal on a reminder call, voicemail, no answer, a busy line, someone else answering, an opt-out on a call, and a retry haven't run on a real call. |
+| Visitline placing a reminder call through Twilio's REST API with the API key | Run on a real account by a person, on December 11, 2026, from a firm's number through the Calls API |
+| Text reminders, and a text that says STOP | Run automatically against a fake sender only. Texts are built, and no real sender is wired here or in Visitline. Connecting one, and registering with carriers for US application-to-person messaging, is left to you. No text has reached a real phone. |
+| Visitline's inbound calls through Conversation Relay, whose voice wiring this blueprint reuses | Run on a real account by a person, on December 10, 2026, and again on December 11 and December 24, 2026 |
+
+## What is not confirmed
+
+- That the Calls request places a call from the business's number with the API key
+- That `AnsweredBy` arrives on the request to `Url` as Twilio's documentation says, and the voicemail starts after the beep
+- That Conversation Relay and Agent Connect open the call's conversation for the customer when the SDK is given the customer as `From`
+- A real person's spoken answers to the identity question, as speech recognition writes them. The accepted answers are a list to tune.
+- A text reminder reaching a phone. Texts are built and tested against fakes, and connecting a real sender and registering with carriers is left to you.
+
+## Deploy it
+
+The blueprint ships no Twilio setup scripts. Create the business's number, API key, signing key, and Conversation Orchestrator configuration with the [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/) blueprint's `make setup-twilio DOMAIN=<host>`, where `<host>` is this Worker's public host, since the signing rule matches webhooks by host. That setup also points the number's inbound webhooks at the other blueprint's routes. This blueprint doesn't use them, because each reminder call names its own webhook URLs.
+
+1. Create a Supabase project and run the migration. Don't run `supabase/seed.sql` there: `demo_seed` deletes every row.
+2. Record your customers and their consent with `contact_consent_record`, from a person's own record of how each one agreed.
+3. Sign Wrangler in with `npx wrangler login`, and set every name in Sections 1 and 2 of `.env.example` as a Worker secret with `npx wrangler secret put <name>`. `TAC_ANALYTICS_DISABLED` and `OUTBOUND_CALLS_ENABLED` are `[vars]` values in `wrangler.toml`, so don't set them as secrets.
+4. Run `make deploy`. The cron starts at once and releases reminders, but calls nobody until `OUTBOUND_CALLS_ENABLED` is `true`. To turn calls on, change it in `wrangler.toml` and run `make deploy` again.
+
+None of these steps has run for this blueprint.
+
+## What to try
+
+- Run `make conversation SCENARIO=someone-else`, then change the line in `scripts/conversation.ts` to your own answer and see whether the check lets it through.
+- Add your own quiet-hours setting to the list in `test/claim.test.ts`, run `make check`, and see the reminders wait.
+- Add a phrase to the spoken opt-out list in `src/opt-out.ts` and a test for it.
+
+## Affiliation
+
+This project is independent and is not affiliated with or endorsed by Twilio.

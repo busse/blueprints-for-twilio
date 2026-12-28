@@ -1,0 +1,11 @@
+# Test build only. Bundles test/workerd/memory-worker.ts the same way the
+# main Worker is bundled, for the Workers-runtime test. Never deployed, and
+# it names no account, route, or domain.
+name = "visitline-sms-memory-test"
+main = "memory-worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+[alias]
+"pino" = "../../node_modules/pino/pino.js"

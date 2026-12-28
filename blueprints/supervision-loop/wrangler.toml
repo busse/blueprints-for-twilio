@@ -1,0 +1,10 @@
+name = "supervision-loop"
+main = "src/worker.ts"
+compatibility_date = "2026-07-01"
+send_metrics = false
+
+# No routes, custom domains, or account id. This file is the deployable
+# Worker. The local path uses fakes/wrangler.toml instead.
+#
+# Every value the Worker reads goes in Worker secrets (see .env.example and
+# the README). There is no default firm.

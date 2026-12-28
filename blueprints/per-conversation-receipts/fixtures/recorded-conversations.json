@@ -1,0 +1,40 @@
+{
+  "description": "Five synthetic Thistledown Piano Tuning conversations, as the meter recorded them on December 11, 2026. Every figure is made up. A null figure is one the meter couldn't measure. test/claim.test.ts works out each one's cost by hand.",
+  "conversations": [
+    {
+      "conversationId": "conv_conversation_fixture0001",
+      "appointmentId": "apt_tuning_0101",
+      "outcome": "confirmed",
+      "timing": { "startedAt": "2026-12-11T15:00:00.000Z", "endedAt": "2026-12-11T15:03:10.000Z", "turns": 2, "modelMs": 820 },
+      "usage": { "modelName": "claude-haiku-5-5", "inputTokens": 4200, "cacheReadTokens": 2400, "cacheWriteTokens": 600, "outputTokens": 180, "outboundSegments": 2, "inboundSegments": 2, "orchestratorCharacters": 410, "memoryRecalls": 1 }
+    },
+    {
+      "conversationId": "conv_conversation_fixture0002",
+      "appointmentId": "apt_tuning_0102",
+      "outcome": "rescheduled",
+      "timing": { "startedAt": "2026-12-11T16:10:00.000Z", "endedAt": "2026-12-11T16:16:45.000Z", "turns": 3, "modelMs": 1240 },
+      "usage": { "modelName": "claude-haiku-5-5", "inputTokens": 6000, "cacheReadTokens": 2500, "cacheWriteTokens": 500, "outputTokens": 300, "outboundSegments": 3, "inboundSegments": 3, "orchestratorCharacters": 620, "memoryRecalls": 1 }
+    },
+    {
+      "conversationId": "conv_conversation_fixture0003",
+      "appointmentId": "apt_tuning_0103",
+      "outcome": "handed_to_person",
+      "timing": { "startedAt": "2026-12-11T17:20:00.000Z", "endedAt": "2026-12-11T17:21:05.000Z", "turns": 1, "modelMs": 390 },
+      "usage": { "modelName": "claude-haiku-5-5", "inputTokens": 1500, "cacheReadTokens": 0, "cacheWriteTokens": 1500, "outputTokens": 60, "outboundSegments": 1, "inboundSegments": 1, "orchestratorCharacters": 150, "memoryRecalls": 1 }
+    },
+    {
+      "conversationId": "conv_conversation_fixture0004",
+      "appointmentId": null,
+      "outcome": "no_action",
+      "timing": { "startedAt": "2026-12-11T18:05:00.000Z", "endedAt": "2026-12-11T18:05:40.000Z", "turns": 1, "modelMs": 300 },
+      "usage": { "modelName": "claude-haiku-5-5", "inputTokens": 900, "cacheReadTokens": null, "cacheWriteTokens": null, "outputTokens": 40, "outboundSegments": 1, "inboundSegments": 1, "orchestratorCharacters": 95, "memoryRecalls": 0 }
+    },
+    {
+      "conversationId": "conv_conversation_fixture0005",
+      "appointmentId": "apt_tuning_0105",
+      "outcome": "confirmed",
+      "timing": { "startedAt": "2026-12-11T19:30:00.000Z", "endedAt": "2026-12-11T19:32:30.000Z", "turns": 2, "modelMs": 700 },
+      "usage": { "modelName": "claude-haiku-5-5", "inputTokens": 3800, "cacheReadTokens": 3000, "cacheWriteTokens": 0, "outputTokens": 150, "outboundSegments": 2, "inboundSegments": null, "orchestratorCharacters": 380, "memoryRecalls": 1 }
+    }
+  ]
+}

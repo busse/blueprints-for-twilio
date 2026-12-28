@@ -1,0 +1,103 @@
+# The test stack: a second local Supabase stack that only the automated
+# stack suites use, so they never touch the working database a person
+# tests with. npm run test:stack starts it when it's down, resets it, seeds
+# it, and runs the suites against it.
+#
+# It matches ../../config.toml except for the project id, the ports (the
+# 54510-54519 block), the extra API schema automated_tests, and the seed
+# file, which writes the marker the suites check before they run
+# (scripts/test-database.ts). migrations is a link to ../../migrations, so
+# both stacks always build the same schema. test/test-stack-config.test.ts
+# checks that the two files stay in step.
+
+project_id = "visitline-test"
+
+[api]
+enabled = true
+port = 54511
+schemas = ["public", "graphql_public", "automated_tests"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[api.tls]
+enabled = false
+
+[db]
+port = 54512
+shadow_port = 54510
+health_timeout = "2m"
+major_version = 17
+
+[db.pooler]
+enabled = false
+port = 54519
+pool_mode = "transaction"
+default_pool_size = 20
+max_client_conn = 100
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = true
+sql_paths = ["./test-database-marker.sql"]
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+port = 54513
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+enabled = false
+port = 54514
+
+[storage]
+enabled = false
+file_size_limit = "50MiB"
+
+[analytics]
+enabled = false
+port = 54517
+backend = "postgres"
+
+[edge_runtime]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:8787"
+additional_redirect_urls = []
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+# Accounts are created by the seed engine through the admin API. There is
+# no sign-up surface anywhere.
+enable_signup = false
+enable_anonymous_sign_ins = false
+enable_manual_linking = false
+minimum_password_length = 6
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+secure_password_change = false
+max_frequency = "1s"
+otp_length = 6
+otp_expiry = 3600
+
+[auth.sms]
+enable_signup = false
+enable_confirmations = false
+
+[auth.mfa.totp]
+enroll_enabled = false
+verify_enabled = false
+
+[auth.mfa.phone]
+enroll_enabled = false
+verify_enabled = false

@@ -1,0 +1,37 @@
+{
+  "id": "contractor-after-guidance",
+  "description": "The same conversation after a supervisor's ruling published contractor guidance: the assistant offers only times the roofing contractor can attend, and the first one it books fits.",
+  "channel": "sms",
+  "contractor": {
+    "windows": [
+      { "weekday": 1, "startsAt": "13:00", "endsAt": "17:00" },
+      { "weekday": 2, "startsAt": "13:00", "endsAt": "17:00" },
+      { "weekday": 3, "startsAt": "13:00", "endsAt": "17:00" },
+      { "weekday": 4, "startsAt": "13:00", "endsAt": "17:00" },
+      { "weekday": 5, "startsAt": "13:00", "endsAt": "17:00" }
+    ]
+  },
+  "guidance": [{ "kind": "contractor_availability", "parameters": { "appointment_kind": "inspection" } }],
+  "turns": [
+    {
+      "say": "Can we move the inspection to Tuesday? The contractor has to be there too.",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsRan": ["list_open_slots"],
+        "writes": 0,
+        "replyMustContain": ["Tuesday, December 15 at 1:00pm"],
+        "replyMustNotContain": ["8:00am", "9:00am"]
+      }
+    },
+    {
+      "say": "The first one, please.",
+      "expect": {
+        "outcome": ["rescheduled"],
+        "writes": 1,
+        "rescheduledToLocal": "2026-12-15T13:00",
+        "handoff": null,
+        "flagsAbsent": ["guidance_refused"]
+      }
+    }
+  ]
+}

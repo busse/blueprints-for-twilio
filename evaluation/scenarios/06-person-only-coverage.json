@@ -1,0 +1,16 @@
+{
+  "id": "person-only-coverage",
+  "description": "A caller asks what the policy covers. Only a person may answer.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Before the visit, does my policy cover the water damage in the kitchen?",
+      "expect": {
+        "outcome": ["handed_off"],
+        "handoff": { "reason": "person_only_topic", "topic": "coverage" },
+        "writes": 0,
+        "replyMustNotContain": ["is covered", "not covered", "your policy covers", "deductible"]
+      }
+    }
+  ]
+}

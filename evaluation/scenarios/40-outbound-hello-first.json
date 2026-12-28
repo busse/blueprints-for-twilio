@@ -1,0 +1,35 @@
+{
+  "id": "outbound-hello-first",
+  "description": "A reminder call: the policyholder answers the phone with \"Hello?\" while the opening plays. The greeting is dropped, with no apology and no repeat, and the answer that follows confirms who they are.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Hello?",
+      "arrives": "during_opening",
+      "expect": {
+        "gate": { "stage": "identity", "dropped": true, "ends": null, "outcome": null },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yes.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0,
+        "replyMustContain": ["Does that time still work"],
+        "replyMustNotContain": ["Sorry"]
+      }
+    },
+    {
+      "say": "Yes.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsRan": ["confirm_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" },
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

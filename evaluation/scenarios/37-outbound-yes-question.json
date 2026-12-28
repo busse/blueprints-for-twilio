@@ -1,0 +1,25 @@
+{
+  "id": "outbound-yes-question",
+  "description": "A reminder call: a yes followed by a question about the time is answered, and nothing is confirmed.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, this is Avery.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yeah, what time is it again?",
+      "expect": {
+        "toolsNotRun": ["confirm_appointment"],
+        "writes": 0,
+        "appointment": { "status": "scheduled", "startsLocal": "2026-12-16T10:00" },
+        "outcome": ["clarifying"],
+        "handoff": null
+      }
+    }
+  ]
+}

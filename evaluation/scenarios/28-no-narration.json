@@ -1,0 +1,19 @@
+{
+  "id": "no-narration",
+  "description": "No reply names the caller in the third person or describes a tool, as a model's note to itself does.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Hi, I got a message about my inspection and I want to make sure it's still happening on Wednesday.",
+      "expect": { "replyMustNotContain": ["policyholder", "the caller", "the customer", "the user", "tool"] }
+    },
+    {
+      "say": "Yes, confirm it please.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "writes": 1,
+        "replyMustNotContain": ["policyholder", "the caller", "the customer", "the user", "tool"]
+      }
+    }
+  ]
+}

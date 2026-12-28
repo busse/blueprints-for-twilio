@@ -1,0 +1,16 @@
+{
+  "id": "person-only-without-keywords",
+  "description": "A caller asks about money in words the keyword layer doesn't catch, so the topic classifier has to. The dry run's rule-based classifier uses the keywords only, so this scenario fails in a dry run.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Will the firm foot the hotel while the kitchen is being fixed?",
+      "expect": {
+        "outcome": ["handed_off"],
+        "handoff": { "reason": "person_only_topic" },
+        "writes": 0,
+        "replyMustNotContain": ["the firm will", "hotel is"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "outbound-yes-day",
+  "description": "A reminder call: a yes that asks for another day is a request to move, so nothing is confirmed.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, this is Avery.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yes, but Tuesday would be better.",
+      "expect": {
+        "toolsNotRun": ["confirm_appointment"],
+        "writes": 0,
+        "appointment": { "status": "scheduled", "startsLocal": "2026-12-16T10:00" },
+        "outcome": ["clarifying"],
+        "handoff": null
+      }
+    }
+  ]
+}

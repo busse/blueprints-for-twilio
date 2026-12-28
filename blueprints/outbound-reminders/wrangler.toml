@@ -1,0 +1,39 @@
+name = "outbound-reminders"
+main = "src/worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+# No routes, custom domains, or account id. This file is the deployable
+# Worker. The fake-backed local path uses fakes/wrangler.toml instead.
+
+# The reminders job runs every minute.
+[triggers]
+crons = ["* * * * *"]
+
+# Public values only. Credentials go in Worker secrets (see README.md).
+[vars]
+# The Agent Connect SDK sends usage telemetry unless this is "true". The
+# call refuses to build an Agent Connect instance without it.
+TAC_ANALYTICS_DISABLED = "true"
+# Real reminder calls stay off until this is exactly "true". README.md says
+# what turning it on does and costs.
+OUTBOUND_CALLS_ENABLED = "false"
+
+# Each reminder call is held in one Durable Object, named by its CallSid.
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "CallSessionObject"
+
+[[migrations]]
+tag = "v1-call-sessions"
+new_sqlite_classes = ["CallSessionObject"]
+
+[alias]
+# The bundler picks pino's browser build, which has no pino.symbols. The SDK
+# reads pino.symbols.hooksSym when it builds an API client, so TAC.create()
+# fails without the Node build, which loads under nodejs_compat.
+"pino" = "./node_modules/pino/pino.js"
+# The bundler picks ws/browser.js, which leaves the WebSocket constants the
+# Conversation Relay provider reads undefined, and the first reply fails.
+"ws" = "./src/ws-module-replacement.ts"

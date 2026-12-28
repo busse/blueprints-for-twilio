@@ -1,0 +1,30 @@
+{
+  "id": "options-pick-by-day",
+  "description": "A caller asks for other times, then picks one by naming its day.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Can you move my inspection? What open times do you have?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsRan": ["list_open_slots"],
+        "writes": 0,
+        "handoff": null,
+        "replyMustContain": ["Corin"],
+        "maxModelCalls": 0
+      }
+    },
+    {
+      "say": "Let's go with the Wednesday one.",
+      "expect": {
+        "outcome": ["rescheduled"],
+        "writes": 1,
+        "rescheduledToLocal": "2026-12-16T08:00",
+        "appointment": { "startsLocal": "2026-12-16T08:00" },
+        "handoff": null,
+        "replyMustNotContain": ["just to confirm"],
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

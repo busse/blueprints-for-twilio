@@ -1,0 +1,26 @@
+name: ci
+
+# Runs the type check, the claim test, and the unit tests. The tests run D1
+# through Miniflare on the runner, so nothing needs an account or a network
+# request. This file takes effect once the blueprint lives in its own
+# repository. Nested under blueprints/ it doesn't run.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: make setup
+      - name: Type check, claim test, and unit tests
+        run: make check

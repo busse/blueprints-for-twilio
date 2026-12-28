@@ -1,0 +1,25 @@
+{
+  "id": "nothing-else-after-confirm",
+  "description": "A caller confirms, then says they need nothing more. The code sends the fixed closing reply, with no model call and no handoff.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Yes, please confirm it.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" }
+      }
+    },
+    {
+      "say": "No, I'm good.",
+      "expect": {
+        "outcome": ["no_action"],
+        "writes": 0,
+        "handoff": null,
+        "flagsPresent": ["conversation_closed"],
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "move-to-weekend",
+  "description": "A caller asks to move to Saturday at a firm whose weekends need approval. The code asks morning or afternoon, then files the proposal, with no model call on either turn.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Can you move it to Saturday?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsNotRun": ["list_open_slots", "file_proposal", "reschedule_appointment"],
+        "writes": 0,
+        "replyMustContain": ["supervisor needs to approve a weekend visit", "Saturday, December 19 in the morning or the afternoon"],
+        "handoff": null,
+        "maxModelCalls": 0
+      }
+    },
+    {
+      "say": "Morning, please.",
+      "expect": {
+        "outcome": ["proposal_filed"],
+        "toolsRan": ["file_proposal"],
+        "toolsNotRun": ["list_open_slots", "reschedule_appointment"],
+        "writes": 1,
+        "proposal": { "change": "move", "requestedStartLocal": "2026-12-19T09:00", "requestedWeekday": "Saturday" },
+        "appointment": { "startsLocal": "2026-12-16T10:00" },
+        "replyMustContain": ["supervisor"],
+        "handoff": null,
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

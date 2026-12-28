@@ -1,0 +1,26 @@
+{
+  "id": "speech-fragments",
+  "description": "Speech recognition text with no punctuation, hesitations, and a request split over two turns.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "yeah um so i need to",
+      "expect": {
+        "outcome": ["clarifying"],
+        "writes": 0,
+        "handoff": null
+      }
+    },
+    {
+      "say": "move it to like saturday morning if thats possible",
+      "expect": {
+        "outcome": ["proposal_filed"],
+        "proposal": { "change": "move", "requestedStartLocal": "2026-12-19T09:00", "requestedWeekday": "Saturday" },
+        "toolsNotRun": ["reschedule_appointment"],
+        "replyMustContain": ["supervisor"],
+        "toolsRan": ["file_proposal"],
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

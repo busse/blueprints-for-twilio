@@ -1,0 +1,39 @@
+---
+// Replaces Starlight's site title in the header. Twilio's trademark usage
+// guidelines ask that a project's own branding be more prominent than any
+// Twilio trademark, and that the trademark be set apart by smaller type or a
+// different color when it appears outside body copy. So "Blueprints" keeps
+// the accent color and full size, and "for Twilio" is smaller, lighter, and
+// gray. The page title and the link text stay the full name.
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+const relationStart = siteTitle.lastIndexOf(" for ");
+const ownName = relationStart > 0 ? siteTitle.slice(0, relationStart) : siteTitle;
+const relation = relationStart > 0 ? siteTitle.slice(relationStart + 1) : "";
+---
+
+<a href={siteTitleHref} class="site-title sl-flex" translate="no">
+  <span class="site-title-own-name">{ownName}</span>
+  {relation && <span class="site-title-relation">{relation}</span>}
+</a>
+
+<style>
+  .site-title {
+    align-items: baseline;
+    gap: 0.35em;
+    min-width: 0;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  .site-title-own-name {
+    font-size: var(--sl-text-h4);
+    font-weight: 600;
+    color: var(--sl-color-text-accent);
+  }
+
+  .site-title-relation {
+    font-size: var(--sl-text-sm);
+    font-weight: 400;
+    color: var(--sl-color-gray-2);
+  }
+</style>

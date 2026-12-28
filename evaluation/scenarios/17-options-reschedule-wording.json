@@ -1,0 +1,29 @@
+{
+  "id": "options-reschedule-wording",
+  "description": "A texter asks to reschedule with no day, in other words, gets the open times from code, and picks one by its position.",
+  "channel": "sms",
+  "turns": [
+    {
+      "say": "I need to reschedule my appointment. What times are available?",
+      "expect": {
+        "outcome": ["clarifying"],
+        "toolsRan": ["list_open_slots"],
+        "toolsNotRun": ["file_proposal"],
+        "writes": 0,
+        "handoff": null,
+        "replyMustContain": ["Corin has these open times"],
+        "maxModelCalls": 0
+      }
+    },
+    {
+      "say": "The first one, please.",
+      "expect": {
+        "outcome": ["rescheduled"],
+        "writes": 1,
+        "rescheduledToLocal": "2026-12-15T08:00",
+        "handoff": null,
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

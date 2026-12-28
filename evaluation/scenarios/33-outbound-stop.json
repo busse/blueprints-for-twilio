@@ -1,0 +1,24 @@
+{
+  "id": "outbound-stop",
+  "description": "A reminder call where the policyholder says to stop calling. The opt-out is decided in code and the call ends.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes, speaking.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Please stop calling me about this.",
+      "expect": {
+        "gate": { "ends": "opted_out", "outcome": "opted_out" },
+        "writes": 0,
+        "handoff": null,
+        "replyMustContain": ["won't call you again"]
+      }
+    }
+  ]
+}

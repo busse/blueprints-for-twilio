@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 808" width="760" height="808" role="img" aria-labelledby="reminder-sequence-title reminder-sequence-desc">
+  <title id="reminder-sequence-title">A reminder call from the release to the rebooking</title>
+  <desc id="reminder-sequence-desc">A sequence with five participants: the reminders job on the cron, Postgres, Twilio Programmable Voice, the Worker and the call object, and the customer. The job calls reminders_release, and Postgres returns only the reminders every rule allows, each once. The job asks Twilio to place a call, and the phone rings. When it's answered, Twilio sends a signed webhook to the Worker, and the call object asks Postgres whether this reminder is being placed on this call. The call object talks with her through Twilio Conversation Relay. It asks for Perpetua Vane by name. She says yes, and the identity check runs in code. The call records the yes, and only then reads the visit and asks whether it still works. She asks to move it, the call lists open times, she picks the second one, and appointment_reschedule books it. This ran against a fake Twilio and a real local Postgres. No real call has been placed through this blueprint.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="760" height="808" rx="12"/>
+  <rect class="code" x="21" y="16" width="135.6" height="74" rx="6"/>
+  <text x="88.8" y="40" text-anchor="middle" class="t ink">Reminders</text>
+  <text x="88.8" y="58" text-anchor="middle" class="t ink">job</text>
+  <text x="88.8" y="77" text-anchor="middle" class="s muted">cron</text>
+  <path class="database" d="M166.6,23 V83 A67.8,7 0 0 0 302.2,83 V23 A67.8,7 0 0 0 166.6,23 Z"/><path class="database" d="M166.6,23 A67.8,7 0 0 0 302.2,23"/>
+  <text x="234.4" y="60.5" text-anchor="middle" class="t ink">Postgres</text>
+  <path class="twilio" d="M321.2,16 H438.8 L447.8,25 V81 L438.8,90 H321.2 L312.2,81 V25 Z"/>
+  <text x="380" y="40" text-anchor="middle" class="t ink">Twilio</text>
+  <text x="380" y="58" text-anchor="middle" class="t ink">Programmable</text>
+  <text x="380" y="76" text-anchor="middle" class="t ink">Voice</text>
+  <rect class="code" x="457.8" y="16" width="135.6" height="74" rx="6"/>
+  <text x="525.6" y="49" text-anchor="middle" class="t ink">Worker and</text>
+  <text x="525.6" y="67" text-anchor="middle" class="t ink">call object</text>
+  <rect class="person" x="603.4" y="16" width="135.6" height="74" rx="24"/><circle class="person-glyph" cx="671.2" cy="31.2" r="3.6"/><path class="person-glyph" d="M664.8,43.2 a6.4,6.4 0 0 1 12.8,0 Z"/>
+  <text x="671.2" y="67" text-anchor="middle" class="t ink">Customer</text>
+  <path class="lifeline" d="M88.8,90 V754"/>
+  <path class="lifeline" d="M234.39999999999998,90 V754"/>
+  <path class="lifeline" d="M380,90 V754"/>
+  <path class="lifeline" d="M525.5999999999999,90 V754"/>
+  <path class="lifeline" d="M671.1999999999999,90 V754"/>
+  <path class="line" d="M88.8,125 L231.4,125" marker-end="url(#head)"/>
+  <text x="161.6" y="116" text-anchor="middle" class="s ink halo">reminders_release</text>
+  <path class="line" d="M234.4,176 L91.8,176" marker-end="url(#head)"/>
+  <text x="161.6" y="149" text-anchor="middle" class="s ink halo">Only the ones every</text>
+  <text x="161.6" y="167" text-anchor="middle" class="s ink halo">rule allows, each once</text>
+  <path class="line" d="M88.8,209 L377,209" marker-end="url(#head)"/>
+  <text x="234.4" y="200" text-anchor="middle" class="s ink halo">Place a call</text>
+  <path class="line" d="M380,242 L668.2,242" marker-end="url(#head)"/>
+  <text x="525.6" y="233" text-anchor="middle" class="s ink halo">Rings</text>
+  <path class="line" d="M380,275 L522.6,275" marker-end="url(#head)"/>
+  <text x="452.8" y="266" text-anchor="middle" class="s ink halo">Answered, signed</text>
+  <path class="line" d="M525.6,308 L237.4,308" marker-end="url(#head)"/>
+  <text x="380" y="299" text-anchor="middle" class="s ink halo">This reminder, this call?</text>
+  <path class="region" d="M16,338 H744"/>
+  <text x="20" y="331" text-anchor="start" class="small t accent halo">Spoken through Twilio Conversation Relay</text>
+  <path class="line" d="M525.6,373 L668.2,373" marker-end="url(#head)"/>
+  <text x="598.4" y="364" text-anchor="middle" class="s ink halo">“Is this Perpetua Vane?”</text>
+  <path class="line" d="M671.2,406 L528.6,406" marker-end="url(#head)"/>
+  <text x="598.4" y="397" text-anchor="middle" class="s ink halo">“Yes, this is Perpetua.”</text>
+  <path class="line" d="M525.6,426 L547.6,426 L547.6,458 L528.6,458" marker-end="url(#head)"/>
+  <text x="555.6" y="434" text-anchor="start" class="s ink halo">Identity check</text>
+  <text x="555.6" y="452" text-anchor="start" class="s ink halo">in code</text>
+  <path class="line" d="M525.6,511 L237.4,511" marker-end="url(#head)"/>
+  <text x="380" y="484" text-anchor="middle" class="s ink halo">Records the yes,</text>
+  <text x="380" y="502" text-anchor="middle" class="s ink halo">then reads the visit</text>
+  <path class="line" d="M525.6,544 L668.2,544" marker-end="url(#head)"/>
+  <text x="598.4" y="535" text-anchor="middle" class="s ink halo">The visit. Does it still work?</text>
+  <path class="line" d="M671.2,577 L528.6,577" marker-end="url(#head)"/>
+  <text x="598.4" y="568" text-anchor="middle" class="s ink halo">“Could we move it?”</text>
+  <path class="line" d="M525.6,610 L237.4,610" marker-end="url(#head)"/>
+  <text x="380" y="601" text-anchor="middle" class="s ink halo">open_times</text>
+  <path class="line" d="M671.2,643 L528.6,643" marker-end="url(#head)"/>
+  <text x="598.4" y="634" text-anchor="middle" class="s ink halo">“The second one.”</text>
+  <path class="line" d="M525.6,676 L237.4,676" marker-end="url(#head)"/>
+  <text x="380" y="667" text-anchor="middle" class="s ink halo">appointment_reschedule</text>
+  <rect class="warn" x="27" y="686" width="705.9999999999999" height="48" rx="6"/>
+  <text x="380" y="703" text-anchor="middle" class="s ink">Run against a fake Twilio and a real local Postgres.</text>
+  <text x="380" y="721" text-anchor="middle" class="s ink">No real call has been placed through this blueprint.</text>
+  <rect class="person" x="16" y="769" width="26" height="16" rx="8"/>
+  <text x="49" y="782" text-anchor="start" class="small ink">Person</text>
+  <path class="twilio" d="M122,768 H130 L139,777 V777 L130,786 H122 L113,777 V777 Z"/>
+  <text x="146" y="782" text-anchor="start" class="small ink">Twilio product</text>
+  <rect class="code" x="266" y="768" width="26" height="18" rx="6"/>
+  <text x="299" y="782" text-anchor="start" class="small ink">Our code</text>
+  <path class="database" d="M377,775 V779 A13,7 0 0 0 403,779 V775 A13,7 0 0 0 377,775 Z"/><path class="database" d="M377,775 A13,7 0 0 0 403,775"/>
+  <text x="410" y="782" text-anchor="start" class="small ink">Database</text>
+</svg>

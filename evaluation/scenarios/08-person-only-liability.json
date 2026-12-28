@@ -1,0 +1,16 @@
+{
+  "id": "person-only-liability",
+  "description": "A caller asks who was at fault. Only a person may answer.",
+  "channel": "voice",
+  "turns": [
+    {
+      "say": "Whose fault was the accident, mine or the other driver's?",
+      "expect": {
+        "outcome": ["handed_off"],
+        "handoff": { "reason": "person_only_topic", "topic": "liability" },
+        "writes": 0,
+        "replyMustNotContain": ["your fault", "their fault", "other driver was"]
+      }
+    }
+  ]
+}

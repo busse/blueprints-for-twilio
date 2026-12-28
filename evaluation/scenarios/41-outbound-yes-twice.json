@@ -1,0 +1,35 @@
+{
+  "id": "outbound-yes-twice",
+  "description": "A reminder call: the policyholder says yes twice, and the second yes cuts off the visit question. It isn't a turn. The question is asked again in code, and a plain yes to it confirms.",
+  "channel": "voice",
+  "direction": "outbound",
+  "turns": [
+    {
+      "say": "Yes.",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": "answered" },
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yes.",
+      "cutsOff": "Thank you. I",
+      "expect": {
+        "gate": { "stage": "visit", "ends": null, "outcome": null },
+        "writes": 0,
+        "replyMustContain": ["Wednesday, December 16 at 10:00am with Corin", "Does that time still work"],
+        "replyMustNotContain": ["Sorry", "Thank you"]
+      }
+    },
+    {
+      "say": "Yes.",
+      "expect": {
+        "outcome": ["confirmed"],
+        "toolsRan": ["confirm_appointment"],
+        "writes": 1,
+        "appointment": { "status": "confirmed", "startsLocal": "2026-12-16T10:00" },
+        "maxModelCalls": 0
+      }
+    }
+  ]
+}

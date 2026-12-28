@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1196" width="800" height="1196" role="img" aria-labelledby="approval-lanes-title approval-lanes-desc">
+  <title id="approval-lanes-title">An approval, lane by lane</title>
+  <desc id="approval-lanes-desc">Five lanes, left to right: the customer, the assistant, Supabase, the Worker, and the supervisor with a passkey. The steps run top to bottom. 1, the customer asks to come Saturday at 10am. 2, the assistant tries the reschedule. 3, Supabase refuses it as a weekend, VL001. 4, the assistant files a proposal with evidence. 5, Supabase sets a 4-hour deadline and a default of decline. 6, the customer hears that a supervisor has until then. 7, the supervisor selects Approve proposal. 8, Supabase issues a single-use challenge. 9, the supervisor unlocks the passkey, which signs it. 10, the Worker checks the signature and the counter and signs an attestation. 11, Supabase checks the attestation, spends the challenge, decides, and writes an audit row. If nobody decides by the deadline, the Worker's cron applies the default, which is always decline. The blueprint was tested with a virtual authenticator, and one person has used a real passkey.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="800" height="1196" rx="12"/>
+  <path class="lifeline" d="M630.4,92 V1068"/>
+  <path class="lifeline" d="M476.79999999999995,92 V1068"/>
+  <path class="lifeline" d="M323.2,92 V1068"/>
+  <path class="lifeline" d="M169.6,92 V1068"/>
+  <rect class="person" x="22" y="16" width="141.6" height="62" rx="24"/><circle class="person-glyph" cx="42" cy="41" r="4.5"/><path class="person-glyph" d="M34,56 a8,8 0 0 1 16,0 Z"/>
+  <text x="106.8" y="52" text-anchor="middle" class="t ink">Customer</text>
+  <rect class="code" x="175.6" y="16" width="141.6" height="62" rx="6"/>
+  <text x="246.4" y="52" text-anchor="middle" class="t ink">Assistant</text>
+  <path class="database" d="M329.2,23 V71 A70.8,7 0 0 0 470.8,71 V23 A70.8,7 0 0 0 329.2,23 Z"/><path class="database" d="M329.2,23 A70.8,7 0 0 0 470.8,23"/>
+  <text x="400" y="54.5" text-anchor="middle" class="t ink">Supabase</text>
+  <rect class="code" x="482.8" y="16" width="141.6" height="62" rx="6"/>
+  <text x="553.6" y="52" text-anchor="middle" class="t ink">Worker</text>
+  <rect class="person" x="636.4" y="16" width="141.6" height="62" rx="24"/><circle class="person-glyph" cx="656.4" cy="41" r="4.5"/><path class="person-glyph" d="M648.4,56 a8,8 0 0 1 16,0 Z"/>
+  <text x="721.2" y="43" text-anchor="middle" class="t ink">Supervisor</text>
+  <text x="721.2" y="61" text-anchor="middle" class="t ink">and passkey</text>
+  <rect class="person" x="26" y="92" width="133.6" height="54" rx="6"/>
+  <text x="92.8" y="114" text-anchor="middle" class="s ink">“Could you come</text>
+  <text x="92.8" y="132" text-anchor="middle" class="s ink">Saturday at 10am?”</text>
+  <circle class="step" cx="26" cy="92" r="11"/><text x="26" y="96.5" text-anchor="middle" class="small t step-text">1</text>
+  <rect class="code" x="179.6" y="176" width="133.6" height="54" rx="6"/>
+  <text x="246.4" y="198" text-anchor="middle" class="s ink">Tries the</text>
+  <text x="246.4" y="216" text-anchor="middle" class="s ink">reschedule</text>
+  <circle class="step" cx="179.6" cy="176" r="11"/><text x="179.6" y="180.5" text-anchor="middle" class="small t step-text">2</text>
+  <path class="line" d="M92.8,146 L92.8,161 L246.4,161 L246.4,174" marker-end="url(#head)"/>
+  <rect class="database" x="333.2" y="260" width="133.6" height="54" rx="6"/>
+  <text x="400" y="282" text-anchor="middle" class="s ink">Refuses: weekend</text>
+  <text x="400" y="300" text-anchor="middle" class="s ink">(VL001)</text>
+  <circle class="step" cx="333.2" cy="260" r="11"/><text x="333.2" y="264.5" text-anchor="middle" class="small t step-text">3</text>
+  <path class="line" d="M246.4,230 L246.4,245 L400,245 L400,258" marker-end="url(#head)"/>
+  <rect class="code" x="179.6" y="344" width="133.6" height="54" rx="6"/>
+  <text x="246.4" y="366" text-anchor="middle" class="s ink">Files a proposal</text>
+  <text x="246.4" y="384" text-anchor="middle" class="s ink">with evidence</text>
+  <circle class="step" cx="179.6" cy="344" r="11"/><text x="179.6" y="348.5" text-anchor="middle" class="small t step-text">4</text>
+  <path class="line" d="M400,314 L400,329 L246.4,329 L246.4,342" marker-end="url(#head)"/>
+  <rect class="database" x="333.2" y="428" width="133.6" height="72" rx="6"/>
+  <text x="400" y="450" text-anchor="middle" class="s ink">Sets a 4-hour</text>
+  <text x="400" y="468" text-anchor="middle" class="s ink">deadline, default</text>
+  <text x="400" y="486" text-anchor="middle" class="s ink">decline</text>
+  <circle class="step" cx="333.2" cy="428" r="11"/><text x="333.2" y="432.5" text-anchor="middle" class="small t step-text">5</text>
+  <path class="line" d="M246.4,398 L246.4,413 L400,413 L400,426" marker-end="url(#head)"/>
+  <rect class="person" x="26" y="530" width="133.6" height="54" rx="6"/>
+  <text x="92.8" y="552" text-anchor="middle" class="s ink">Hears a supervisor</text>
+  <text x="92.8" y="570" text-anchor="middle" class="s ink">has until then</text>
+  <circle class="step" cx="26" cy="530" r="11"/><text x="26" y="534.5" text-anchor="middle" class="small t step-text">6</text>
+  <path class="line" d="M400,500 L400,515 L92.8,515 L92.8,528" marker-end="url(#head)"/>
+  <rect class="person" x="640.4" y="614" width="133.6" height="54" rx="6"/>
+  <text x="707.2" y="636" text-anchor="middle" class="s ink">Selects</text>
+  <text x="707.2" y="654" text-anchor="middle" class="s ink">Approve proposal</text>
+  <circle class="step" cx="640.4" cy="614" r="11"/><text x="640.4" y="618.5" text-anchor="middle" class="small t step-text">7</text>
+  <path class="line" d="M92.8,584 L92.8,599 L707.2,599 L707.2,612" marker-end="url(#head)"/>
+  <rect class="database" x="333.2" y="698" width="133.6" height="54" rx="6"/>
+  <text x="400" y="720" text-anchor="middle" class="s ink">Issues a single-</text>
+  <text x="400" y="738" text-anchor="middle" class="s ink">use challenge</text>
+  <circle class="step" cx="333.2" cy="698" r="11"/><text x="333.2" y="702.5" text-anchor="middle" class="small t step-text">8</text>
+  <path class="line" d="M707.2,668 L707.2,683 L400,683 L400,696" marker-end="url(#head)"/>
+  <rect class="person" x="640.4" y="782" width="133.6" height="72" rx="6"/>
+  <text x="707.2" y="804" text-anchor="middle" class="s ink">Unlocks the</text>
+  <text x="707.2" y="822" text-anchor="middle" class="s ink">passkey, which</text>
+  <text x="707.2" y="840" text-anchor="middle" class="s ink">signs it</text>
+  <circle class="step" cx="640.4" cy="782" r="11"/><text x="640.4" y="786.5" text-anchor="middle" class="small t step-text">9</text>
+  <path class="line" d="M400,752 L400,767 L707.2,767 L707.2,780" marker-end="url(#head)"/>
+  <rect class="code" x="486.79999999999995" y="884" width="133.6" height="72" rx="6"/>
+  <text x="553.6" y="906" text-anchor="middle" class="s ink">Checks signature</text>
+  <text x="553.6" y="924" text-anchor="middle" class="s ink">and counter, signs</text>
+  <text x="553.6" y="942" text-anchor="middle" class="s ink">an attestation</text>
+  <circle class="step" cx="486.8" cy="884" r="11"/><text x="486.8" y="888.5" text-anchor="middle" class="small t step-text">10</text>
+  <path class="line" d="M707.2,854 L707.2,869 L553.6,869 L553.6,882" marker-end="url(#head)"/>
+  <rect class="database" x="333.2" y="986" width="133.6" height="72" rx="6"/>
+  <text x="400" y="1008" text-anchor="middle" class="s ink">Checks it, spends</text>
+  <text x="400" y="1026" text-anchor="middle" class="s ink">the challenge,</text>
+  <text x="400" y="1044" text-anchor="middle" class="s ink">decides, audits</text>
+  <circle class="step" cx="333.2" cy="986" r="11"/><text x="333.2" y="990.5" text-anchor="middle" class="small t step-text">11</text>
+  <path class="line" d="M553.6,956 L553.6,971 L400,971 L400,984" marker-end="url(#head)"/>
+  <rect class="warn" x="333.2" y="1088" width="287.2" height="66" rx="6"/>
+  <text x="343.2" y="1107" text-anchor="start" class="s ink">If nobody decides by the deadline,</text>
+  <text x="343.2" y="1125" text-anchor="start" class="s ink">the Worker's cron applies the</text>
+  <text x="343.2" y="1143" text-anchor="start" class="s ink">default, which is always decline.</text>
+  <rect class="note" x="26" y="1088" width="287.2" height="48" rx="6"/>
+  <text x="36" y="1107" text-anchor="start" class="s ink">Tested with a virtual authenticator.</text>
+  <text x="36" y="1125" text-anchor="start" class="s ink">One person used a real passkey.</text>
+  <rect class="person" x="16" y="1167" width="26" height="16" rx="8"/>
+  <text x="49" y="1180" text-anchor="start" class="small ink">Person</text>
+  <rect class="code" x="113" y="1166" width="26" height="18" rx="6"/>
+  <text x="146" y="1180" text-anchor="start" class="small ink">Our code</text>
+  <path class="database" d="M224,1173 V1177 A13,7 0 0 0 250,1177 V1173 A13,7 0 0 0 224,1173 Z"/><path class="database" d="M224,1173 A13,7 0 0 0 250,1173"/>
+  <text x="257" y="1180" text-anchor="start" class="small ink">Database</text>
+</svg>

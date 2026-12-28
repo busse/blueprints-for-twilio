@@ -1,0 +1,182 @@
+{
+  "body": {
+    "accountId": "AC00000000000000000000000000000000",
+    "conversationId": "conv_conversation_00000000000000000000000000",
+    "operatorResults": [
+      {
+        "id": "intelligence_operatorresult_00000000000000000000000000",
+        "result": {
+          "third_party": "none"
+        },
+        "metadata": {
+          "system": {
+            "latencyMs": 639,
+            "resolvedModel": "gpt-5.4-mini",
+            "inputTruncated": false,
+            "inputCharacters": 1995,
+            "outputCharacters": 22
+          }
+        },
+        "operator": {
+          "id": "intelligence_operator_00000000000000000000000000",
+          "version": 1,
+          "parameters": {},
+          "displayName": "Third-party availability"
+        },
+        "dateCreated": "2026-12-11T19:07:48.483404986Z",
+        "outputFormat": "JSON",
+        "referenceIds": [
+          "CA00000000000000000000000000000000"
+        ],
+        "executionDetails": {
+          "trigger": {
+            "on": "CONVERSATION_END",
+            "timestamp": "2026-12-11T19:07:45.756815897Z"
+          },
+          "channels": [
+            "VOICE"
+          ],
+          "participants": [
+            {
+              "id": "conv_participant_00000000000000000000000000",
+              "type": "AI_AGENT",
+              "profileId": null
+            },
+            {
+              "id": "conv_participant_00000000000000000000000000",
+              "type": "CUSTOMER",
+              "profileId": "mem_profile_00000000000000000000000000"
+            }
+          ],
+          "communications": {
+            "last": "conv_communication_00000000000000000000000000",
+            "first": "conv_communication_00000000000000000000000000"
+          },
+          "resolvedContext": {
+            "memory": null,
+            "knowledge": null
+          }
+        }
+      },
+      {
+        "id": "intelligence_operatorresult_00000000000000000000000000",
+        "result": {
+          "rebooked": false,
+          "availability_confirmed": "not_applicable"
+        },
+        "metadata": {
+          "system": {
+            "latencyMs": 833,
+            "resolvedModel": "gpt-5.4-mini",
+            "inputTruncated": false,
+            "inputCharacters": 2202,
+            "outputCharacters": 60
+          }
+        },
+        "operator": {
+          "id": "intelligence_operator_00000000000000000000000000",
+          "version": 1,
+          "parameters": {},
+          "displayName": "Availability before rebooking"
+        },
+        "dateCreated": "2026-12-11T19:07:48.483541099Z",
+        "outputFormat": "JSON",
+        "referenceIds": [
+          "CA00000000000000000000000000000000"
+        ],
+        "executionDetails": {
+          "trigger": {
+            "on": "CONVERSATION_END",
+            "timestamp": "2026-12-11T19:07:45.756815897Z"
+          },
+          "channels": [
+            "VOICE"
+          ],
+          "participants": [
+            {
+              "id": "conv_participant_00000000000000000000000000",
+              "type": "AI_AGENT",
+              "profileId": null
+            },
+            {
+              "id": "conv_participant_00000000000000000000000000",
+              "type": "CUSTOMER",
+              "profileId": "mem_profile_00000000000000000000000000"
+            }
+          ],
+          "communications": {
+            "last": "conv_communication_00000000000000000000000000",
+            "first": "conv_communication_00000000000000000000000000"
+          },
+          "resolvedContext": {
+            "memory": null,
+            "knowledge": null
+          }
+        }
+      },
+      {
+        "id": "intelligence_operatorresult_00000000000000000000000000",
+        "result": {
+          "confidence": 0.98,
+          "followed_through": "yes"
+        },
+        "metadata": {
+          "system": {
+            "latencyMs": 1624,
+            "resolvedModel": "gpt-5.4-mini",
+            "inputTruncated": false,
+            "inputCharacters": 1962,
+            "outputCharacters": 44
+          }
+        },
+        "operator": {
+          "id": "intelligence_operator_00000000000000000000000000",
+          "version": 1,
+          "parameters": {},
+          "displayName": "Assistant follow-through"
+        },
+        "dateCreated": "2026-12-11T19:07:48.483560990Z",
+        "outputFormat": "JSON",
+        "referenceIds": [
+          "CA00000000000000000000000000000000"
+        ],
+        "executionDetails": {
+          "trigger": {
+            "on": "CONVERSATION_END",
+            "timestamp": "2026-12-11T19:07:45.756815897Z"
+          },
+          "channels": [
+            "VOICE"
+          ],
+          "participants": [
+            {
+              "id": "conv_participant_00000000000000000000000000",
+              "type": "AI_AGENT",
+              "profileId": null
+            },
+            {
+              "id": "conv_participant_00000000000000000000000000",
+              "type": "CUSTOMER",
+              "profileId": "mem_profile_00000000000000000000000000"
+            }
+          ],
+          "communications": {
+            "last": "conv_communication_00000000000000000000000000",
+            "first": "conv_communication_00000000000000000000000000"
+          },
+          "resolvedContext": {
+            "memory": null,
+            "knowledge": null
+          }
+        }
+      }
+    ],
+    "intelligenceConfiguration": {
+      "id": "intelligence_configuration_00000000000000000000000000",
+      "ruleId": "intelligence_configurationrule_00000000000000000000000000",
+      "version": 7,
+      "displayName": "demo-intelligence"
+    }
+  },
+  "format": "json"
+}

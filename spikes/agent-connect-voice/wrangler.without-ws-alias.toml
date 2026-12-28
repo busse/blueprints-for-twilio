@@ -1,0 +1,28 @@
+# Local spike only. Same as wrangler.toml without the ws alias, to show what fails without it.
+name = "agent-connect-voice-spike"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+TAC_ANALYTICS_DISABLED = "true"
+TWILIO_ACCOUNT_SID = "AC00000000000000000000000000000000"
+TWILIO_AUTH_TOKEN = "dummy-auth-token-for-local-spike"
+TWILIO_API_KEY = "SK00000000000000000000000000000000"
+TWILIO_API_SECRET = "dummy-api-secret-for-local-spike"
+TWILIO_PHONE_NUMBER = "+15555550100"
+TWILIO_CONVERSATION_CONFIGURATION_ID = "conv_configuration_00000000000000000000000000"
+TWILIO_VOICE_PUBLIC_DOMAIN = "localhost"
+VOICE_MODE = "orchestrated"
+SOCKET_ADAPTER = "node-style"
+
+[[durable_objects.bindings]]
+name = "CALL_SESSIONS"
+class_name = "CallSessionObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CallSessionObject"]
+
+[alias]
+"pino" = "./node_modules/pino/pino.js"

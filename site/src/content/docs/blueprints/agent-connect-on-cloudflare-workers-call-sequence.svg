@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 789" width="760" height="789" role="img" aria-labelledby="workers-call-title workers-call-desc">
+  <title id="workers-call-title">A call through the Worker and its Durable Object</title>
+  <desc id="workers-call-desc">A sequence with five participants: the caller, Twilio Conversation Relay, the Worker, the call's Durable Object, and Twilio Conversation Orchestrator. The caller calls the shop's number, and Twilio posts the signed voice webhook to the Worker, which checks the signature, the account, and the number, and hands the incoming call to the Durable Object. The Durable Object creates the conversation in Conversation Orchestrator and returns TwiML with the greeting and a single-use socket token. Conversation Relay opens the WebSocket through the Worker, which passes the upgrade to the Durable Object, where the token is checked. In each turn the caller's words arrive as text, and the reply goes back as text that Twilio speaks. If the caller interrupts, the rest of the reply is dropped. At the end the Durable Object says goodbye and sends the end message, Conversation Relay posts the signed action callback to the Worker, and the Worker answers with TwiML that hangs up. The Durable Object ends any call after 10 minutes, and closes the socket 10 seconds after its end message if Twilio hasn't.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; }
+    .s { font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+    .halo { stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+    .line, .off { stroke-width: 1.6; }
+    .code, .twilio, .database, .person, .external { stroke-width: 1.6; }
+    .boundary { stroke-width: 2; stroke-dasharray: 8 5; }
+    .region { stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .off { stroke-dasharray: 6 4; }
+    .external { stroke-dasharray: 4 3; }
+    .lifeline { stroke-width: 1; stroke-dasharray: 3 4; }
+    .bg { fill: #ffffff; }
+    .ink { fill: #0f1c1b; }
+    .muted { fill: #46605c; }
+    .accent { fill: #0b4a43; }
+    .halo { stroke: #ffffff; }
+    .line { stroke: #5b6f6c; fill: none; }
+    .head { fill: #5b6f6c; }
+    .off { stroke: #8a5a00; fill: none; }
+    .head-off { fill: #8a5a00; }
+    .off-text { fill: #8a5a00; }
+    .code { fill: #e6f4f1; stroke: #137469; }
+    .twilio { fill: #eaf0fa; stroke: #35598f; }
+    .database { fill: #f1edf9; stroke: #5b4a9e; }
+    .person { fill: #e8f5ec; stroke: #1d6b3a; }
+    .person-glyph { fill: #1d6b3a; }
+    .external { fill: #f4f5f5; stroke: #6f7b7a; }
+    .boundary { fill: #fdf8ec; stroke: #8a5a00; }
+    .boundary-text { fill: #8a5a00; }
+    .region { fill: none; stroke: #8fa19e; }
+    .step { fill: #137469; }
+    .step-text { fill: #ffffff; }
+    .note { fill: #f4f8f7; stroke: #8fa19e; }
+    .warn { fill: #fbf1dc; stroke: #8a5a00; }
+    .lifeline { stroke: #8fa19e; }
+    .on-series { fill: #ffffff; }
+    .series-1 { fill: #5b4a9e; }
+    .series-2 { fill: #137469; }
+    .series-3 { fill: #35598f; }
+    .series-4 { fill: #8a5a00; }
+    .series-5 { fill: #1d6b3a; }
+    .series-6 { fill: #6f7b7a; }
+    @media (prefers-color-scheme: dark) {
+    .bg { fill: #17181c; }
+    .ink { fill: #f2f5f4; }
+    .muted { fill: #b4c6c2; }
+    .accent { fill: #a9e2d9; }
+    .halo { stroke: #17181c; }
+    .line { stroke: #9db3af; fill: none; }
+    .head { fill: #9db3af; }
+    .off { stroke: #f0cf86; fill: none; }
+    .head-off { fill: #f0cf86; }
+    .off-text { fill: #f0cf86; }
+    .code { fill: #152624; stroke: #2f9e90; }
+    .twilio { fill: #182a3d; stroke: #86a9dc; }
+    .database { fill: #23202f; stroke: #a99be3; }
+    .person { fill: #13281b; stroke: #8fd6a8; }
+    .person-glyph { fill: #8fd6a8; }
+    .external { fill: #202326; stroke: #9aa5a4; }
+    .boundary { fill: #211c12; stroke: #f0cf86; }
+    .boundary-text { fill: #f0cf86; }
+    .region { fill: none; stroke: #5f7370; }
+    .step { fill: #2f9e90; }
+    .step-text { fill: #0f1c1b; }
+    .note { fill: #1c2b2a; stroke: #5f7370; }
+    .warn { fill: #2b2414; stroke: #f0cf86; }
+    .lifeline { stroke: #5f7370; }
+    .on-series { fill: #17181c; }
+    .series-1 { fill: #a99be3; }
+    .series-2 { fill: #2f9e90; }
+    .series-3 { fill: #86a9dc; }
+    .series-4 { fill: #f0cf86; }
+    .series-5 { fill: #8fd6a8; }
+    .series-6 { fill: #9aa5a4; }
+    }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="head-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-off" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="760" height="789" rx="12"/>
+  <rect class="person" x="21" y="16" width="135.6" height="74" rx="24"/><circle class="person-glyph" cx="88.8" cy="31.2" r="3.6"/><path class="person-glyph" d="M82.4,43.2 a6.4,6.4 0 0 1 12.8,0 Z"/>
+  <text x="88.8" y="67" text-anchor="middle" class="t ink">Caller</text>
+  <path class="twilio" d="M175.6,16 H293.2 L302.2,25 V81 L293.2,90 H175.6 L166.6,81 V25 Z"/>
+  <text x="234.4" y="40" text-anchor="middle" class="t ink">Twilio</text>
+  <text x="234.4" y="58" text-anchor="middle" class="t ink">Conversation</text>
+  <text x="234.4" y="76" text-anchor="middle" class="t ink">Relay</text>
+  <rect class="code" x="312.2" y="16" width="135.6" height="74" rx="6"/>
+  <text x="380" y="58" text-anchor="middle" class="t ink">Worker</text>
+  <rect class="code" x="457.8" y="16" width="135.6" height="74" rx="6"/>
+  <text x="525.6" y="40" text-anchor="middle" class="t ink">Durable</text>
+  <text x="525.6" y="58" text-anchor="middle" class="t ink">Object</text>
+  <text x="525.6" y="77" text-anchor="middle" class="s muted">one per call</text>
+  <path class="twilio" d="M612.4,16 H730 L739,25 V81 L730,90 H612.4 L603.4,81 V25 Z"/>
+  <text x="671.2" y="40" text-anchor="middle" class="t ink">Twilio</text>
+  <text x="671.2" y="58" text-anchor="middle" class="t ink">Conversation</text>
+  <text x="671.2" y="76" text-anchor="middle" class="t ink">Orchestrator</text>
+  <path class="lifeline" d="M88.8,90 V735"/>
+  <path class="lifeline" d="M234.39999999999998,90 V735"/>
+  <path class="lifeline" d="M380,90 V735"/>
+  <path class="lifeline" d="M525.5999999999999,90 V735"/>
+  <path class="lifeline" d="M671.1999999999999,90 V735"/>
+  <path class="line" d="M88.8,125 L231.4,125" marker-end="url(#head)"/>
+  <text x="161.6" y="116" text-anchor="middle" class="s ink halo">Calls the shop's number</text>
+  <path class="line" d="M234.4,158 L377,158" marker-end="url(#head)"/>
+  <text x="307.2" y="149" text-anchor="middle" class="s ink halo">POST /twiml, signed</text>
+  <path class="line" d="M380,178 L402,178 L402,210 L383,210" marker-end="url(#head)"/>
+  <text x="410" y="186" text-anchor="start" class="s ink halo">Checks the signature,</text>
+  <text x="410" y="204" text-anchor="start" class="s ink halo">the account, the number</text>
+  <path class="line" d="M380,245 L522.6,245" marker-end="url(#head)"/>
+  <text x="452.8" y="236" text-anchor="middle" class="s ink halo">Incoming call</text>
+  <path class="line" d="M525.6,278 L668.2,278" marker-end="url(#head)"/>
+  <text x="598.4" y="269" text-anchor="middle" class="s ink halo">Creates the conversation</text>
+  <path class="line" d="M525.6,329 L237.4,329" marker-end="url(#head)"/>
+  <text x="380" y="302" text-anchor="middle" class="s ink halo">TwiML: greeting and a</text>
+  <text x="380" y="320" text-anchor="middle" class="s ink halo">single-use socket token</text>
+  <path class="line" d="M234.4,362 L377,362" marker-end="url(#head)"/>
+  <text x="307.2" y="353" text-anchor="middle" class="s ink halo">Opens the WebSocket</text>
+  <path class="line" d="M380,395 L522.6,395" marker-end="url(#head)"/>
+  <text x="452.8" y="386" text-anchor="middle" class="s ink halo">Upgrade, token checked</text>
+  <path class="region" d="M16,425 H744"/>
+  <text x="20" y="418" text-anchor="start" class="small t accent halo">Each turn, over the socket</text>
+  <path class="line" d="M234.4,460 L522.6,460" marker-end="url(#head)"/>
+  <text x="380" y="451" text-anchor="middle" class="s ink halo">The caller's words, as text</text>
+  <path class="line" d="M525.6,493 L237.4,493" marker-end="url(#head)"/>
+  <text x="380" y="484" text-anchor="middle" class="s ink halo">Reply as text, spoken by Twilio</text>
+  <path class="line" d="M234.4,526 L522.6,526" marker-end="url(#head)"/>
+  <text x="380" y="517" text-anchor="middle" class="s ink halo">Interrupt: the rest is dropped</text>
+  <path class="region" d="M16,556 H744"/>
+  <text x="20" y="549" text-anchor="start" class="small t accent halo">The end</text>
+  <path class="line" d="M525.6,591 L237.4,591" marker-end="url(#head)"/>
+  <text x="380" y="582" text-anchor="middle" class="s ink halo">Goodbye, then the end message</text>
+  <path class="line" d="M234.4,624 L377,624" marker-end="url(#head)"/>
+  <text x="307.2" y="615" text-anchor="middle" class="s ink halo">Action callback, signed</text>
+  <path class="line" d="M380,657 L237.4,657" marker-end="url(#head)"/>
+  <text x="307.2" y="648" text-anchor="middle" class="s ink halo">TwiML that hangs up</text>
+  <rect class="note" x="27" y="667" width="705.9999999999999" height="48" rx="6"/>
+  <text x="380" y="684" text-anchor="middle" class="s ink">The Durable Object ends any call after 10 minutes, and closes</text>
+  <text x="380" y="702" text-anchor="middle" class="s ink">the socket 10 seconds after its end message if Twilio hasn't.</text>
+  <rect class="person" x="16" y="750" width="26" height="16" rx="8"/>
+  <text x="49" y="763" text-anchor="start" class="small ink">Person</text>
+  <path class="twilio" d="M122,749 H130 L139,758 V758 L130,767 H122 L113,758 V758 Z"/>
+  <text x="146" y="763" text-anchor="start" class="small ink">Twilio product</text>
+  <rect class="code" x="266" y="749" width="26" height="18" rx="6"/>
+  <text x="299" y="763" text-anchor="start" class="small ink">Our code</text>
+</svg>

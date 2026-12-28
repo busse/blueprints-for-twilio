@@ -1,0 +1,13 @@
+# The fake-backed Worker for make dev and the claim test. It bundles
+# fakes/worker.ts the same way wrangler.toml bundles the real Worker. Never
+# deployed, and it names no account, route, or domain. The fictional
+# environment comes from fakes/values.ts, and make dev passes the local
+# stack's anon key with --var.
+name = "multi-tenant-agent-connect-fake"
+main = "worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+[alias]
+"pino" = "../node_modules/pino/pino.js"

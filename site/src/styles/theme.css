@@ -1,0 +1,468 @@
+/*
+ * Theme layer for Blueprints for Twilio. It sets Starlight's own color tokens to
+ * a dark teal accent and adds the few classes the content uses: cards, the
+ * blueprint type pills, the state labels, and the diagram. Dark mode is
+ * Starlight's default, and light mode is :root[data-theme="light"].
+ *
+ * Twilio's trademark usage guidelines rule out imitating Twilio's color
+ * schemes, so the site uses no Twilio red and no Twilio logo. The favicon is
+ * the project's own mark.
+ */
+
+:root {
+  --sl-color-accent-low: #0d3632;
+  --sl-color-accent: #2f9e90;
+  --sl-color-accent-high: #a9e2d9;
+  --sl-color-black: #0f1c1b;
+  --sl-color-gray-6: #1c2b2a;
+
+  --blueprints-card-background: #152624;
+  --blueprints-card-border: #2a403d;
+  --blueprints-pill-pattern-background: #1d4440;
+  --blueprints-pill-pattern-text: #c6efe8;
+  --blueprints-pill-platform-background: #4a3814;
+  --blueprints-pill-platform-text: #f6dfae;
+  --blueprints-state-working: #8fd6a8;
+  --blueprints-state-partial: #f0cf86;
+  --blueprints-state-not-built: #c9c4f2;
+  --blueprints-diagram-line: #7d9a96;
+  --blueprints-diagram-box: #152624;
+  --blueprints-diagram-box-twilio: #182a3d;
+  --blueprints-diagram-box-data: #23202f;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #d3eeea;
+  --sl-color-accent: #137469;
+  --sl-color-accent-high: #0b4a43;
+  --sl-color-black: #ffffff;
+  --sl-color-gray-6: #eef3f2;
+
+  --blueprints-card-background: #ffffff;
+  --blueprints-card-border: #cfdcda;
+  --blueprints-pill-pattern-background: #d9efeb;
+  --blueprints-pill-pattern-text: #0b4a43;
+  --blueprints-pill-platform-background: #fbebc8;
+  --blueprints-pill-platform-text: #5c3f05;
+  --blueprints-state-working: #1d6b3a;
+  --blueprints-state-partial: #7a5200;
+  --blueprints-state-not-built: #4b3fa0;
+  --blueprints-diagram-line: #5b6f6c;
+  --blueprints-diagram-box: #f4f8f7;
+  --blueprints-diagram-box-twilio: #eef3fa;
+  --blueprints-diagram-box-data: #f5f2fa;
+}
+
+/*
+ * The home page title. Twilio's trademark usage guidelines ask that a
+ * project's own branding be more prominent than any Twilio trademark, so
+ * "for Twilio" is set smaller and lighter than "Blueprints".
+ */
+
+.hero-title-relation {
+  font-size: 0.55em;
+  font-weight: 400;
+  color: var(--sl-color-gray-2);
+  white-space: nowrap;
+}
+
+/* Cards for the six blueprints */
+
+.blueprint-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.blueprint-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 !important;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--blueprints-card-border);
+  border-radius: 0.75rem;
+  background: var(--blueprints-card-background);
+}
+
+.blueprint-card h3 {
+  margin: 0 !important;
+  font-size: var(--sl-text-lg);
+}
+
+.blueprint-card h3 a {
+  color: var(--sl-color-white);
+  text-decoration: none;
+}
+
+.blueprint-card h3 a:hover,
+.blueprint-card h3 a:focus-visible {
+  color: var(--sl-color-accent-high);
+  text-decoration: underline;
+}
+
+.blueprint-card p {
+  margin: 0 !important;
+  font-size: var(--sl-text-sm);
+}
+
+.blueprint-card .blueprint-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The home page: who made it, the question over the cards, and the box about testing beside the text */
+
+.hero-byline {
+  display: block;
+  margin-bottom: 1rem;
+  font-size: var(--sl-text-base);
+}
+
+.hero-independent {
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-2);
+}
+
+.hero-byline a {
+  color: var(--sl-color-text-accent);
+}
+
+.hero {
+  padding-block: clamp(1.5rem, 5vmin, 3.5rem) !important;
+}
+
+.hero > .hero-html {
+  order: 2;
+  width: 100%;
+}
+
+.hero-film {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  background: #0f1c1b;
+}
+
+.blueprint-card .blueprint-name {
+  margin-top: auto !important;
+  padding-top: 0.25rem;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-2);
+}
+
+.blueprint-name .state {
+  margin-left: 0.4rem;
+  white-space: nowrap;
+  color: var(--blueprints-state-partial);
+}
+
+.home-columns {
+  display: grid;
+  gap: 2.5rem;
+  margin-top: 3rem;
+}
+
+.home-columns > * {
+  min-width: 0;
+  margin-top: 0 !important;
+}
+
+.tested-box {
+  align-self: start;
+  padding: 1.25rem;
+  border: 1px solid var(--blueprints-card-border);
+  border-radius: 0.75rem;
+  background: var(--blueprints-card-background);
+  font-size: var(--sl-text-sm);
+}
+
+.tested-box h2 {
+  font-size: var(--sl-text-lg);
+}
+
+.tested-box h3 {
+  font-size: var(--sl-text-sm);
+}
+
+@media (min-width: 60rem) {
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}
+
+/* Tools under a page's title, for taking the page to an AI tool */
+
+.page-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+  font-size: var(--sl-text-sm);
+}
+
+.page-tools button,
+.page-tools summary,
+.page-tools-menu a {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--blueprints-card-border);
+  border-radius: 0.5rem;
+  background: var(--blueprints-card-background);
+  color: var(--sl-color-white);
+  font: inherit;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.page-tools button:hover,
+.page-tools summary:hover,
+.page-tools-menu a:hover {
+  border-color: var(--sl-color-text-accent);
+}
+
+.page-tools details {
+  position: relative;
+}
+
+.page-tools-menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  display: grid;
+  width: min(18rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--blueprints-card-border);
+  border-radius: 0.75rem;
+  background: var(--blueprints-card-background);
+  box-shadow: var(--sl-shadow-md);
+}
+
+.page-tools-menu p {
+  padding: 0 0.5rem 0.5rem;
+  color: var(--sl-color-gray-2);
+}
+
+.page-tools-menu a,
+.page-tools-menu button {
+  padding-inline: 0.5rem;
+  border-color: transparent;
+  text-align: start;
+  text-decoration: none;
+}
+
+.page-tools-result {
+  color: var(--sl-color-gray-2);
+}
+
+@media (max-width: 30rem) {
+  .page-tools details {
+    position: static;
+  }
+
+  .page-tools {
+    position: relative;
+  }
+
+  .page-tools-menu {
+    width: 100%;
+  }
+}
+
+/* In the right column, one tool to a line. The menu opens in place, because the column would cut off one that floats. */
+
+.page-tools-column {
+  display: none;
+}
+
+@media (min-width: 72rem) {
+  .page-tools-narrow {
+    display: none;
+  }
+
+  .page-tools-column {
+    display: grid;
+    justify-items: start;
+    gap: 0.35rem;
+    /* The same width as the page's contents below, which the column itself is wider than. */
+    width: calc(var(--sl-sidebar-width) - 2 * var(--sl-sidebar-pad-x));
+    max-width: calc((100vw - var(--sl-sidebar-width) - 2 * var(--sl-content-pad-x) - 2 * var(--sl-sidebar-pad-x)) * 0.25);
+    margin: 1rem var(--sl-sidebar-pad-x) 0;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .page-tools-column h2 {
+    margin-bottom: 0.25rem;
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-h5);
+    font-weight: 600;
+    line-height: var(--sl-line-height-headings);
+  }
+
+  .page-tools-column .page-tools-note {
+    margin-bottom: 0.5rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-xs);
+  }
+
+  .page-tools-column .page-tools-menu {
+    position: static;
+    width: 100%;
+    margin-top: 0.4rem;
+    box-shadow: none;
+  }
+}
+
+.pick-up {
+  margin-top: 3rem;
+}
+
+/* Type pills */
+
+.pill {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.pill-pattern {
+  background: var(--blueprints-pill-pattern-background);
+  color: var(--blueprints-pill-pattern-text);
+}
+
+.pill-platform {
+  background: var(--blueprints-pill-platform-background);
+  color: var(--blueprints-pill-platform-text);
+}
+
+/* State labels. The words carry the meaning, and the color only repeats it. */
+
+.state {
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+}
+
+.state-working {
+  color: var(--blueprints-state-working);
+}
+
+.state-partial {
+  color: var(--blueprints-state-partial);
+}
+
+.state-not-built {
+  color: var(--blueprints-state-not-built);
+}
+
+/* A short summary box at the top of each blueprint page */
+
+.blueprint-summary {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--blueprints-card-border);
+  border-left: 4px solid var(--sl-color-accent);
+  border-radius: 0.5rem;
+  background: var(--blueprints-card-background);
+}
+
+.blueprint-summary p {
+  margin: 0.25rem 0 0 !important;
+}
+
+/* The diagram on the page about the working demo */
+
+.diagram {
+  margin-top: 1.5rem;
+  overflow-x: auto;
+}
+
+.diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 40rem;
+  height: auto;
+}
+
+.diagram .diagram-box {
+  fill: var(--blueprints-diagram-box);
+  stroke: var(--sl-color-accent);
+  stroke-width: 1.5;
+}
+
+.diagram .diagram-box-twilio {
+  fill: var(--blueprints-diagram-box-twilio);
+}
+
+.diagram .diagram-box-data {
+  fill: var(--blueprints-diagram-box-data);
+}
+
+.diagram .diagram-group {
+  fill: none;
+  stroke: var(--blueprints-diagram-line);
+  stroke-dasharray: 6 4;
+}
+
+.diagram .diagram-line {
+  stroke: var(--blueprints-diagram-line);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.diagram .diagram-arrowhead {
+  fill: var(--blueprints-diagram-line);
+}
+
+.diagram text {
+  fill: var(--sl-color-white);
+  font-family: var(--__sl-font);
+  font-size: 13px;
+}
+
+.diagram .diagram-group-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--sl-color-gray-2);
+}
+
+.diagram .diagram-title {
+  font-weight: 600;
+}
+
+.diagram .diagram-blueprint {
+  font-size: 11px;
+  fill: var(--sl-color-accent-high);
+}
+
+/*
+ * Diagrams and screenshots in the content. A diagram keeps a readable size on
+ * a narrow screen: below 40rem it stops shrinking and scrolls sideways inside
+ * its own paragraph, so the page never scrolls sideways. Each SVG picks its
+ * light or dark colors from the color scheme, and Starlight sets the page's
+ * color-scheme from the theme picker, which the image follows.
+ */
+
+.sl-markdown-content p:has(> img[src$=".svg"]) {
+  overflow-x: auto;
+}
+
+.sl-markdown-content img[src$=".svg"] {
+  display: block;
+  min-width: 40rem;
+  height: auto;
+}
+
+.sl-markdown-content img[src$=".png"] {
+  border: 1px solid var(--blueprints-card-border);
+  border-radius: 0.5rem;
+}

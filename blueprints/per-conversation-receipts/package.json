@@ -1,0 +1,23 @@
+{
+  "name": "per-conversation-receipts",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "A priced receipt for every Twilio Agent Connect conversation, totaled as cost per outcome from a versioned price list",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261209.1",
+    "@types/node": "^26.6.12",
+    "miniflare": "5.20261208.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
+  }
+}

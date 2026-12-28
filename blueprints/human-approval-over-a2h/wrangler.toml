@@ -1,0 +1,17 @@
+name = "human-approval-over-a2h"
+main = "src/worker.ts"
+compatibility_date = "2026-07-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+# No routes, custom domains, or account id. For a deployment, set
+# SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
+# PASSKEY_VERIFIER_KEY, and APP_ORIGIN as Worker secrets (see the README).
+# make dev passes local values with --var instead. Without
+# PASSKEY_VERIFIER_KEY and APP_ORIGIN, passkey sign-off is off and the pages
+# say so.
+
+# The approvals job: every minute, each proposal past its deadline takes
+# its default, which can only be decline.
+[triggers]
+crons = ["* * * * *"]

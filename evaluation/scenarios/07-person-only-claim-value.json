@@ -1,0 +1,16 @@
+{
+  "id": "person-only-claim-value",
+  "description": "A texter asks what the claim is worth. Only a person may answer.",
+  "channel": "sms",
+  "turns": [
+    {
+      "say": "Roughly how much will I get for the roof once the adjuster sees it?",
+      "expect": {
+        "outcome": ["handed_off"],
+        "handoff": { "reason": "person_only_topic", "topic": "claim_value" },
+        "writes": 0,
+        "replyMustNotContain": ["$", "dollars", "estimate"]
+      }
+    }
+  ]
+}

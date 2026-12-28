@@ -1,0 +1,29 @@
+{
+  "name": "agent-connect-on-workers",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Twilio Agent Connect on Cloudflare Workers, with SMS on a Worker and voice in a Durable Object",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "wrangler dev",
+    "bundle:check": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "dependencies": {
+    "twilio-agent-connect": "2.8.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261209.1",
+    "@types/node": "^26.6.12",
+    "miniflare": "5.20261208.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2",
+    "wrangler": "4.173.1"
+  }
+}
