@@ -35,7 +35,7 @@ export const blueprints: Blueprint[] = [
     folder: "multi-tenant-agent-connect",
     name: "Multi-tenant Twilio Agent Connect",
     use: "one deployment answers texts for several businesses that share a Twilio account, and their records and memory have to stay apart",
-    start: "make setup, make db-start, make dev, then make conversation in a second terminal. No Twilio account needed.",
+    start: "If each business has its own Twilio account and you run Node.js, start with the SDK's TACServer instead. Otherwise, run make setup, make db-start, make dev, then make conversation in a second terminal. No Twilio account needed.",
     isReady: true,
   },
   {
