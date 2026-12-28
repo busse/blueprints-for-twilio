@@ -2,7 +2,7 @@
 
 An assistant that answers a business's texts costs money on every turn: model tokens, SMS segments, Twilio Conversation Orchestrator characters, Twilio Conversation Memory recalls. The business doesn't care about any of those on their own. It wants to know what the assistant cost for each appointment it kept, and it wants a figure it can trust, including when it can't be exact.
 
-We built a receipt for every conversation, for a fictional piano tuner, Thistledown Piano Tuning. Each receipt records what the conversation used, its timing, and its outcome, and prices them from a versioned price list where every price has a source and a date. The report totals receipts into cost per outcome and cost per saved appointment. The pricing and rounding were cut from Visitline, the working demo this blueprint came from, which records a receipt for every conversation turn. We trimmed them to one channel and one outcome that matters.
+We built a receipt for every conversation, for a fictional piano tuner, Thistledown Piano Tuning. Each receipt records what the conversation used, its timing, and its outcome, and prices them from a versioned price list where every price has a source and a date. The report totals receipts into cost per outcome and cost per saved appointment. The pricing and rounding were cut from Visitline, the working demo this blueprint came from, which records a receipt for each phone call and each text turn. We trimmed them to one channel and one outcome that matters.
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
