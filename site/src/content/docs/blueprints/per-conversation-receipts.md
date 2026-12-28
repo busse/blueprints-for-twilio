@@ -77,7 +77,7 @@ The alternative was to record 0 for what wasn't measured. We didn't choose it be
 
 ### The price list holds only what a receipt can measure
 
-Visitline prices Conversation Memory generation and Twilio Conversation Intelligence operators too (Twilio-authored operators only, since its price list doesn't have the custom operator rates yet), which no receipt can measure, so every one of its receipts is partial. Here those costs are listed as what receipts can't see, and the usage report shows their size. The tradeoff is that a receipt total leaves them out without marking itself partial.
+Visitline prices Conversation Memory generation and Twilio Conversation Intelligence operators too, which no receipt can measure, so every one of its receipts is partial. Here those costs are listed as what receipts can't see, and the usage report shows their size. The tradeoff is that a receipt total leaves them out without marking itself partial.
 
 ### Prices are versioned, and a receipt is never rewritten
 
