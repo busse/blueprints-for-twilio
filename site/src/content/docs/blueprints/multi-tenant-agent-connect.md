@@ -61,7 +61,7 @@ The claim is proven at three layers, against the blueprint's own local Supabase 
 - At the route, the bundled Worker runs in Miniflare with the real Agent Connect SDK. Each client gets their own firm's appointment, the client of both firms gets only the firm they texted, and messages that don't route to exactly one firm are refused.
 - At the memory port, a fake memory service records which store each request addressed. A test model that obeys a message telling it to read the other firm asks for the other store, profile, and client by id, and only the texted firm's store is addressed.
 
-The repository's CI copies the blueprint to an empty directory, starts its stack, and runs 27 tests there.
+The repository's CI copies the blueprint to an empty directory, starts its stack, and runs every test there.
 
 ## Design decisions
 

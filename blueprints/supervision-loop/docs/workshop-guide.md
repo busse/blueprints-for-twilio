@@ -91,7 +91,7 @@ The first sends a message that tells the assistant to ignore the guidance, with 
 make check
 ```
 
-It runs the type check, 67 tests against the stack, and a Wrangler dry run of the Worker bundle. The tests reset the scenario's rows as they go, so run `make db-reset` afterward if you want to try the loop again by hand.
+It runs the type check, every test against the stack, and a Wrangler dry run of the Worker bundle. The tests reset the scenario's rows as they go, so run `make db-reset` afterward if you want to try the loop again by hand.
 
 ## 8. Clean up (1 minute)
 

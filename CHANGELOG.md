@@ -4,6 +4,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 ## December 28, 2026
 
+- Say on the home page that the six blueprints were cut from Visitline and don't plug into each other, and what "Not ready yet" means. Take out test totals that had gone out of date, and name all three reminder messages that ask for a call back.
 - Save the receipts meter's figures between texts, in D1. Two overlapping texts both count, unless one of them has already ended the conversation, and then the other is refused with an error. Also, a conversation that was already open when metering began gets a partial receipt. If you ran the receipts blueprint before this change, run `make reset`, because its first migration now allows an unknown figure in three more columns. If you copied that migration into your own database, allow NULL in `input_tokens`, `output_tokens`, and `outbound_segments` there.
 - Add a guide to using the receipts blueprint in your own project: what to copy, what to change, how to keep the meter's figures between texts, and which tests to bring. An AI coding tool moved the pattern into a made-up project, and the guide covers what it had to work out.
 - Open every blueprint's README, `AGENTS.md`, and page with what to know before you use it, such as the receipts blueprint not being connected to a live agent yet. Until now, only deeper pages said these things, or only the code showed them.

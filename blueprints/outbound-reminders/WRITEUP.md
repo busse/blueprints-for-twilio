@@ -126,7 +126,7 @@ The alternative was unit tests of the call object with a fake database. We didn'
 
 The pattern was shown on Cloudflare Workers and Supabase, through this blueprint's own tests. It hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints.
 
-Automated tests cover the claim against a real local Postgres and a fake Twilio: 55 tests. Taking out the row lock fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 7. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
+Automated tests cover the claim against a real local Postgres and a fake Twilio. Taking out the row lock fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 7. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
 
 | What | Status |
 |---|---|

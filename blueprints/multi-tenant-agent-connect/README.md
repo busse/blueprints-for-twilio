@@ -161,7 +161,7 @@ The claim is proven at three layers, against this blueprint's own local Supabase
 - `test/claim.test.ts` bundles the fake-backed Worker with a Wrangler dry run and runs it in Miniflare with the real Agent Connect SDK, against the same stack. Each firm's client gets that firm's appointment, the client of both firms gets only the firm they texted, and a memory recall addresses only the texted firm's store. A model that obeys a message telling it to read the other firm asks for the other store, profile, and client by id, and the fake memory service records that only the texted firm's store was addressed. Messages that don't route to exactly one firm, and forged webhooks, are refused with no Twilio request. Nothing leaves the machine.
 - `test/tenants.test.ts` checks each routing rule, that the message text never decides the firm, and that tool arguments are dropped unread.
 
-The parent repository's CI copies the blueprint to an empty directory, starts its Supabase stack with the Supabase CLI, and runs `make check`. If you make `createTenantChannels` in `src/agent-connect.ts` cache one instance for both firms, 4 of the claim test's 8 tests fail. We checked this by hand on December 11, 2026.
+The parent repository's CI copies the blueprint to an empty directory, starts its Supabase stack with the Supabase CLI, and runs `make check`. If you make `createTenantChannels` in `src/agent-connect.ts` cache one instance for both firms, the claim test fails. We checked this by hand on December 11, 2026, when 4 of the 8 tests it had then failed.
 
 ### Prove memory isolation on your Twilio account
 

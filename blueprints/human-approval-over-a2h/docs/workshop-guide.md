@@ -90,7 +90,7 @@ make converse MESSAGE="What happened to my request?"
 make check
 ```
 
-It runs the type check and 153 tests against the stack: the claim test, the database test, the verifier tests, and the unit tests. The tests clear proposals and passkeys between cases, so run `make db-reset` before you try the scenario again.
+It runs the type check and every test against the stack: the claim test, the database test, the verifier tests, and the unit tests. The tests clear proposals and passkeys between cases, so run `make db-reset` before you try the scenario again.
 
 ## 8. Clean up (2 minutes)
 

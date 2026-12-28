@@ -13,7 +13,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Know before you use it
 
-- It only places calls and can't answer one, though it asks a customer who wants to cancel to call back. Point the number at a line that answers before you turn calls on.
+- It only places calls and can't answer one. Three of its messages still ask for a call back at the same number: to a customer who wants to cancel, to someone else who picks up, and to voicemail. Point the number at a line that answers before you turn calls on.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Scenario
@@ -67,7 +67,7 @@ The claim is proven against the blueprint's own local Supabase stack:
 - The bundled Worker runs in Miniflare with the real Twilio Agent Connect SDK. The greeting names the customer and nothing else, no model runs until she confirms, and she moves the visit to an open time. Someone else answering, "stop calling me", and a voicemail each end the call with no visit detail.
 - Taking out the row lock, the fixed contact hours, the consent check, or the identity check each fails the tests.
 
-The repository's CI copies the blueprint to an empty directory, starts its stack, and runs its 55 tests there.
+The repository's CI copies the blueprint to an empty directory, starts its stack, and runs every test there.
 
 ## Design decisions
 
