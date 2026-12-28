@@ -42,9 +42,9 @@ Each text usually reaches your code as its own request, and the meter keeps its 
 
 1. Give the meter a way to return all its running figures, and a way to start from saved ones. The figures are the model name, the start time, the turns, the model's time, and every count in the table of [receipt fields](architecture.md#what-a-receipt-holds).
 2. Save null as null. A figure that was unknown before a save has to be unknown after it.
-3. Save the conversation, its figures, and its receipt together, so all of them are saved or none are. `recordReceipt` runs its own INSERT, so change it to fit. On D1, have it return the prepared statement, and pass every write to one `database.batch()`. On another database, run it inside your transaction.
+3. Save the conversation, its figures, and its receipt together, so all of them are saved or none are. `recordReceipt` runs its own INSERT. On D1, move its pricing and INSERT into a function that returns the prepared statement, and pass that with your other writes to one `database.batch()`. Keep `recordReceipt` as a small function that runs the statement, because the claim test calls it. On another database, run it inside your transaction.
 4. Handle one conversation's texts one at a time, from loading to saving, with a queue or a lock for each conversation. If two overlapping texts load the same conversation, the slower save erases what the faster one added, and a transaction alone doesn't always prevent that.
-5. Decide what happens to a text that arrives after the receipt is written. The receipt can't change, so start a new conversation.
+5. Decide what happens to a text that arrives after the receipt is written. The receipt can't change, so start a new conversation with a new id.
 
 ## Decide these three cases
 
@@ -53,11 +53,11 @@ Each text usually reaches your code as its own request, and the meter keeps its 
 Their earlier usage was never counted, so mark every usage figure as unknown. Their receipts are then partial. The blueprint requires a number for input tokens, output tokens, and outbound segments, so this takes a change in four places:
 
 1. In `src/costs.ts`, allow null for those three. In `quantityOf`, return null for the input line when the input tokens are null. In `checkUsage`, skip the comparison with cached tokens then. Don't use `?? 0` there, because it prices the unknown figure as 0 and marks the receipt complete.
-2. In `src/meter.ts`, let those three and the memory recalls start as null and stay null when more is added, as `sumKnown` does for the cache figures. In JavaScript, `null + 5` is 5, which turns an unknown figure into a count.
+2. In `src/meter.ts`, let a meter restored from an already open conversation hold null for those three and the memory recalls, and keep them null when more is added, as `sumKnown` does for the cache figures. A new conversation still starts at 0. In JavaScript, `null + 5` is 5, which turns an unknown figure into a count.
 3. In `src/receipts.ts`, allow null in the row type.
 4. In the migration, allow null in those three columns.
 
-The start time, the turns, and the model's time can't be null. Use the real start time if you have it, and note that the other two count from the switch.
+The start time, the turns, and the model's time can't be null. Use the real start time and number of turns if your project has them. Otherwise, note that the turns and the model's time count from the switch. The table refuses a receipt with 0 turns, so if an old conversation ends with no text after the switch and you don't know its turns, end it without a receipt and count it separately.
 
 ### Conversations that never end
 
@@ -74,11 +74,11 @@ Keep a test's name when you keep its promise, so you can tell which promise each
 | Test | Bring it |
 |---|---|
 | The four in `test/claim.test.ts` on pricing, totals, missing figures, and second receipts | Yes, with your own conversations. Work out the expected totals by hand. |
-| "changes the estimate under another price list version without rewriting a receipt" | It checks two promises: re-pricing, and that a receipt can't change. If you leave out re-pricing, keep the second under a new name. |
+| "changes the estimate under another price list version without rewriting a receipt" | It checks two promises: re-pricing, and that a receipt can't change. To keep re-pricing, your price list needs a second version for the test to name. If you leave out re-pricing, keep the second promise under a new name. |
 | The meter and price list tests in `test/units.test.ts` | Yes, for the parts you kept. Change the dates in the version test to match your price list. |
 | The usage report and local conversation tests in `test/units.test.ts` | No. They test the demonstration, and the file imports it, so copy the tests you need one at a time. |
 
-`test/claim.test.ts` opens its database with `local/database.ts` and reads `fixtures/recorded-conversations.json`. On D1, copy `local/database.ts` and install `miniflare`. On another database, write your own `openDatabase` that runs the migration.
+`test/claim.test.ts` opens its database with `local/database.ts` and reads `fixtures/recorded-conversations.json`. On D1, copy `local/database.ts` and install `miniflare` and `@cloudflare/workers-types`. On another database, write your own `openDatabase` that runs the migration, and rewrite the test's direct database calls. Its `rowid` check is only for SQLite.
 
 Then add tests for what's new in your project:
 
