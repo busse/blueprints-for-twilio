@@ -15,6 +15,9 @@ Tell the developer these before you plan to use the blueprint in their project.
 - It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](docs/architecture.md) shows where the calls go.
 - It doesn't include the Agent Connect SDK. You call the meter from your own agent.
 - A receipt doesn't say which business it belongs to. If one deployment serves several, add a `tenant_id` column. This blueprint and the multi-tenant one haven't been joined, and they use different databases.
+- A conversation that never ends never gets a receipt. End quiet conversations after a set time, or report the open ones separately.
+
+To bring the pattern into the developer's own project, read [docs/adopting.md](docs/adopting.md) first.
 
 ## Project structure
 
@@ -27,6 +30,7 @@ Tell the developer these before you plan to use the blueprint in their project.
 | `local/` | The stand-in conversation and the local database | Yes |
 | `scripts/` | The chat, report, fixture, and usage report commands | Yes |
 | `fixtures/` | Recorded conversations and fake usage records | Yes |
+| `docs/` | The architecture, the guide to using receipts in another project, and the workshop guide | Yes |
 | `node_modules/`, `.wrangler/` | Installed packages and the local database | No |
 
 ## Commands
@@ -45,7 +49,7 @@ Tell the developer these before you plan to use the blueprint in their project.
 ## Rules
 
 - Use synthetic data only. Invent names and use phone numbers from 555-0100 to 555-0199.
-- Never price a missing figure as 0. A figure the meter can't measure is null, and null makes the receipt partial.
+- Never price a missing figure as 0. A figure the meter can't measure is null, and null makes the receipt partial. Input tokens, output tokens, and outbound segments are always measured here, so the code and the database refuse null for them.
 - Never edit an old price list version. Add a new one with its source and the date it was read.
 - Never add an UPDATE or DELETE path for receipts.
 - Keep money in whole micro-dollars with integer arithmetic.

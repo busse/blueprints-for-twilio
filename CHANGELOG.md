@@ -4,6 +4,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 ## December 28, 2026
 
+- Add a guide to using the receipts blueprint in your own project: what to copy, what to change, how to keep the meter's figures between texts, and which tests to bring. An AI coding tool moved the pattern into a made-up project, and the guide covers what it had to work out.
 - Open every blueprint's README, `AGENTS.md`, and page with what to know before you use it, such as the receipts blueprint not being connected to a live agent yet. Until now, only deeper pages said these things, or only the code showed them.
 - Correct statements that all six blueprints include the Agent Connect SDK. Three do. Also correct what the human approval blueprint's database checks itself, and complete the start steps in `/llms.txt`.
 - Give the command that downloads the code in every blueprint, and put `make reset` in the receipts quick start, so its totals match the ones on the page.

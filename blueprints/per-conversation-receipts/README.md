@@ -13,6 +13,7 @@ Thistledown Piano Tuning is a fictional business. All data in this repo is synth
 - It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](docs/architecture.md) shows where the calls go.
 - It doesn't include the Agent Connect SDK. You call the meter from your own agent.
 - A receipt doesn't say which business it belongs to. If one deployment serves several, add a `tenant_id` column. This blueprint and the multi-tenant one haven't been joined, and they use different databases.
+- A conversation that never ends never gets a receipt. End quiet conversations after a set time, or report the open ones separately.
 
 ## Architecture
 
@@ -63,7 +64,7 @@ A production deployment still needs access control on the report, a decision abo
 |---|---|
 | One receipt per conversation | Tokens, cache reads and writes, SMS segments, Twilio Conversation Orchestrator characters, Conversation Memory recalls, timing, and the outcome in one row |
 | A versioned price list | Every price has its source page and the date it was read. A new price is a new version. |
-| Unmeasured figures marked partial | A figure the meter couldn't measure is null, the receipt is marked partial, and it's never priced as 0. |
+| Unmeasured figures marked partial | A figure the meter couldn't measure is null, its line says "not measured" and adds nothing to the total, and the receipt is marked partial. It's never counted as a real 0. |
 | Write once | Triggers refuse every update, delete, and replacement, so a re-estimate can only be a read. |
 | Cost per saved appointment | Two figures, from the saving conversations and fully loaded, rounded to a micro-dollar (a millionth of a US dollar) |
 | A dry reconciliation | `make usage-report` compares receipts with usage records and names what receipts can't see. |
@@ -79,7 +80,7 @@ Every conversation has a priced receipt, and for a fixed set of recorded convers
 
 ## Blueprint type
 
-Pattern blueprint. It's meant to run inside a platform blueprint's Worker. It has been shown on Cloudflare Workers tooling only, with D1 through Miniflare, and hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints. The meter, the price list, the cost function, and the report (`src/meter.ts`, `src/prices.ts`, `src/costs.ts`, and `src/report.ts`) are plain TypeScript with no platform dependency. Only `src/receipts.ts` talks to storage, through a D1 binding, which fits the [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/) platform blueprint. On another platform, keep the SQL and point it at that platform's SQLite.
+Pattern blueprint. It's meant to run inside a platform blueprint's Worker. It has been shown on Cloudflare Workers tooling only, with D1 through Miniflare, and hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints. The meter, the price list, the cost function, and the report (`src/meter.ts`, `src/prices.ts`, `src/costs.ts`, and `src/report.ts`) are plain TypeScript with no platform dependency. Only `src/receipts.ts` talks to storage, through a D1 binding, which fits the [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/) platform blueprint. On another platform with SQLite, keep the table and its triggers, and rewrite the queries in `src/receipts.ts`. On another kind of database, rewrite the triggers too. [docs/adopting.md](docs/adopting.md) says what to copy and what to change.
 
 ## What it runs on
 
@@ -158,6 +159,7 @@ A receipt prices only what the meter measured. These costs are real and never on
 - Twilio Conversation Intelligence operators, which run on Twilio's side
 - Phone number fees, carrier fees, and registration fees
 - The model provider's minimums, taxes, and any discount
+- Picture messages. The meter counts the words sent with a picture as an ordinary text.
 
 SMS segments are estimated from the text, and Twilio's count can differ. Conversation Orchestrator characters are counted from the texts the Worker sees. `make usage-report` shows these gaps next to Twilio's figures. In the fake example day, receipts account for $0.161131 of $0.330000 billed.
 
@@ -204,6 +206,7 @@ migrations/               The receipts table and its write-once triggers
 fixtures/                 Five recorded conversations and a fake day of Twilio usage records
 test/                     The claim test and the unit tests
 docs/architecture.md      Components, the receipt's fields, and how to plug the meter in
+docs/adopting.md          What to copy, change, and test in your own project
 docs/workshop-guide.md    Timed path from a fresh copy to a receipt and a report
 .github/workflows/ci.yml  CI for this blueprint's own repository
 Makefile                  Single entrypoint for every task

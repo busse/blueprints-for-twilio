@@ -24,7 +24,7 @@ If you've already picked one, open its page and select **Build with AI**, beside
 
 ## Bring one into your own project
 
-After you've run a blueprint and read its write-up, open your own project in your tool and use a prompt like this. Change the first line to say what you need.
+After you've run a blueprint and read its write-up, open your own project in your tool and use a prompt like this. Change the first line to say what you need. For receipts, name [its guide to using them in your own project](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/adopting.md) in the prompt too.
 
 ```text wrap
 I want people to approve some of my agent's requests before they take effect. Read https://blueprints.chrisbusse.com/blueprints/human-approval.md and the files its write-up names. Compare them with how my project works now, and show me a plan: what you'd copy, what you'd change, and which tests you'd bring along. Don't change any files until I agree to the plan.
