@@ -14,6 +14,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 - It isn't connected to a live agent yet. The meter keeps its figures in memory and can't save them between webhooks, so add a way to save and restore them first. [The architecture page](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/architecture.md) shows where the calls go.
 - It doesn't include the Agent Connect SDK. You call the meter from your own agent.
 - A receipt doesn't say which business it belongs to. If one deployment serves several, add a `tenant_id` column. This blueprint and the multi-tenant one haven't been joined, and they use different databases.
+- A conversation that never ends never gets a receipt. End quiet conversations after a set time, or report the open ones separately.
 
 ## Scenario
 
@@ -87,11 +88,16 @@ Re-estimating is a read, and database triggers refuse every update, delete, and 
 
 D1 runs in the same Worker as the platform blueprint, and on a laptop through Miniflare with no server. The alternative was plain Postgres, which Visitline uses. We didn't choose it because a database server for one table would take up most of a one-hour workshop. The tradeoff is no row-level security and no database functions, so the cost is computed in TypeScript.
 
+## Use it in your own project
+
+[The guide to using receipts in your own project](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/adopting.md) says which files to copy, what to change, how to keep the meter's figures between texts, and which tests to bring.
+
 ## What receipts can't see
 
 - Conversation Memory generation and Conversation Intelligence operators, which run on Twilio's side
 - Phone number fees, carrier fees, and registration fees
 - The model provider's minimums, taxes, and discounts
+- Picture messages. The meter counts the words sent with a picture as an ordinary text
 
 SMS segments are estimated from the text, and Twilio's count can differ. On the fake example day, receipts account for $0.161131 of $0.330000 billed.
 

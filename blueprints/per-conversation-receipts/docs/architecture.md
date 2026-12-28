@@ -67,7 +67,7 @@ if (outcome !== null) {
 }
 ```
 
-The meter keeps its figures in memory, inside the functions `createMeter` returns, and has no way to save or restore them before `finish`. To carry a meter across webhooks, you'd add a way to save and restore its figures, which this blueprint doesn't have yet. This wiring hasn't been built or run. The blueprint's own conversation (`local/assistant.ts`) feeds the same meter from a stand-in model.
+The meter keeps its figures in memory, inside the functions `createMeter` returns, and has no way to save or restore them before `finish`. To carry a meter across webhooks, you'd add a way to save and restore its figures, which this blueprint doesn't have yet. [adopting.md](adopting.md#keep-the-meters-figures-between-texts) says what to save and which cases to plan for. This wiring hasn't been built or run. The blueprint's own conversation (`local/assistant.ts`) feeds the same meter from a stand-in model.
 
 ## The local path
 
