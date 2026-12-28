@@ -69,7 +69,7 @@ The repository's CI copies the blueprint to an empty directory and runs `make se
 
 ### We write one receipt per conversation
 
-A conversation's outcome only exists once it ends, so one receipt holds the whole conversation. Visitline writes one receipt per turn and groups turns when it reports. We didn't copy that because the grouping is a second rule every report has to run. The tradeoff is that a conversation that never ends never gets a receipt.
+A conversation's outcome only exists once it ends, so one receipt holds the whole conversation. Visitline writes one receipt for each phone call and one for each text turn, and groups them when it reports. We didn't copy that because the grouping is a second rule every report has to run. The tradeoff is that a conversation that never ends never gets a receipt.
 
 ### Unknown is null, and null makes the receipt partial
 
@@ -77,7 +77,7 @@ The alternative was to record 0 for what wasn't measured. We didn't choose it be
 
 ### The price list holds only what a receipt can measure
 
-Visitline prices Conversation Memory generation and Twilio Conversation Intelligence operators too (Twilio-authored operators only, since its price list doesn't have the custom operator rates yet), which no receipt can measure, so every one of its receipts is partial. Here those costs are listed as what receipts can't see, and the usage report shows their size. The tradeoff is that a receipt total leaves them out without marking itself partial.
+Visitline prices Conversation Memory generation and Twilio Conversation Intelligence operators too, which no receipt can measure, so every one of its receipts is partial. Here those costs are listed as what receipts can't see, and the usage report shows their size. The tradeoff is that a receipt total leaves them out without marking itself partial.
 
 ### Prices are versioned, and a receipt is never rewritten
 
