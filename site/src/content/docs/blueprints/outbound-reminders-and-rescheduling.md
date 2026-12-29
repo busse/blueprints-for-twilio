@@ -57,7 +57,7 @@ You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Li
 
 ## Turning on real calls
 
-Real calls stay off until `OUTBOUND_CALLS_ENABLED` is exactly `true` in the Worker's `wrangler.toml` and `CALL_BACK_NUMBER` is set. The blueprint's write-up lists the deploy steps. With it on, the cron places one real call per released reminder. At the list prices on Twilio's US voice pricing page, read December 11, 2026, an outbound call costs $0.0140 a minute, Answering Machine Detection $0.0075 a call, and Twilio Conversation Relay $0.07 a minute, so a two minute answered call comes to about $0.18 before Twilio Conversation Orchestrator and any model provider. Text reminders are built and tested against a fake sender, and have no real sender wired, so turning on calls sends no text.
+Real calls stay off until `OUTBOUND_CALLS_ENABLED` is exactly `true` in the Worker's `wrangler.toml` and `CALL_BACK_NUMBER` holds a number in E.164 form, such as `+15555550108`. The blueprint's write-up lists the deploy steps. With it on, the cron places one real call per released reminder. At the list prices on Twilio's US voice pricing page, read December 11, 2026, an outbound call costs $0.0140 a minute, Answering Machine Detection $0.0075 a call, and Twilio Conversation Relay $0.07 a minute, so a two minute answered call comes to about $0.18 before Twilio Conversation Orchestrator and any model provider. Text reminders are built and tested against a fake sender, and have no real sender wired, so turning on calls sends no text.
 
 ## What its test proves
 

@@ -19,7 +19,7 @@ import {
 } from "../src/identity-check";
 import type { Database } from "../src/database";
 import { isSpokenOptOut, isTextOptOut } from "../src/opt-out";
-import { createTwilioVoicePort, outboundCallForm, voicePortOf } from "../src/ports";
+import { callsWaitForCallBackNumber, createTwilioVoicePort, outboundCallForm, voicePortOf } from "../src/ports";
 import { runReminderJob, type ReleasedReminder } from "../src/reminder-job";
 import { rescheduleTurn, resolveChoice, ruleBasedIntentModel } from "../src/rescheduling";
 import { outboundCallProblem, statusOutcome } from "../src/worker";
@@ -144,7 +144,13 @@ describe("the Twilio Calls adapter", () => {
   it("stays off until the number to call back is set", () => {
     const { CALL_BACK_NUMBER: _number, ...withoutNumber } = localBindings();
     expect(voicePortOf(withoutNumber)).toBeNull();
-    for (const value of ["", " ", "5550108", "555-555-0108", "this number"]) expect(voicePortOf({ ...localBindings(), CALL_BACK_NUMBER: value }), value).toBeNull();
+    for (const value of ["", " ", "5550108", "555-555-0108", "+1 555-555-0108", CONTEXT.callBackNumber.slice(0, -1), `${CONTEXT.callBackNumber}0`, "this number"]) {
+      const bindings = { ...localBindings(), CALL_BACK_NUMBER: value };
+      expect(voicePortOf(bindings), value).toBeNull();
+      expect(callsWaitForCallBackNumber(bindings), value).toBe(true);
+    }
+    expect(callsWaitForCallBackNumber(localBindings())).toBe(false);
+    expect(callsWaitForCallBackNumber({ ...withoutNumber, OUTBOUND_CALLS_ENABLED: "false" })).toBe(false);
   });
 
   it("refuses an answered call when the number to call back is gone, before it reads anything", async () => {
@@ -160,7 +166,7 @@ describe("the Twilio Calls adapter", () => {
 
   it("reads the number to call back one digit at a time", () => {
     expect(spokenNumber("+15555550108")).toBe("5 5 5, 5 5 5, 0 1 0 8");
-    expect(spokenNumber("+442079460018")).toBe("plus 4 4 2, 0 7 9, 4 6 0, 0 1 8");
+    expect(spokenNumber(CONTEXT.callBackNumber.replace("+1", "+99"))).toBe("plus 9 9 5, 5 5 5, 5 5 0, 1 0 8");
   });
 
   it("sends the documented form with the API key, and keeps only Twilio's numeric code on failure", async () => {

@@ -112,7 +112,7 @@ The alternative was Visitline's design, where the call signs in as the business'
 
 ### Real calls stay off until a setting turns them on
 
-`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. One of them is `CALL_BACK_NUMBER`, because this Worker can't answer a call and three of its messages ask for one. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. The deployable `wrangler.toml` sets it to `false`.
+`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. One of those values is `CALL_BACK_NUMBER`, because this Worker can't answer a call and three of its messages ask for one. If the switch is on and that number is missing or malformed, each cron run logs `voice.calls_off`. The deployable `wrangler.toml` sets `OUTBOUND_CALLS_ENABLED` to `false`.
 
 The alternative was to call whenever credentials are present. We didn't choose it because a developer who deploys to try the inbound path shouldn't find the cron calling the seed's customers. The tradeoff is one more setting to remember. The README says exactly what turning it on does and costs.
 
@@ -153,7 +153,7 @@ The blueprint ships no Twilio setup scripts. Create the business's number, API k
 1. Create a Supabase project and run the migration. Don't run `supabase/seed.sql` there: `demo_seed` deletes every row.
 2. Record your customers and their consent with `contact_consent_record`, from a person's own record of how each one agreed.
 3. Sign Wrangler in with `npx wrangler login`, and set every name in Sections 1 and 2 of `.env.example` as a Worker secret with `npx wrangler secret put <name>`. `TAC_ANALYTICS_DISABLED` and `OUTBOUND_CALLS_ENABLED` are `[vars]` values in `wrangler.toml`, so don't set them as secrets.
-4. Run `make deploy`. The cron starts at once and releases reminders, but calls nobody until `OUTBOUND_CALLS_ENABLED` is `true` and `CALL_BACK_NUMBER` is set. To turn calls on, call that number to check that it answers, change the switch in `wrangler.toml` and run `make deploy` again.
+4. Run `make deploy`. The cron starts at once and releases reminders, but calls nobody until `OUTBOUND_CALLS_ENABLED` is `true` and `CALL_BACK_NUMBER` holds a number in E.164 form, such as `+15555550108`. To turn calls on, call that number to check that it answers, change the switch in `wrangler.toml` and run `make deploy` again.
 
 None of these steps has run for this blueprint.
 

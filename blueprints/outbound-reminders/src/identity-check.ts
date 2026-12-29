@@ -55,9 +55,9 @@ export type GateStep =
 export const outboundOpening = (businessName: string, customerName: string): string =>
   `Hello, this is ${businessName}'s automated assistant, calling for ${customerName} about a visit. Is this ${customerName}?`;
 
-/** Left on an answering machine. No name and no visit details, since anyone may hear it. */
+/** Left on an answering machine. No name and no visit details, since anyone may hear it. The number is said twice, for someone writing it down. */
 export const outboundVoicemail = (businessName: string, callBackNumber: string): string =>
-  `Hello, this is the automated scheduling assistant for ${businessName}, with a message for the person we were trying to reach. Please call ${businessName} at ${spokenNumber(callBackNumber)}. Goodbye.`;
+  `Hello, this is the automated scheduling assistant for ${businessName}, with a message for the person we were trying to reach. Please call ${businessName} at ${spokenNumber(callBackNumber)}. Again, that's ${spokenNumber(callBackNumber)}. Goodbye.`;
 
 /** Asked again after an unclear answer, with no apology and no second introduction. */
 const askAgain = (customerName: string): string => `I need to check who I'm speaking with before I go on. Is this ${customerName}? Please say yes or no.`;
