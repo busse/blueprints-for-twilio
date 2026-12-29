@@ -25,7 +25,10 @@ describe("a message that asks for Tuesday at 9:00am", () => {
     "Please reschedule my inspection for Tuesday morning at 9",
     "Tuesday at 9am works for me",
     "Um, yeah, can we actually do Tuesday at nine instead?",
-    "I need to get Tuesday at nine am",
+    "Can I get Tuesday at nine am?",
+    "I'd like to move my inspection to this Tuesday at 9am",
+    "Let's do Tuesday in the morning, at 9",
+    "Book it for Tuesday at 9am",
     "Tuesday nine o'clock please",
     "Good afternoon, could you change my visit to Tuesday at 9am",
     "Can we switch to 9am Tuesday?",
@@ -71,6 +74,14 @@ describe("a message code doesn't accept", () => {
     ["the booked visit", "I need to reschedule Tuesday at 9am"],
     ["the booked visit", "Our visit, Tuesday at 9am"],
     ["the booked visit", "Can I get my Tuesday at 9am"],
+    ["the booked visit", "I need to get to my appointment on Tuesday at 9am"],
+    ["the booked visit", "You make it Tuesday at 9am"],
+    ["a question about a visit", "Do you need me on Tuesday at 9am?"],
+    ["a question about a visit", "Do I need to do Tuesday at 9am?"],
+    ["a question about a visit", "Would you like me on Tuesday at 9am?"],
+    ["a question about a visit", "Do we do Tuesday at 9am?"],
+    ["a question about a visit", "Can I get to my appointment on Tuesday at 9am?"],
+    ["a question about a visit", "Will you do my inspection on Tuesday at 9am?"],
     ["a range", "Tuesday 9-11am"],
     ["next week", "next Tuesday at 9am"],
     ["a question", "Is Tuesday at 9am open?"],
@@ -117,15 +128,21 @@ describe("a pick the message turns down", () => {
     "Keep it as it is please",
     "Please don’t move it",
     "Neither one works",
-    "None of those work, do you have Friday?",
   ])("says no: %s", (message) => expect(refuses(message)).toBe("no"));
+
+  it.each([
+    "None of those work, do you have Friday?",
+    "I'm not interested in mornings, so the last one",
+    "Never mind, the first one is fine",
+    "No thanks to Thursday, 1 please",
+  ])("isn't sure when it says no and something else: %s", (message) => expect(refuses(message)).toBe("unsure"));
 
   it.each(["2", "the second one please", "Option two", "Wednesday", "the Thursday one", "Wednesday at 9", "1pm works", "the one at one", "tomorrow at 1pm", "March 3 please", "the afternoon one", "Yeah, the third", "Thursday at one instead", "the ten one"])(
     "names another time than the first: %s",
-    (message) => expect(refuses(message)).toBe("another_time"),
+    (message) => expect(refuses(message)).toBe("unsure"),
   );
 
-  it.each(["1", "one", "the first one", "Tuesday", "9am", "tomorrow", "March 2", "the morning one", "the nine one", "Good afternoon, the first one please", "Never mind, the first one is fine", "Um, yeah, Tuesday at nine"])(
+  it.each(["1", "one", "the first one", "Tuesday", "9am", "tomorrow", "March 2", "the morning one", "the nine one", "Good afternoon, the first one please", "No, the first one please", "Um, yeah, Tuesday at nine"])(
     "allows the first: %s",
     (message) => expect(refuses(message)).toBeNull(),
   );
@@ -138,12 +155,14 @@ describe("a pick the message turns down", () => {
     ["a word nobody listed", "Whichever isn't Thursday"],
     ["a reason to move", "I can't keep my appointment"],
     ["a no to one time of several", "The second doesn't work"],
+    ["a no about something else", "Can I keep the same adjuster and take the later one?"],
+    ["a no about something else", "Please don't change the adjuster, but the last one is fine"],
     ["two numbers", "2, 3"],
     ["a range of days", "Monday to Thursday"],
   ])("leaves the choice to the model when it has %s: %s", (_why, message) => expect(refuses(message)).toBeNull());
 
   it("allows the first time on a day that isn't number 1", () => {
     expect(refuses("the first Thursday one", THURSDAY_ONE)).toBeNull();
-    expect(refuses("the first Thursday one", WEDNESDAY_NINE)).toBe("another_time");
+    expect(refuses("the first Thursday one", WEDNESDAY_NINE)).toBe("unsure");
   });
 });

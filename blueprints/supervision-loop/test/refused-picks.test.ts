@@ -259,7 +259,36 @@ describe("a model that picks a shown time the message turns down", () => {
     const { port, booked } = fakePort();
     const result = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[1], [2], CLAIM]) });
     expect(booked).toEqual([]);
-    expect(result).toEqual({ reply: listing(OPEN.slice(0, 3)), outcome: "clarifying", nextState: { offeredSlots }, flags: ["another_time_named"], movedTo: null });
+    expect(result).toEqual({
+      reply: `I want to be sure I book the right time. ${listing(OPEN.slice(0, 3))}`,
+      outcome: "clarifying",
+      nextState: { offeredSlots, askedAgain: true },
+      flags: ["choice_unclear"],
+      movedTo: null,
+    });
+  });
+
+  it("books a correct pick when the message keeps something other than the visit", async () => {
+    for (const message of ["Can I keep the same adjuster and take the later one?", "Please don't change the adjuster, but the last one is fine"]) {
+      const { port, booked } = fakePort();
+      await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[3]]) });
+      expect(booked).toEqual([OPEN[2]]);
+    }
+  });
+
+  it.each([["picks at once", [[3]]], ["lists first", [["list", 3]]]] as const)("never gives the same reply twice in a row to a no with a choice, with a model that %s", async (_name, steps) => {
+    const message = "I'm not interested in mornings, so the last one";
+    const { port, booked } = fakePort();
+    const first = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted(steps) });
+    expect(first.reply).toBe(`I want to be sure I book the right time. ${listing(OPEN.slice(0, 3))}`);
+    const second = await handleTurn({ message, now: NOW, state: first.nextState }, { port, model: scripted(steps) });
+    expect(second.reply).toBe(`I still can't tell which time you want. Reply with only its number from the last list, such as 1, or contact Quarrystone Adjusting. ${UNCHANGED}`);
+    expect(booked).toEqual([]);
+    // The number they were asked for books.
+    const third = await handleTurn({ message: "3", now: NOW, state: second.nextState }, { port, model: scripted([[3]]) });
+    expect(third.outcome).toBe("rescheduled");
+    expect(booked).toEqual([OPEN[2]]);
+    expect(third.nextState).toEqual({ offeredSlots: [] });
   });
 });
 

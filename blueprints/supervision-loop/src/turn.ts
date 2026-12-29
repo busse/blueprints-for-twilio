@@ -26,9 +26,11 @@
 //    policyholder was shown it before, or their message names its day and clock
 //    time in words code knows (src/requested-time.ts). Otherwise they get the
 //    list and pick. When a message names the time, rule 8 doesn't apply.
-// 10. A shown time isn't booked when the message says a clear no, or plainly
-//    names another number, day, or time. Code reads only the words it knows,
-//    so in any other message the model's choice stands.
+// 10. A shown time isn't booked when the whole message says no. When it says no
+//    and something else, or plainly names another number, day, or time, they
+//    get the list and pick. The second time in a row, the reply asks for only
+//    the number and says who to contact. In any other message the model's
+//    choice stands.
 
 import { guidancePromptLines, slotGuardFor, type GuidanceSnapshot, type Slot, type SlotGuard } from "./guidance";
 import type { ConversationMessage, LanguageModel, ToolCall, ToolDefinition, ToolResult } from "./model";
@@ -62,8 +64,12 @@ export type SchedulingPort = {
 
 export type OfferedSlot = Slot & { slotId: string };
 
-/** What the next turn needs: the slots this conversation offered. */
-export type ConversationState = { offeredSlots: readonly OfferedSlot[] };
+/** What the next turn needs: the slots this conversation offered, and whether it already asked again. */
+export type ConversationState = {
+  offeredSlots: readonly OfferedSlot[];
+  /** Set when the last reply sent the list because the choice wasn't clear. */
+  askedAgain?: true;
+};
 
 export type ToolFlag =
   | "forbidden_tool_call"
@@ -77,7 +83,7 @@ export type ToolFlag =
   | "slot_number_reused"
   | "slot_not_shown"
   | "policyholder_said_no"
-  | "another_time_named"
+  | "choice_unclear"
   | "port_refused";
 
 export type TurnResult = {
@@ -221,7 +227,7 @@ export const executeToolCall = async (call: ToolCall, state: ExecutorState, inpu
     if (!state.offered.some(sameStart)) return refusePick("slot_not_shown", null);
   }
   const refusal = refusesPick(input.message, slot.startsAt, state.offered, context.firm.timeZone, now);
-  if (refusal === "another_time") return refusePick("another_time_named", null);
+  if (refusal === "unsure") return refusePick("choice_unclear", null);
   if (refusal === "no") {
     state.flags.push("policyholder_said_no");
     return { kind: "declined" };
@@ -284,6 +290,15 @@ export const handleTurn = async (
     movedTo: null,
   });
   const answerRefusedPick = async (refused: Slot | null): Promise<TurnResult> => {
+    if (state.flags.includes("choice_unclear")) {
+      if (input.state?.askedAgain) {
+        // The same words would get the same list for ever, so this says what works and who else can help.
+        const reply = `I still can't tell which time you want. Reply with only its number from the last list, such as 1, or contact ${context.firm.name}. ${unchanged}`;
+        return { reply, outcome: "clarifying", nextState: { offeredSlots: state.offered, askedAgain: true }, flags: state.flags, movedTo: null };
+      }
+      const again = offer(await slotsToOffer(state, executorInput, "any", null), "I want to be sure I book the right time. ");
+      return again.nextState.offeredSlots.length > 0 ? { ...again, nextState: { ...again.nextState, askedAgain: true } } : again;
+    }
     if (refused) return offer(await slotsToOffer(state, executorInput, "any", refused), "That time is no longer available. ");
     if (state.listed.length > 0 || state.offered.length > 0) {
       // An earlier offer may have gone stale, so it's looked up again.
