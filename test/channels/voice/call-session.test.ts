@@ -932,6 +932,32 @@ describe("what the caller surely heard, with no report of an interrupt", () => {
     expect(spoken()).toContain("Your inspection is now on Thursday");
   });
 
+  const QUESTION = "That's Friday, December 18th at 8 AM. Should I book it?";
+
+  it.each(["Yes.", "Yes, please.", "Yeah, go ahead and book it."])("asks once, and books on a quick yes at any usual voice speed: %s", async (yes) => {
+    // Voices on a real call read 16 to 20 characters a second. The caller answers 0.2 seconds after the question.
+    for (const voice of [50, 55, 62]) {
+      const { setup, runtime, spoken } = await listOn();
+      setup.fake.advance(10_000);
+      await say(runtime, "What about Friday?");
+      expect(spoken()).toBe(QUESTION);
+      setup.fake.advance(QUESTION.length * voice + 200 + yes.length * 60 + 600);
+      await say(runtime, yes);
+      expect(setup.world.writes, `at ${voice} ms a character`).toMatchObject([{ operation: "reschedule", startsAt: "2026-12-18T13:00:00.000Z" }]);
+    }
+  });
+
+  it("asks again when the yes arrives before the time was said", async () => {
+    const { setup, runtime, spoken } = await listOn();
+    setup.fake.advance(10_000);
+    await say(runtime, "What about Friday?");
+    setup.fake.advance(2_000);
+    runtime.sent.length = 0;
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toBe(QUESTION);
+  });
+
   it("doesn't take a yes to \"Are you still there?\" as a yes to the time read back", async () => {
     const { setup, runtime, spoken } = await listOn();
     setup.fake.advance(10_000);

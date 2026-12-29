@@ -34,6 +34,17 @@ export const SPEECH_FASTEST_MS_PER_CHARACTER = GREETING_FASTEST_MS_PER_CHARACTER
 /** How long a prompt can take to arrive once the caller stops talking. An assumption: Conversation Relay doesn't report it. */
 export const END_OF_SPEECH_MS = 1_000;
 
+/**
+ * When a caller began to say something, from when it arrived. The careful
+ * guess is early: slow words that took long to arrive. An answer to "Should
+ * I book it?" uses a likely one, because it's about a time the caller
+ * already named, and the careful guess would ask some callers twice.
+ */
+export const beganSpeakingAtMs = (message: string, arrivedAtMs: number, guess: "careful" | "likely"): number =>
+  guess === "careful"
+    ? arrivedAtMs - message.length * SPEECH_SLOWEST_MS_PER_CHARACTER - END_OF_SPEECH_MS
+    : arrivedAtMs - message.length * SPEECH_FASTEST_MS_PER_CHARACTER - END_OF_SPEECH_MS / 2;
+
 /** How long after one answer the same words count as the same answer heard twice. */
 export const SAME_ANSWER_WINDOW_MS = 4_000;
 

@@ -351,6 +351,8 @@ describe.skipIf(!stackAvailable)("phone calls to Harbor Ridge's number, through 
     await connection.waitFor(isReplyEnd, start, 20_000);
     // The call never said those times, so it asks before it books.
     expect(spokenText(connection.received, start)).toMatch(new RegExp(`${introduced(harness.harborRidge.name)}That's .+\\. Should I book it\\?`));
+    // The caller hears the whole question, then answers.
+    connection.sendInterrupt(spokenText(connection.received, start));
     const answered = connection.received.length;
     connection.sendPrompt("Yes, please.");
     await connection.waitFor(isReplyEnd, answered, 20_000);

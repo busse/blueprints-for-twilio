@@ -226,7 +226,7 @@ A caller can cut the list off, and a second text can arrive before the first one
 - After the call's object restarts, and when a caller picks from a list they got by text, no time counts as heard.
 - By text, a message written before the list was sent counts none. The code compares the message's `createdAt` with the time of the list, and allows 5 seconds for the reply to go out.
 
-If the caller may not have heard the question itself, a yes gets the question once more.
+If the caller may not have heard the question itself, a yes gets the question once more. For that question the call uses a less careful estimate of when they began to talk, so that a quick yes isn't asked for twice. The caller already named the time once.
 
 Two texts that arrive at the same moment run side by side, with no lock. Each is read against the list that was stored when its turn began, so both can book, and the later booking stands.
 

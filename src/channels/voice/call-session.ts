@@ -79,7 +79,7 @@ import {
   silenceDelayMs,
   silentPlayback,
   SPEECH_SLOWEST_MS_PER_CHARACTER,
-  END_OF_SPEECH_MS,
+  beganSpeakingAtMs,
   timesHeard,
   unheardRest,
   type PlaybackEstimate,
@@ -1186,7 +1186,8 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
     if (!live.spokenList || !reply || reply.cutHeard !== null) return;
     const rate = timings.playbackMsPerCharacter;
     if (rate === 0) return;
-    const beganAtMs = arrivedAtMs - message.length * rate - END_OF_SPEECH_MS;
+    // An empty message is another line about to be said, now.
+    const beganAtMs = message.length === 0 ? arrivedAtMs : beganSpeakingAtMs(message, arrivedAtMs, live.spokenList.slots.length === 1 ? "likely" : "careful");
     const sayingMs = [...reply.text].length * rate;
     const startedAtMs = live.playback.longestEndMs - sayingMs;
     if (beganAtMs >= live.playback.longestEndMs) return;
@@ -1200,7 +1201,7 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
    * again before a yes counts, since the yes may answer the new line.
    */
   const leaveOffer = (live: LiveCall, now = nowMs()) => {
-    noteSpokenOver(live, "", now + END_OF_SPEECH_MS);
+    noteSpokenOver(live, "", now);
     live.spokenList = null;
     if (live.state?.asked !== undefined) live.state = { ...live.state, askedUnheard: true };
   };
