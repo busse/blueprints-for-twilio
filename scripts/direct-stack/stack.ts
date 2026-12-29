@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { applyMigrations } from "./database";
 import { fetchPrograms } from "./downloads";
+import { supervisorEnvironment } from "./environment";
 import { PATHS, PORTS, REPOSITORY_ROOT, STACK_FOLDER } from "./settings";
 
 const SUPERVISOR = join(dirname(fileURLToPath(import.meta.url)), "supervisor.ts");
@@ -82,7 +83,7 @@ const start = async (): Promise<void> => {
   rmSync(PATHS.status, { force: true });
   const logPath = join(PATHS.logs, "stack.log");
   const log = openSync(logPath, "w");
-  const supervisor = spawn(process.execPath, ["--import", "tsx", SUPERVISOR], { cwd: REPOSITORY_ROOT, detached: true, stdio: ["ignore", log, log] });
+  const supervisor = spawn(process.execPath, ["--import", "tsx", SUPERVISOR], { cwd: REPOSITORY_ROOT, detached: true, stdio: ["ignore", log, log], env: supervisorEnvironment() });
   if (supervisor.pid === undefined) throw new Error("The direct stack did not start.");
   writeFileSync(PATHS.processId, String(supervisor.pid));
   supervisor.unref();

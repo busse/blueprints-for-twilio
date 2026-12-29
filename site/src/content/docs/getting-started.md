@@ -14,8 +14,7 @@ This project is independent and is not affiliated with or endorsed by Twilio. No
 To run the demo and its tests on your machine, you need:
 
 - Node.js 24, the version CI uses
-- Docker, running
-- The [Supabase CLI](https://supabase.com/docs/guides/cli)
+- Docker, running, and the [Supabase CLI](https://supabase.com/docs/guides/cli). On a Mac with Apple silicon, you can run the demo without either (step 3). The test suites that use the database still need both.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
 
 To connect it to Twilio, you also need:
@@ -48,6 +47,12 @@ A real account turned up the last three requirements. Until the account accepts 
    supabase start
    ```
 
+   On a Mac with Apple silicon, this command runs the same database without Docker. The first start downloads about 160 MB.
+
+   ```sh
+   make db-start-direct
+   ```
+
 4. Seed the fictional firms. This also writes each firm's fictional agent account credentials to `.dev.vars`, which the Worker reads.
 
    ```sh
@@ -68,7 +73,7 @@ A real account turned up the last three requirements. Until the account accepts 
 
 7. Open http://localhost:8787 and sign in with a seeded account. Emails follow `<user-key>@<firm-slug>.example`, and passwords follow `seed-<firm-slug>-<user-key>`. For example, `milo@harbor-ridge.example` with `seed-harbor-ridge-milo` is a Harbor Ridge Adjusting supervisor. Staff land on the firm console. `make dev` sets `APP_ORIGIN` to `http://localhost:8787`, which passkey sign-off on the Approvals page needs. Through a tunnel, set it as the repository's `docs/approvals.md` shows.
 
-To run the suites that need the database, use `npm run test:stack`. It resets a separate test stack, seeds it, and runs every stack suite against it, in the order the repository's README lists them. Your working database keeps its data. After you pull changes, `make migrate` and `make seed` update it in place without deleting anything.
+To run the suites that need the database, use `npm run test:stack`, which needs Docker. It resets a separate test stack, seeds it, and runs every stack suite against it, in the order the repository's README lists them. Your working database keeps its data. After you pull changes, `make migrate` and `make seed` update it in place without deleting anything.
 
 ## Connect it to Twilio
 

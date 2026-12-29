@@ -4,13 +4,14 @@ import { createHash, createHmac } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pendingMigrations } from "../../scripts/direct-stack/database";
 import { hashMatches } from "../../scripts/direct-stack/downloads";
+import { programEnvironment, supervisorEnvironment } from "../../scripts/direct-stack/environment";
 import { routeFor } from "../../scripts/direct-stack/gateway";
 import { roleKey } from "../../scripts/direct-stack/keys";
-import { DOWNLOADS, PORTS } from "../../scripts/direct-stack/settings";
+import { DOWNLOADS, PORTS, STACK_FOLDER } from "../../scripts/direct-stack/settings";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (path: string): string => readFileSync(join(root, path), "utf8");
@@ -36,6 +37,38 @@ describe("the direct stack's settings", () => {
 
   it("keep the database and its keys out of git", () => {
     expect(read(".gitignore")).toMatch(/^\.direct-stack\/$/m);
+  });
+});
+
+describe("the direct stack's programs", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("get none of the shell's own settings", () => {
+    for (const name of ["GOTRUE_DB_DATABASE_URL", "DATABASE_URL", "PGRST_DB_URI", "PGHOST", "PGPORT", "PGDATA", "PGOPTIONS", "TWILIO_AUTH_TOKEN"]) {
+      vi.stubEnv(name, "another-database");
+    }
+    const { PATH, HOME, TMPDIR } = process.env;
+    const fromTheShell = { PATH, HOME, TMPDIR, LC_ALL: "C" };
+    expect(programEnvironment({ GOTRUE_LOG_LEVEL: "warn" })).toEqual({ ...fromTheShell, GOTRUE_LOG_LEVEL: "warn" });
+    expect(supervisorEnvironment()).toEqual({
+      ...fromTheShell,
+      DIRECT_STACK_FOLDER: STACK_FOLDER,
+      DIRECT_STACK_API_PORT: String(PORTS.api),
+      DIRECT_STACK_DATABASE_PORT: String(PORTS.database),
+      DIRECT_STACK_REST_PORT: String(PORTS.rest),
+      DIRECT_STACK_AUTH_PORT: String(PORTS.auth),
+    });
+  });
+
+  it("all start with that environment", () => {
+    const folder = "scripts/direct-stack";
+    const lines = readdirSync(join(root, folder)).flatMap((file) => read(`${folder}/${file}`).split("\n"));
+    // tar and ps only read what the stack names.
+    const starts = lines.filter((line) => /\b(spawn|execFileSync)\((?!"(tar|ps)")/.test(line));
+    expect(starts).toHaveLength(3);
+    for (const line of starts) expect(line).toMatch(/env: (program|supervisor)Environment\(/);
   });
 });
 

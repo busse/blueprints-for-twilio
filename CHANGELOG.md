@@ -4,6 +4,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 ## December 29, 2026
 
+- Keep your shell's and `.env`'s settings out of the database that Visitline runs without Docker. A variable such as `GOTRUE_DB_DATABASE_URL` could point Supabase Auth at another database, where it created its tables. If you ran `make db-start-direct` with one set in your shell or in `.env`, look at the database it named.
 - Give each blueprint its own version number, changelog, and tag. Outbound reminders and per-conversation receipts are 0.2.0, because each needs something from you when you update.
 - Stop a reminder call from acting on an answer the customer didn't mean as a choice. "One second, please" used to book the second open time, and "That's not a good time" confirmed the visit. The call now acts at once only on a plain answer. It reads any other choice back, and books or confirms only after a yes. It also understands more answers, such as "1:00 PM" and "number two", lets the customer keep the visit, and stops after three answers it can't read.
 - Read open times on a reminder call as options, such as "The first option is Wednesday, December 30 at 9:00am". The call used to say that the engineer "can come on the first", which sounds like a date.
