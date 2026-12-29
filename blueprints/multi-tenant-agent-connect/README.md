@@ -12,8 +12,7 @@ Juniper Row Dental and Ashgrove Animal Clinic are fictional businesses. All data
 
 ## Know before you use it
 
-- If you're a software vendor who has to keep your customers' data apart, [Twilio recommends](https://www.twilio.com/docs/conversations/memory/memory-stores) subaccounts. This blueprint is for businesses that share one Twilio account, with one memory store each.
-- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](WRITEUP.md) compares them.
+- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. [Twilio recommends subaccounts](https://www.twilio.com/docs/conversations/memory/memory-stores) when a software vendor has to keep customers' data apart. This blueprint is for businesses that share one Twilio account, with one memory store each, or for running on Workers. [The write-up](WRITEUP.md) compares them.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
 
