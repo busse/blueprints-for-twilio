@@ -255,8 +255,49 @@ describe("claim: no reminder is released without consent, after an opt-out, in q
       expect(await reminders()).toEqual(before);
     } finally {
       await connection.query(latest);
+      // The next migration replaces the same function.
+      await connection.query(readMigration("20261229230002_customer_died.sql"));
       await connection.end();
     }
+  });
+
+  it("places no more tries about the visit once someone said that the customer has died, even when it's moved, and leaves a record", async () => {
+    const attemptOutcomes = async (id: string) => (await table(stack).select(`reminder_attempts?select=outcome&reminder_id=eq.${id}`)).map((row) => row["outcome"]);
+    // Said at once, after a yes, and over the goodbye to someone else.
+    for (const before of [null, "answered", "unconfirmed"]) {
+      await resetToDaytime(stack);
+      await runVoiceJob();
+      if (before) await finishCall(before);
+      const id = await finishCall("customer_died");
+      expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "skipped", reason: "customer_died", attempts: 1 });
+      expect(await attemptOutcomes(id)).toEqual(["customer_died"]);
+      // Twilio's own report of how the call ended comes later, and changes nothing.
+      const [attempt] = await table(stack).select(`reminder_attempts?select=call_sid&reminder_id=eq.${id}`);
+      expect(await database.call("reminder_call_outcome", { p_reminder_id: id, p_call_sid: attempt?.["call_sid"], p_outcome: "hung_up" })).toBe("already");
+      const soon = Date.now() + 20 * 3_600_000;
+      await table(stack).update(beckyVisit, { starts_at: new Date(soon).toISOString(), ends_at: new Date(soon + 3_600_000).toISOString() });
+      expect((await runVoiceJob()).calls).toEqual([]);
+      expect((await reminders()).filter((row) => row.customer_id === "a0000000-0000-4000-8000-000000000174")).toHaveLength(1);
+      expect((await table(stack).select("appointments?select=status&id=eq.b0000000-0000-4000-8000-000000000174"))[0]?.["status"]).not.toBe("cancelled");
+    }
+  });
+
+  it("holds back a text about the same visit after someone said that the customer has died", async () => {
+    await runVoiceJob();
+    const call = (await reminderFor(CUSTOMERS.becky.phone))!;
+    const [row] = await table(stack).select(`reminders?select=appointment_id,appointment_starts_at,due_at&id=eq.${call.id}`);
+    await database.call("reminders_schedule");
+    const connection = new Client({ connectionString: "postgres://postgres:postgres@127.0.0.1:54482/postgres" });
+    await connection.connect();
+    try {
+      await connection.query("insert into reminders (appointment_id, customer_id, channel, appointment_starts_at, due_at) values ($1, $2, 'sms', $3, now()) on conflict do nothing", [row?.["appointment_id"], call.customer_id, row?.["appointment_starts_at"]]);
+    } finally {
+      await connection.end();
+    }
+    expect(await reminderFor(CUSTOMERS.becky.phone, "sms")).toMatchObject({ status: "pending" });
+    await finishCall("customer_died");
+    expect(await reminderFor(CUSTOMERS.becky.phone, "sms")).toMatchObject({ status: "skipped", reason: "customer_died" });
+    expect(await reminderFor(CUSTOMERS.tara.phone)).toMatchObject({ status: "calling" });
   });
 
   it("doesn't call again about a visit the customer has just moved, even to a time that's due for a reminder", async () => {

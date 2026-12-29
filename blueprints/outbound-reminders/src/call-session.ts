@@ -40,6 +40,7 @@
 import { twiMLRequestFromForm } from "twilio-agent-connect";
 
 import { createVoiceRuntime, VOICE_ACTION_PATH, VOICE_SOCKET_PATH, type VoiceRuntime } from "./agent-connect";
+import { condolences, saysCustomerDied } from "./bereavement";
 import { spokenNumber } from "./call-back";
 import { checkCallToken, createCallToken, digestOf, TOKEN_LIFETIME_MILLISECONDS, type IssuedToken } from "./call-token";
 import { isRefusal, type Database } from "./database";
@@ -131,6 +132,8 @@ type LiveCall = {
   isOptedOut: boolean;
   /** A request to stop is being saved, or its goodbye is being said. */
   isOptingOut: boolean;
+  /** Someone said that the customer has died. The call says it's sorry once, and then ends. */
+  isMourning: boolean;
   ending: boolean;
   /** The goodbye being said is for a silent line. An answer brings the call back, once. */
   isLeavingSilence: boolean;
@@ -176,7 +179,7 @@ const toolsFor = (database: Database, visit: Visit): VisitTools => ({
   },
 });
 
-export const createCallSession = (bindings: Readonly<Record<string, unknown>>, options: { database: Database | null; model: IntentModel; closing?: ClosingPace; /** For a script that answers at once: takes the opening as heard. */ isOpeningHeard?: boolean; /** Keeps a number whose request to stop couldn't be saved, to try again after the call. */ keepOptOut?: (phone: string) => Promise<void> }) => {
+export const createCallSession = (bindings: Readonly<Record<string, unknown>>, options: { database: Database | null; model: IntentModel; closing?: ClosingPace; /** For a script that answers at once: takes the opening as heard. */ isOpeningHeard?: boolean; /** Keeps a number whose request to stop couldn't be saved, to try again after the call. */ keepOptOut?: (phone: string) => Promise<void>; /** The same, for a record that the customer has died. */ keepDeath?: (call: { reminderId: string; callSid: string }) => Promise<void> }) => {
   const { database, model, closing = closingPace } = options;
   let call: LiveCall | null = null;
   let failedTokenChecks = 0;
@@ -235,7 +238,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     close();
   };
 
-  const recordOutcome = async (live: LiveCall, outcome: GateOutcome | "answered"): Promise<void> => {
+  const recordOutcome = async (live: LiveCall, outcome: GateOutcome | "answered" | "customer_died"): Promise<void> => {
     const answer = await database!.call<string>("reminder_call_outcome", { p_reminder_id: live.reminderId, p_call_sid: live.callSid, p_outcome: outcome });
     log({ event: "voice.reminder_outcome", call_sid: live.callSid, outcome, answer });
   };
@@ -268,6 +271,8 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
   };
 
   const optOut = async (live: LiveCall): Promise<void> => {
+    // The condolences go on, and the request is saved behind them.
+    if (live.isMourning) return void saveOptOut(live);
     // Said twice, it's still one request. The first one's goodbye goes on.
     if (live.isOptingOut) return;
     live.isOptingOut = true;
@@ -278,9 +283,40 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     clearTimeout(live.silenceTimer);
     clearTimeout(live.closingTimer);
     const isSaved = await saveOptOut(live);
+    if (live.isMourning) return;
     // After a failure, asking again tries again.
     live.isOptingOut = isSaved;
     endCall(live, isSaved ? spokenOptOutReply(live.businessName) : optOutFailedReply(live.callBackNumber), isSaved ? "opted_out" : "failed");
+  };
+
+  /** Records that the customer has died, and tries again after the call if the database can't take it. */
+  const saveDeath = async (live: LiveCall): Promise<boolean> => {
+    for (let tries = 0; tries < OPT_OUT_TRIES; tries += 1) {
+      try {
+        await Promise.race([
+          recordOutcome(live, "customer_died"),
+          new Promise<never>((_, reject) => live.timers.push(setTimeout(() => reject(new Error("too slow")), OPT_OUT_TRY_MILLISECONDS))),
+        ]);
+        return true;
+      } catch (error) {
+        log({ event: "voice.records_failed", call_sid: live.callSid, error: errorCode(error) });
+      }
+    }
+    if (!options.keepDeath) return false;
+    return options.keepDeath({ reminderId: live.reminderId, callSid: live.callSid }).then(() => true, () => false);
+  };
+
+  /** Ends the call after someone says that the customer has died, whatever it was doing. */
+  const mourn = async (live: LiveCall): Promise<void> => {
+    if (live.isMourning) return;
+    live.isMourning = true;
+    live.isLeavingSilence = false;
+    live.outcomeAtClose = null;
+    // The line stays open while this is recorded.
+    live.ending = true;
+    clearTimeout(live.silenceTimer);
+    clearTimeout(live.closingTimer);
+    endCall(live, condolences(live.callBackNumber, await saveDeath(live)), "customer_died");
   };
 
   /** Asks again when nobody has spoken, then says goodbye. */
@@ -502,6 +538,8 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       live.talkingSinceMilliseconds = null;
     }
     live.unfinishedWords = message.last === false ? message.voicePrompt : "";
+    const hasDied = message.last !== false && saysCustomerDied(message.voicePrompt, live.customerName, live.conversation !== null);
+    if (hasDied) void mourn(live);
     // Someone is talking, so the call waits for the rest. A slow answer still counts from when it began.
     if (live.busy === "no") listen(live, ANSWER_WAIT_MILLISECONDS);
     else if (live.busy === "yes" && message.last !== false && !live.ending && !isSpokenOptOut(message.voicePrompt) && Date.now() - live.busySinceMilliseconds > SLOW_ANSWER_MILLISECONDS) {
@@ -516,6 +554,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     live.ending = true;
     for (const timer of [...live.timers, live.silenceTimer, live.closingTimer]) clearTimeout(timer);
     storeOutcomeAtClose(live);
+    if (saysCustomerDied(live.unfinishedWords, live.customerName, live.conversation !== null)) void saveDeath(live);
     // They may hang up on their last word, before it's reported as finished.
     if (isSpokenOptOut(live.unfinishedWords)) void saveOptOut(live);
     log({ event: "voice.call_ended", call_sid: live.callSid });
@@ -539,7 +578,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     const live: LiveCall = {
       callSid, reminderId, customerPhone, customerName: target.full_name, businessName: target.business_name, callBackNumber, runtime,
       token: null, socket: null, gate: initialIdentityGate, conversation: null, openedAtMilliseconds: 0, lastLine: null, question: "", lineEndsAtMilliseconds: 0,
-      onReport: null, silences: 0, silenceTimer: undefined, busy: "no", busySinceMilliseconds: 0, talkingSinceMilliseconds: null, beganAtMilliseconds: null, isHeld: false, unfinishedWords: "", isOptedOut: false, isOptingOut: false, ending: false, isLeavingSilence: false, hasComeBack: false, isReturning: false, outcomeAtClose: null, closingTimer: undefined, closesAtMilliseconds: 0, closesByMilliseconds: 0, timers: [],
+      onReport: null, silences: 0, silenceTimer: undefined, busy: "no", busySinceMilliseconds: 0, talkingSinceMilliseconds: null, beganAtMilliseconds: null, isHeld: false, unfinishedWords: "", isOptedOut: false, isOptingOut: false, isMourning: false, ending: false, isLeavingSilence: false, hasComeBack: false, isReturning: false, outcomeAtClose: null, closingTimer: undefined, closesAtMilliseconds: 0, closesByMilliseconds: 0, timers: [],
     };
     registerHandlers(live);
     live.timers.push(

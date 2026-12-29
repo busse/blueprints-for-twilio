@@ -36,7 +36,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 [docs/architecture.md](docs/architecture.md) draws the call and marks where each rule is enforced.
 
-## The pattern in 678 lines
+## The pattern in 740 lines
 
 Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
 
@@ -44,14 +44,15 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 249–462 | What the call does with a request to stop, with silence, and with one answer, in that order: a stop counts until the line closes, silence is asked about twice, and an answer goes to the identity check, then the visit question until the time is heard, then rescheduling |
+| 3 | `src/call-session.ts` | 252–498 | What the call does with a request to stop, with news that the customer has died, with silence, and with one answer, in that order: a stop counts until the line closes, silence is asked about twice, and an answer goes to the identity check, then the visit question until the time is heard, then rescheduling |
 | 4 | `src/opt-out.ts` | 31–91 | The spoken phrases that opt a number out with no model |
 | 5 | `src/identity-check.ts` | 243–331 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code, drop a "Hello?" said over the opening, and take no answer before the name |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
 | 7 | `src/heard.ts` | 52–82 | `whatWasHeard` and `hasHeard`, which work out how much of a line the customer had heard when they answered |
 | 8 | `src/rescheduling.ts` | 463–603 | `meantTime`, `answerToOffer`, and `rescheduleTurn`, one turn after the visit question: a choice read in code and booked only if they heard that time, a time read back when the answer is unsure, and tools bound to that visit |
+| 9 | `src/bereavement.ts` | 13–41 | `saysCustomerDied`, which hears that the customer has died with no model |
 
-That's 678 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+That's 740 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
 ## Design decisions
 
@@ -86,6 +87,8 @@ The greeting asks for the customer by name and names no visit, date, or engineer
 Most people say "Hello?" as they pick up, which is while the opening plays. By default, any speech stops a Conversation Relay greeting. So this one can't be interrupted, and a "Hello?" over it is dropped. Twilio also drops what's said over such a line unless it's told not to, so the call asks for it (`reportInputDuringAgentSpeech`), because it may be "stop calling me". Nothing said before the opening asks for the customer counts as an answer, even "Hi, this is Becky", because Twilio can take a voicemail greeting for a person. A greeting that asks for a message gets the voicemail line, with no name in it. The tradeoff is that someone who says "wrong number" in the first seconds has to say it again.
 
 "What?" and "I can't hear you" get the question again, up to four times. When the answers don't settle who it is, the goodbye says so. It doesn't treat the customer as someone else. Only a wrong number ends the tries. After "she's not here", a later try may reach the customer.
+
+When someone says that the customer has died, the call says "I'm very sorry for your loss", gives your number, and ends, at any point in the call. `src/bereavement.ts` reads it with no model. The attempt's outcome becomes `customer_died`, even after a yes, and the reminder is skipped with that reason. No other outcome says this truthfully: `wrong_person` would tell staff that the number is wrong. The visit stays booked, and the customer's other visits still need a person.
 
 "Are you a real person?" gets a plain answer that it's an automated assistant, and then the question that was open.
 
@@ -141,7 +144,7 @@ The alternative was Visitline's design, where the call signs in as the business'
 
 ### Real calls stay off until a setting turns them on
 
-`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. One of those values is `CALL_BACK_NUMBER`, because this Worker can't answer a call and twelve of its messages ask for one. If the switch is on and that number is missing or malformed, each cron run logs `voice.calls_off`. The deployable `wrangler.toml` sets `OUTBOUND_CALLS_ENABLED` to `false`.
+`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. One of those values is `CALL_BACK_NUMBER`, because this Worker can't answer a call and thirteen of its messages ask for one. If the switch is on and that number is missing or malformed, each cron run logs `voice.calls_off`. The deployable `wrangler.toml` sets `OUTBOUND_CALLS_ENABLED` to `false`.
 
 The alternative was to call whenever credentials are present. We didn't choose it because a developer who deploys to try the inbound path shouldn't find the cron calling the seed's customers. The tradeoff is one more setting to remember. The README says exactly what turning it on does and costs.
 

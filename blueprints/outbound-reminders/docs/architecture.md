@@ -14,6 +14,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 | Call object | `src/call-session.ts` | One Durable Object per call: the database's check, the greeting, the identity check, then rescheduling, over a Twilio Conversation Relay socket |
 | Identity check | `src/identity-check.ts` | Reads each answer to "Is this...?" in code |
 | Opt-outs | `src/opt-out.ts` | Spoken and texted requests to stop, read in code. `handleTextOptOut` is tested, and the blueprint has no inbound text route to call it. Adding one is left to you, with your own carrier registration. |
+| A customer who has died | `src/bereavement.ts` | Hears it in code, at any point in the call, and holds the line the call ends with |
 | What was heard | `src/heard.ts` | Works out how much of a line the customer had heard when they answered, from Conversation Relay's interrupt message or the time that passed |
 | Rescheduling | `src/rescheduling.ts` | Confirms, or offers open times and rebooks, with tools bound to the call's visit |
 | Database | `supabase/migrations/` | Every contact rule, the release, the call's records, open times, and rebooking |
@@ -62,6 +63,7 @@ sequenceDiagram
 | Calls off until turned on | `voicePortOf`, `OUTBOUND_CALLS_ENABLED`, and `CALL_BACK_NUMBER` | `test/units.test.ts` |
 | Identity before any detail | The greeting from `outboundOpening`, `identityStep` in code, and `reminder_visit` refusing before the yes is recorded | `test/call.test.ts`, `test/units.test.ts` |
 | Stop with no model | `isSpokenOptOut`, read from the socket before anything else reads the message, until the line closes. If the database is down, the call's object keeps the number and tries every minute. `handleTextOptOut` does the same for a text, once you add an inbound text route that calls it. | `test/call.test.ts`, `test/claim.test.ts`, `test/session.test.ts`, `test/units.test.ts` |
+| No more calls about the visit when the customer has died | `saysCustomerDied`, read from the socket until the line closes, and `reminder_after_attempt` and `reminders_schedule`. If the database is down, the call's object keeps the record and tries every minute. | `test/call.test.ts`, `test/claim.test.ts`, `test/session.test.ts`, `test/units.test.ts` |
 | No line ends in silence | The timer in `src/call-session.ts`, which asks twice and then says goodbye | `test/session.test.ts` |
 | Rebook only to an open time | `appointment_reschedule` checking `open_times` | `test/call.test.ts` |
 | Book at once only a time the customer heard | `whatWasHeard`, and `meantTime` in `src/rescheduling.ts` | `test/call.test.ts`, `test/units.test.ts` |

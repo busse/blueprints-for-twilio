@@ -4,7 +4,7 @@ This file lists the versions of this blueprint, newest first, and what each one 
 
 ## 0.4.0, December 29, 2026
 
-**What to do:** apply `supabase/migrations/20261229230001_wrong_number_is_final.sql`, which stops the tries after a wrong number, also for one that already waits for another try. If you copied the code, take `src/heard.ts` too, pass `rescheduleTurn` its new last argument, and take the four new settings in `handleAnsweredCall`.
+**What to do:** apply `supabase/migrations/20261229230001_wrong_number_is_final.sql`, which stops the tries after a wrong number, also for one that already waits for another try. Then apply `20261229230002_customer_died.sql`, and have someone look for reminders with the reason `customer_died`. If you copied the code, take `src/heard.ts` too, pass `rescheduleTurn` its new last argument, and take the four new settings in `handleAnsweredCall`.
 
 - The call books a time at once only if the customer had heard it. "The second one", said over the start of the list, used to book a time they never heard. The call now reads that time back and asks.
 - When a time has been taken, a number said over the apology means the list the customer heard. It used to pick from the new list. If their time is the one that's gone, the call offers the new list again.
@@ -15,6 +15,7 @@ This file lists the versions of this blueprint, newest first, and what each one 
 - "Stop calling me" counts until the line closes, including over the opening and a goodbye. Many more ways to say it count, such as "please don't call anymore", "I don't want these calls" and a plain "stop". If it can't be saved, the call says so, and the call's object tries every minute until it is.
 - Nothing said before the opening asks for the customer counts as an answer. "Yeah" used to, and so did "Hi, this is Becky" from a voicemail greeting. A greeting that asks for a message now gets the voicemail line.
 - After "wrong number", the reminder isn't tried again. It used to be, up to twice. "No" or "she's not here" still leaves a try.
+- When someone says that the customer has died, such as "She passed away", the call says it's sorry and ends, and no more reminders go out for that visit. It used to ask "Is this Becky Turner?" again and call back later. The customer's other visits still need a person.
 - "Yes, but I'm busy right now" and "This is Becky, I'm out at the moment" are the customer. Words such as "busy" and "out" used to make them someone else.
 - "Are you a real person?" gets a plain answer that it's an automated assistant, and the open question again. It used to end the call.
 - Someone who answers over the goodbye to a silent line brings the call back, once.
@@ -39,7 +40,8 @@ If you copied the code, these also changed:
 - `src/call-session.ts` sends each line and the `end` message on the socket itself, in place of the SDK's `sendStreamingResponse`.
 - `classifyIdentityAnswer` returns `someone_else` or `wrong_number` in place of `no`. Only a wrong number is stored as `wrong_person`. Someone else is stored as `unconfirmed`.
 - `IdentityGate` has two new optional fields, `repeats` and `earlyYeses`, and the identity check can end a call as `voicemail`.
-- The Durable Object class has an `alarm` method, which saves a request to stop that the database couldn't take. `createCallSession` takes a `keepOptOut` option for it.
+- The Durable Object class has an `alarm` method, which saves a request to stop, or a record that the customer has died, that the database couldn't take. `createCallSession` takes the options `keepOptOut` and `keepDeath` for it.
+- `reminder_call_outcome` takes a new outcome, `customer_died`, which replaces an earlier one. If your code lists the outcomes, add it.
 - `TurnResult` can end with a new reason, `no_answer`.
 - `axios`, which the Agent Connect SDK already installs, is a development dependency for the new tests.
 - `ConversationState` has three new optional fields: `heardTimes`, `earlier`, and `cutShort`.

@@ -281,6 +281,28 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     expect((await records()).placedCalls).toHaveLength(before);
   });
 
+  it("says it's sorry when someone says the customer has died, and keeps the record until the database takes it", async () => {
+    for (const isDown of [false, true]) {
+      const call = (await placeReminderCalls()).get(CUSTOMERS.becky.phone)!;
+      const relay = await openRelay(call, (await answer(call)).twiml);
+      if (isDown) failingFunction = "reminder_call_outcome";
+      try {
+        const result = await relay.say("She passed away.");
+        expect(result).toEqual({ reply: "I'm very sorry for your loss. We won't call again about this visit. You can reach us at 5 5 5, 5 5 5, 0 1 0 8. Goodbye.", ended: true });
+        relay.close();
+        if (isDown) {
+          await pause(1_000);
+          expect((await attemptOf(call.reminderId))?.["outcome"]).toBeNull();
+        }
+      } finally {
+        failingFunction = null;
+      }
+      for (let waited = 0; waited < 5_000 && (await attemptOf(call.reminderId))?.["outcome"] === null; waited += 100) await pause(100);
+      expect(await attemptOf(call.reminderId)).toEqual({ outcome: "customer_died", call_sid: call.callSid });
+      expect(await reminderOf(call.reminderId)).toEqual({ status: "skipped", reason: "customer_died" });
+    }
+  });
+
   it("asks the customer to call when a turn fails, and doesn't promise that a person will", async () => {
     const call = (await placeReminderCalls()).get(CUSTOMERS.becky.phone)!;
     const relay = await openRelay(call, (await answer(call)).twiml);

@@ -19,6 +19,7 @@ import {
 } from "../src/identity-check";
 import type { Database } from "../src/database";
 import { heardInFull, isReportAbout, mayHaveCutOff, whatWasHeard, type SaidLine } from "../src/heard";
+import { saysCustomerDied } from "../src/bereavement";
 import { isSpokenOptOut, isTextOptOut } from "../src/opt-out";
 import { callsWaitForCallBackNumber, createTwilioVoicePort, outboundCallForm, voicePortOf } from "../src/ports";
 import { runReminderJob, type ReleasedReminder } from "../src/reminder-job";
@@ -165,6 +166,21 @@ describe("opt-outs read in code", () => {
     expect(["STOP", "stop.", " Unsubscribe ", "CANCEL", "optout"].every(isTextOptOut)).toBe(true);
     expect(["cancel my visit", "stop by tomorrow", "yes"].some(isTextOptOut)).toBe(false);
   });
+});
+
+describe("someone says that the customer has died", () => {
+  const says = (text: string, isConfirmed = false) => saysCustomerDied(text, CONTEXT.customerName, isConfirmed);
+  it.each([
+    "She passed away", "He's dead", "Becky died last month", "She's no longer with us", "We lost her in March", "She has died", "Becky Turner is deceased", "No, she passed away two years ago", "She's not with us anymore",
+    "We lost Becky", "She past away", "She died in a car accident", "This is her husband. She died.", "She was my wife, she died", "She isn't alive anymore", "She died, stop calling", "I lost her last year", "No. She passed.",
+  ])("hears it, at the name and later: %s", (text) => expect([says(text), says(text, true)]).toEqual([true, true]));
+  it.each(["My wife died", "My mother passed away in May", "She's my late wife's sister, my late wife was Becky"])("hears it only before anyone confirmed the name: %s", (text) => expect(says(text)).toBe(true));
+  it.each(["My husband passed away", "My husband did that. He died last year."])("knows it's about another person once the customer has confirmed: %s", (text) => expect(says(text, true)).toBe(false));
+  it.each([
+    "My phone died", "The battery is dead", "My phone's dead", "Becky's phone died", "Her phone is dead", "The line went dead", "The boiler died", "My dog died", "My dog was old. He died.", "She's dead tired", "She died laughing",
+    "He's dead serious", "She passed on the message", "She passed the phone to me", "Did she die?", "Is she dead?", "She's dead?", "She's not dead", "She almost died", "I thought she died", "We lost her number", "I lost her", "We lost him on the line",
+    "She's gone", "She moved away", "She said the battery died", "This is Becky, my husband passed away",
+  ])("doesn't hear it in: %s", (text) => expect([says(text), says(text, true)]).toEqual([false, false]));
 });
 
 describe("the Twilio Calls adapter", () => {

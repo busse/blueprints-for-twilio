@@ -171,7 +171,7 @@ const PICKUP_FILLER = new Set([
   "may", "i", "ask", "the", "that",
 ]);
 
-const wordsOf = (text: string): string[] =>
+export const wordsOf = (text: string): string[] =>
   text
     .toLowerCase()
     .replace(/[’`]/g, "'")
@@ -189,7 +189,7 @@ export const isPickupGreeting = (text: string): boolean => {
 };
 
 /** Whether a message gives the customer's name as the speaker's own: "This is Becky", "I'm Becky". */
-const givesOwnName = (text: string, customerName: string): boolean => {
+export const givesOwnName = (text: string, customerName: string): boolean => {
   const names = `(?:${wordsOf(customerName).join("|")})`;
   const own = new RegExp(`\\b(?:this is|i'm|im|i am|it's|its|it's me|my name is|my name's)(?: ${names})+(?![\\w'])`);
   return own.test(wordsOf(text).join(" "));

@@ -799,6 +799,110 @@ describe("an answer over the goodbye to a silent line", () => {
   });
 });
 
+describe("someone says that the customer has died", () => {
+  const SORRY = "I'm very sorry for your loss. We won't call again about this visit. You can reach us at 5 5 5, 5 5 5, 0 1 0 8. Goodbye.";
+  const saidOnce = (phone: Phone) => phone.transcript().split("sorry for your loss").length - 1;
+
+  it("says it's sorry once at the name, and nothing about the visit", async () => {
+    const phone = await answerPhone();
+    await phone.hear();
+    await phone.say("She passed away.");
+    expect(phone.lastLine()).toBe(SORRY);
+    await phone.hear("sorry for your loss.");
+    await phone.say("She died last month.");
+    await expectPoliteEnd(phone);
+    expect(saidOnce(phone)).toBe(1);
+    expect(phone.lastLine()).toBe(SORRY);
+    expect(phone.outcomes()).toEqual(["customer_died"]);
+    expect(phone.did("reminder_visit")).toBe(0);
+  });
+
+  it("counts over the opening, and stops it", async () => {
+    const phone = await answerPhone();
+    await phone.wait(1_500);
+    await phone.say("Becky's dead.");
+    expect(phone.lastLine()).toBe(SORRY);
+    await expectPoliteEnd(phone);
+  });
+
+  it.each([["after the visit was read", confirmName], ["over the open times", askToMove]] as const)("counts %s, and changes nothing about the visit", async (_when, start) => {
+    const phone = await answerPhone();
+    await start(phone);
+    await phone.hear(phone.lastLine() === LIST ? "has three" : "calling to remind");
+    await phone.say("Becky died last month.");
+    expect(phone.lastLine()).toBe(SORRY);
+    await expectPoliteEnd(phone);
+    expect(phone.outcomes()).toEqual(["answered", "customer_died"]);
+    expect(phone.did("appointment_confirm") + phone.did("appointment_reschedule")).toBe(0);
+  });
+
+  it("replaces a goodbye to someone else, and one to a silent line", async () => {
+    const someone = await answerPhone();
+    await someone.hear();
+    await someone.say("She's not here.");
+    await someone.hear("sorry to bother you.");
+    await someone.say("She passed away.");
+    expect(someone.lastLine()).toBe(SORRY);
+    await expectPoliteEnd(someone);
+    const silent = await answerPhone();
+    while (!/can't hear/.test(silent.lastLine())) await silent.wait(500);
+    await silent.wait(1_000);
+    await silent.say("She passed away.");
+    expect(silent.lastLine()).toBe(SORRY);
+    await expectPoliteEnd(silent);
+    expect(silent.outcomes()).toEqual(["customer_died"]);
+  });
+
+  it("saves a request to stop as well, and still says only that it's sorry", async () => {
+    const together = await answerPhone();
+    await together.hear();
+    await together.say("She died, stop calling us.");
+    expect(together.lastLine()).toBe(SORRY);
+    expect(together.did("contact_opt_out_by_phone")).toBe(1);
+    await expectPoliteEnd(together);
+    const after = await answerPhone();
+    await after.hear();
+    await after.say("She passed away.");
+    await after.hear("sorry for your loss.");
+    await after.say("Please stop calling.");
+    await expectPoliteEnd(after);
+    expect(after.lastLine()).toBe(SORRY);
+    expect(after.did("contact_opt_out_by_phone")).toBe(1);
+  });
+
+  it("keeps the record when the database can't take it, and promises nothing when it can't be kept", async () => {
+    const kept: unknown[] = [];
+    const phone = await answerPhone({ refuse: ["reminder_call_outcome"], keepDeath: async (call) => void kept.push(call) });
+    await phone.hear();
+    await phone.say("She passed away.");
+    expect(phone.lastLine()).toBe(SORRY);
+    expect(kept).toEqual([{ reminderId: "00000000-0000-4000-8000-000000000001", callSid: `CA${"a".repeat(32)}` }]);
+    const lost = await answerPhone({ refuse: ["reminder_call_outcome"], keepDeath: async () => { throw new Error("no storage"); } });
+    await lost.hear();
+    await lost.say("She passed away.");
+    expect(lost.lastLine()).toBe("I'm very sorry for your loss. You can reach us at 5 5 5, 5 5 5, 0 1 0 8. Goodbye.");
+    await expectPoliteEnd(lost);
+  });
+
+  it("records it when they hang up on the last word", async () => {
+    const phone = await answerPhone();
+    await phone.hear();
+    phone.send({ type: "prompt", voicePrompt: "She passed away", lang: "en-US", last: false });
+    await phone.wait(100);
+    phone.hangUp();
+    await phone.wait(100);
+    expect(phone.outcomes()).toEqual(["customer_died"]);
+  });
+
+  it("goes on with the call when it's their phone that died", async () => {
+    const phone = await answerPhone();
+    await phone.hear();
+    await phone.say("Sorry, my phone died.");
+    expect(phone.lastLine()).toMatch(/Is this Becky Turner\?/);
+    expect(phone.outcomes()).toEqual([]);
+  });
+});
+
 describe("a request for no more calls", () => {
   const expectOptOut = async (phone: Phone) => {
     expect(phone.did("contact_opt_out_by_phone")).toBe(1);
