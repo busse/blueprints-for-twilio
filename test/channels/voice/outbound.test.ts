@@ -237,7 +237,7 @@ describe("a reminder call in the call session", () => {
     expect(lastReply(runtime!)).toContain("Does that time still work for you?");
     await say(runtime!, "That's still work time for me.");
     expect(setup.world.writes).toEqual([]);
-    expect(lastReply(runtime!)).toBe("Your inspection is on Wednesday, December 16th at 10 AM with Corin. Would you like me to confirm it?");
+    expect(lastReply(runtime!)).toBe("Please say yes or no. Your inspection is on Wednesday, December 16th at 10 AM with Corin. Would you like me to confirm it?");
     await say(runtime!, "It still works.");
     expect(setup.world.writes).toMatchObject([{ operation: "confirm" }]);
   });

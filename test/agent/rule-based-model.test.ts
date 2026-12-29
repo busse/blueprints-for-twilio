@@ -114,7 +114,9 @@ describe("earlier rules still hold", () => {
   it.each([
     ["Yes, Wednesday works.", { tool: "confirm_appointment", arguments: {} }],
     ["good morning, yes please confirm it", { tool: "confirm_appointment", arguments: {} }],
-    ["ok see you wednesday", { tool: "confirm_appointment", arguments: {} }],
+    ["Don't confirm it", { text: "Would you like to confirm your inspection, or move it to another time?" }],
+    ["I need to confirm with my wife", { text: "Would you like to confirm your inspection, or move it to another time?" }],
+    ["yes see you wednesday", { tool: "confirm_appointment", arguments: {} }],
     ["Please cancel, I can't do Saturday or any day", { tool: "file_proposal", arguments: { change: "cancel", request_summary: "Asked to cancel the inspection." } }],
     ["Can a person call me on friday?", { tool: "hand_off_to_person", arguments: { reason: "asked_for_person", summary: "Asked to talk to a person." } }],
     ["The second one, on Thursday.", { tool: "reschedule_appointment", arguments: { slot_id: "slot-2" } }],

@@ -61,8 +61,8 @@ export const asksToWait = (message: string): boolean =>
 const WORKS = "(?:works|will work|is fine|is good|is great|is perfect)(?: for (?:me|us))?";
 const YES_PHRASES = [
   "yes", "yeah", "yea", "yep", "yup", "ya", "y", "ok", "okay", "k", "sure", "sure thing", "absolutely", "definitely", "of course", "correct", "exactly", "right",
-  "that's right", "that's correct", "perfect", "great", "fine", "alright", "all right", "sounds good", "sounds great", "uh huh", "mm hmm", "mhm", "please do",
-  "go ahead", "go for it", "do it", "let's do it", "works for me", "works for us", "that'd be great", "that would be great", `(?:that|it|that time) ${WORKS}`,
+  "that's right", "that's correct", "perfect", "great", "fine", "alright", "all right", "sounds (?:good|great|perfect|fine)(?: to me)?", "uh huh", "mm hmm", "mhm", "please do",
+  "go ahead", "go for it", "do it", "let's do it", "works for me", "works for us", "(?:that'd|that would|that will) be (?:fine|good|great|perfect)", `(?:that|it|that time) ${WORKS}`,
 ];
 /** To "Should I book it?". "It still works" could mean the time that's booked now, so it isn't here. */
 const BOOK_IT_PHRASES = [
@@ -70,20 +70,24 @@ const BOOK_IT_PHRASES = [
 ];
 /** To "Does that time still work for you?" and "Would you like me to confirm it?". */
 const TIME_WORKS_PHRASES = [
-  ...YES_PHRASES, "works", `(?:(?:that|it|that time) )?still ${WORKS}`, "(?:that|it|that time) is still (?:fine|good)", "it does", "(?:i'll|we'll|i will|we will) be there", "see you then", "confirm", "confirm it", "please confirm", "please confirm it",
+  ...YES_PHRASES, "works", `(?:(?:that|it|that time) )?still ${WORKS}`, "(?:that|it|that time) is still (?:fine|good)", "it does", "all good", "(?:i'll|we'll|i will|we will) be there", "see you then",
 ];
 const NO_PHRASES = [
   "no", "nope", "nah", "not that one", "not that day", "not that time", "don't", "please don't", "don't book it", "that's wrong", "never mind", "nevermind",
   "i can't", "i can't do that", "i can't make it", "i can't make that", "that doesn't work", "that doesn't work for me", "that won't work", "that won't work for me", "it doesn't work", "it doesn't work for me",
 ];
 const POLITE = "(?:please|sorry|thanks|thank you|ma'am|sir)";
+const OPENERS = "(?:(?:um|uh|oh|well|hi|hello|hey|good (?:morning|afternoon)) )*";
 const wholePhrases = (phrases: readonly string[]): RegExp => {
   // The longest first, so "that works for me" isn't read as "that works" and two words left over.
   const phrase = `(?:${[...phrases].sort((left, right) => right.length - left.length).join("|")})`;
-  return new RegExp(`^(?:(?:um|uh|oh|well) )*${phrase}(?: ${POLITE}| (?:and )?${phrase})*$`);
+  return new RegExp(`^${OPENERS}${phrase}(?: ${POLITE}| (?:and )?${phrase})*$`);
 };
 const BOOK_IT = wholePhrases(BOOK_IT_PHRASES);
-const TIME_WORKS = wholePhrases(TIME_WORKS_PHRASES);
+/** "Confirm", "please confirm it", "I'd like to confirm my inspection". */
+const CONFIRM_REQUEST =
+  "(?:(?:actually|then) )?(?:(?:(?:can|could|would) you|(?:can|could) i|i'd like to|i would like to|i want to|i just want to|we'd like to|let's|i) )?(?:(?:please|just) )*confirm(?: (?:it|that|this|mine|(?:my|our|the|that) (?:time|(?:inspection|appointment|visit)(?: time)?)))?(?: for (?:me|us))?";
+const TIME_WORKS = wholePhrases([...TIME_WORKS_PHRASES, CONFIRM_REQUEST]);
 const NO = wholePhrases(NO_PHRASES);
 
 /** The words of an answer, with short forms written out and a thumbs up as a yes. */
@@ -94,13 +98,48 @@ const answerWords = (message: string): string =>
     .replace(/\b(that|it)(?:'s|s)(?= (?:still )?(?:fine|good|great|perfect)\b)/g, "$1 is")
     .replace(/\b(that|it)'?ll\b/g, "$1 will");
 
-const isAll = (phrases: RegExp, message: string): boolean => !message.includes("?") && phrases.test(answerWords(message));
+/** "Yeah right" can mean no. */
+const DOUBTFUL = /^(?:yeah|yea|sure) right$/;
+
+const isAll = (phrases: RegExp, message: string): boolean => {
+  const words = answerWords(message);
+  return !message.includes("?") && !DOUBTFUL.test(words) && phrases.test(words);
+};
 
 /** Whether the whole message is a yes to "Should I book it?". */
 export const saysBookIt = (message: string): boolean => isAll(BOOK_IT, message);
 
 /** Whether the whole message is a yes to "Does that time still work for you?" or "Would you like me to confirm it?". */
 export const saysTimeWorks = (message: string): boolean => isAll(TIME_WORKS, message);
+
+/** Whether the whole message asks to confirm the visit, with nothing else but a plain yes around it. "Don't confirm it" doesn't. */
+export const asksToConfirm = (message: string): boolean => {
+  const words = answerWords(message);
+  return /\bconfirm\b/.test(words) && TIME_WORKS.test(words);
+};
+
+const OPENING_YES = new RegExp(`^${OPENERS}(?:yes|yessir|yep|yup|yeah|yea|sure|absolutely)\\b`);
+const NO_OR_CONTRAST = /\b(?:no|nope|nah|not|never|cannot|cant|dont|wont|but|however|except|wait|actually|unless|if)\b|n't\b/;
+const WANTS_CHANGE = /\b(?:mov(?:e|ed|ing)|chang(?:e|ed|ing)|cancel\w*|reschedul\w*|switch\w*|postpone\w*|later|earlier|sooner|another|different|instead)\b/;
+const SUBJECT = "(?:you|i|we|he|she|they|it|that|this|there|the|my|our|someone|anyone)";
+const ASKS_SOMETHING = new RegExp(`\\b(?:what|what's|whats|when|when's|where|where's|who|who's|why|how|how's|which)\\b|(?:^|\\b(?:and|so|also) )(?:can|could|would|will|do|does|did|is|are|am|should|may) ${SUBJECT}\\b`);
+
+/**
+ * Whether the message lets the model confirm the visit. This is wider than a
+ * yes to "Should I book it?", because the visit is already booked, so a
+ * mistake costs less. "Yes, we'll be home" does. Without an opening yes, the
+ * whole message must be a plain yes or a plain request to confirm. The turn
+ * also checks that it names no other day or time (namesOtherTime).
+ */
+export const agreesToVisit = (message: string): boolean => {
+  if (asksToConfirm(message) || saysTimeWorks(message)) return true;
+  const words = answerWords(message);
+  if (message.includes("?") || DOUBTFUL.test(words) || !OPENING_YES.test(words)) return false;
+  if (NO_OR_CONTRAST.test(words) || WANTS_CHANGE.test(words)) return false;
+  const clauses = message.split(/[.,;:!\n]+/).map(answerWords).filter(Boolean);
+  // "Yes, confirm it with my wife first" has more than a plain request to confirm.
+  return clauses.every((clause) => !ASKS_SOMETHING.test(clause.replace(OPENING_YES, "").trim()) && (!/\bconfirm/.test(clause) || TIME_WORKS.test(clause)));
+};
 
 /** What follows a yes that opens the message: "Thursday" in "Yes, Thursday". Null when it doesn't open with one, or nothing follows. */
 export const afterYes = (message: string): string | null => /^\s*(?:yes|yeah|yea|yep|yup|ok|okay|sure|right|correct)\b[\s,.]*(\S.*)$/is.exec(message)?.[1] ?? null;

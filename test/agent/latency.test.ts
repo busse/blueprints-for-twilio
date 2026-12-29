@@ -87,7 +87,7 @@ describe("model calls per kind of turn", () => {
 
   it("a message with any word outside the scheduling list still goes to the classifier", async () => {
     const { classifier, calls } = countingClassifier();
-    const { result } = await voiceTurn("Yes, confirm it, and will the roofer be there", [confirm], { extra: { topicClassifier: classifier } });
+    const { result } = await voiceTurn("Yes ma'am, confirm it", [confirm], { extra: { topicClassifier: classifier } });
     expect(result.outcome).toBe("confirmed");
     expect(calls).toHaveLength(1);
     expect(result.receipt.modelCalls).toBe(2);

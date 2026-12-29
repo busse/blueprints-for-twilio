@@ -48,6 +48,8 @@ import {
 import {
   asksAboutOwnTime,
   afterYes,
+  agreesToVisit,
+  asksToConfirm,
   asksToWait,
   asksWhetherTimeStillWorks,
   invitesNothingElse,
@@ -65,7 +67,7 @@ import {
   weekendDayWords,
 } from "./plain-intents";
 import { screenClaims, type ClaimScreen } from "./reply-claims";
-import { choosesPlainly, readPlainChoice, saysNo } from "./requested-time";
+import { choosesPlainly, readPlainChoice, saysNo, namesOtherTime } from "./requested-time";
 import { resolveSlotChoice } from "./slot-choice";
 import { isoDate, weekdayOf } from "./dates";
 import { localDateTime, type LocalDate } from "../domain/time";
@@ -690,6 +692,9 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     /** The last thing said was a question about the booked time, such as a reminder call's. A yes answers that, whatever is on offer. */
     const askedWhetherTimeWorks =
       lastEntry?.from === "assistant" && (lastEntry.toolCalls ?? []).length === 0 && asksWhetherTimeStillWorks(lastEntry.text, currentWhen);
+    /** Whether "Yes, we'll be home" can answer a question about the visit. "Yeah, I'm calling about my inspection" doesn't. A text's state holds no replies, so there it may. */
+    const mayAnswerAboutVisit =
+      askedWhetherTimeWorks || (lastEntry === undefined ? input.channel === "sms" : lastEntry.from === "assistant" && /\bconfirm\b[^.?!]*\?$/i.test(lastEntry.text.trim()));
     /** The offered time the last reply asked about. */
     const askedSlot = askedWhetherTimeWorks ? null : (offered.find((slot) => slot.startsAt === state.asked) ?? null);
     const completedSoFar = state.appointmentId === context.appointment.id ? (state.completedActions ?? []) : [];
@@ -721,7 +726,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       accumulator.flags.add("choice_read_back");
       const when = formatWhen(slot.startsAt, zone);
       return noAction({
-        reply: unclearTurnsInRow > 1 ? MESSAGES.readBackPlainly(when) : MESSAGES.readBack(when),
+        reply: unclearTurnsInRow > 0 ? MESSAGES.readBackPlainly(when) : MESSAGES.readBack(when),
         outcome: "clarifying",
         actions: [{ kind: "times_asked", slots: [slot] }],
         offeredSlots: offered,
@@ -801,7 +806,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     // turn states the time from the database and offers to confirm it. While
     // open times or a read-back wait for an answer, it asks that question
     // again, so a yes always answers the last question.
-    const ownTimeAnswer = () => {
+    const ownTimeAnswer = (askedToConfirm = false) => {
       const bookedNow = MESSAGES.bookedNow(currentWhen, activeContext.appointment.adjusterName);
       if (askedSlot) {
         return noAction({
@@ -813,7 +818,18 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           unclearTurnsInRow: state.unclearTurnsInRow,
         });
       }
-      if (timesOnOffer) return listAgain(`${bookedNow} `);
+      if (timesOnOffer && !askedWhetherTimeWorks) return listAgain(`${bookedNow} `);
+      if (askedToConfirm && activeContext.appointment.status !== "confirmed") {
+        // The second time in a row, the question asks for a yes or a no. A text's state holds no replies, so there the count tells.
+        const isSecond = askedWhetherTimeWorks || state.unclearTurnsInRow > 0;
+        const ask = isSecond ? MESSAGES.offerToConfirmPlainly : MESSAGES.offerToConfirm;
+        return noAction({
+          reply: ask(currentWhen, activeContext.appointment.adjusterName),
+          outcome: "clarifying",
+          offeredSlots: offered,
+          unclearTurnsInRow: Math.max(state.unclearTurnsInRow, 1),
+        });
+      }
       return noAction({
         reply:
           activeContext.appointment.status === "confirmed"
@@ -1263,18 +1279,19 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       // A message that only asks can't confirm. The model called the tool
       // for one on a real call, so the code answers the question instead.
       const wantsToConfirm = output.toolCalls.some((toolCall) => toolCall.name === "confirm_appointment");
-      if (onlyAsks(input.message) && wantsToConfirm) return ownTimeAnswer();
-      // The model's reading isn't enough to confirm. The message must be a plain
-      // yes, or ask for it, as "Yes, confirm it" does. After "Would you like me
-      // to ask a supervisor?", or with times on offer, a yes answers that.
-      if (wantsToConfirm && injectionSignals.length === 0 && !/\bconfirm/i.test(input.message)) {
-        const saysYes = saysTimeWorks(input.message);
+      if (onlyAsks(input.message) && wantsToConfirm) return ownTimeAnswer(askedWhetherTimeWorks);
+      // The model's reading isn't enough to confirm. The message must open with
+      // a clear yes to a question about the visit, or all of it must be a plain yes or a plain request to
+      // confirm. After "Would you like me to ask a supervisor?", or with times
+      // on offer, a yes answers that.
+      if (wantsToConfirm && injectionSignals.length === 0 && !asksToConfirm(input.message)) {
+        const saysYes = (saysTimeWorks(input.message) || (mayAnswerAboutVisit && agreesToVisit(input.message))) && !namesOtherTime(input.message, activeContext.appointment.startsAt, zone, now);
         if (saysYes && lastEntry?.from === "assistant" && lastEntry.text.endsWith(SUPERVISOR_QUESTION)) {
           return noAction({ reply: MESSAGES.whichTimeForSupervisor, outcome: "clarifying", offeredSlots: offered });
         }
-        if (saysYes && timesOnOffer) return listAgain();
+        if (saysYes && timesOnOffer && !askedWhetherTimeWorks) return listAgain();
         // A no to the open times is refused by the executor (tools.ts, rule 10).
-        if (!saysYes && !(timesOnOffer && saysNo(input.message))) return ownTimeAnswer();
+        if (!saysYes && !(timesOnOffer && saysNo(input.message))) return ownTimeAnswer(true);
       }
 
       // A short spoken "One moment." while the tools run. Only once, only

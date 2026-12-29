@@ -200,8 +200,8 @@ describe("a plain yes after the question about a supervisor", () => {
     expect(world.writes).toEqual([]);
   });
 
-  it("still confirms when the person asks for that", async () => {
-    const { world } = await run({ message: "No, keep my time and confirm it", steps: [{ toolCalls: [CONFIRM] }], state: { transcript: [{ from: "assistant", text: asked }] } });
+  it("still confirms when that's all the person asks for", async () => {
+    const { world } = await run({ message: "Yes, please confirm my inspection", steps: [{ toolCalls: [CONFIRM] }], state: { transcript: [{ from: "assistant", text: asked }] } });
     expect(world.writes).toMatchObject([{ operation: "confirm" }]);
   });
 });
@@ -254,7 +254,7 @@ describe.each(["sms", "voice"] as const)("what a model's own reply may claim, on
 it("says nothing of the model's on a call when an answer to a read-back is neither a yes nor a no", async () => {
   const { result, streamed } = await run({ message: "Hmm, well", channel: "voice", offered: [THURSDAY_NINE, FRIDAY_NINE], state: { asked: FRIDAY_NINE }, steps: [{ text: "Could you tell me more?" }] });
   expect(streamed).toEqual([]);
-  expect(result.reply).toBe("That's Friday, December 18 at 9:00am. Should I book it?");
+  expect(result.reply).toBe("Please say yes or no. For Friday, December 18 at 9:00am: should I book it?");
 });
 
 it.each(["sms", "voice"] as const)("leaves the visit as it is after a no to every open time, though the model confirms it, on %s", async (channel) => {

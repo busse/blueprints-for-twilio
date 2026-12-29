@@ -21,6 +21,7 @@
 import { addCalendarDays, type LocalDate } from "../domain/time";
 import { detectTopics } from "./guardrail";
 import type { LanguageModel, ModelRequest, ModelResponse } from "./model";
+import { agreesToVisit } from "./plain-intents";
 import { CLASSIFIER_INSTRUCTIONS } from "./topic-classifier";
 
 export const RULE_BASED_MODEL_NAME = "rule-based-model";
@@ -40,6 +41,7 @@ type Reply = { text: string } | { tool: string; arguments: Record<string, unknow
 
 const SLOT_WORDS: Record<string, string> = { "1": "slot-1", "2": "slot-2", "3": "slot-3", first: "slot-1", second: "slot-2", third: "slot-3" };
 
+/** Words that can agree to the visit on a day the message names. agreesToVisit decides whether to confirm. */
 const CONFIRM_WORDS = /\b(yes|yep|confirm\w*|works|ok|okay|sounds good|see you)\b/;
 const MOVE_WORDS = /\b(move|reschedule|another|different|change|later|earlier|other time|other day)\b/;
 
@@ -185,7 +187,7 @@ const decide = (text: string, calendar: FirmCalendar | null): Reply => {
   if (MOVE_WORDS.test(text)) {
     return { tool: "list_open_slots", arguments: {} };
   }
-  if (CONFIRM_WORDS.test(text)) {
+  if (agreesToVisit(text)) {
     return { tool: "confirm_appointment", arguments: {} };
   }
   return { text: "Would you like to confirm your inspection, or move it to another time?" };

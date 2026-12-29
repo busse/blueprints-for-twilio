@@ -169,6 +169,20 @@ export const comparisons = (reading: Reading, slot: LocalSlot): boolean[][] => [
   reading.clocks.map((clock) => clock === slot.hour * 60 + slot.minute),
 ];
 
+/** Day and time words the reading above doesn't resolve. */
+const UNREAD_TIME =
+  /\b(?:mon|tues?|wed|thurs?|thu|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)days|weekends?|next|tonight|evenings?|nights?|midnight|noon|mornings|afternoons|january|february|march|april|june|july|august|september|october|november|december|\w+(?:teenth|tieth)|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|twenty)\b/;
+
+/** Whether the message names a day or a time that isn't surely this one. "The 16th" and "at 10" fit a visit on December 16 at 10:00am. */
+export const namesOtherTime = (message: string, startsAt: string, timeZone: string, now: Date): boolean => {
+  const slot = localSlot(startsAt, timeZone, now);
+  const reading = readTimes(message);
+  if (comparisons(reading, slot).flat().includes(false) || UNREAD_TIME.test(reading.text)) return true;
+  const daysOfMonth = [...reading.text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)\b/g)].map((match) => Number(match[1]));
+  const hour = slot.hour % 12 === 0 ? 12 : slot.hour % 12;
+  return daysOfMonth.some((day) => day !== slot.day) || reading.numbers.some((number) => number !== LAST && number !== hour) || /\b\d+[/:]\d+\b|\b\d{3,}\b/.test(reading.text);
+};
+
 /** Whether the words around the day and the time are one of the plain ways to ask. */
 const isPlainRequest = (text: string): boolean => {
   const bare = text

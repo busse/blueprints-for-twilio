@@ -50,12 +50,12 @@ export const MESSAGES = {
   timeNotOpen: "That time is no longer open.",
   /** Asked before a time is booked, when the choice wasn't plain. A plain yes books it. */
   readBack: (when: string) => `That's ${when}. Should I book it?`,
-  /** The same question after two answers that were neither a yes nor a no. */
-  readBackPlainly: (when: string) => `Please say yes or no. Should I book ${when}?`,
+  /** The same question after an answer that was neither a yes nor a no. The time comes first, so a quick yes comes after it. */
+  readBackPlainly: (when: string) => `Please say yes or no. For ${when}: should I book it?`,
   /** What's booked now, said ahead of a question that's still open. */
   bookedNow: (when: string, adjuster: string) => `Your inspection is on ${when} with ${adjuster}.`,
   /** The question about a read-back time, after bookedNow. */
-  moveItTo: (when: string) => `Should I move it to ${when}?`,
+  moveItTo: (when: string) => `For ${when}: should I book it instead?`,
   /** The reply to "one second". What was on offer stays on offer. */
   takeYourTime: "Of course. Take your time.",
   /** The reply when the picked time is outside policy and the model filed no proposal. */
@@ -87,6 +87,8 @@ export const MESSAGES = {
     `Your inspection is on ${when} with ${adjuster}${confirmed ? ", and it's confirmed" : ""}. What else can I help with?`,
   /** The answer to a question about the inspection's own time, before it's confirmed. A plain yes to it confirms (plain-intents.ts). */
   offerToConfirm: (when: string, adjuster: string) => `Your inspection is on ${when} with ${adjuster}. Would you like me to confirm it?`,
+  /** The same question after an answer that was neither a yes nor a no. */
+  offerToConfirmPlainly: (when: string, adjuster: string) => `Please say yes or no. Your inspection is on ${when} with ${adjuster}. Would you like me to confirm it?`,
   otherCustomers: (when: string) =>
     `I can only help with your own inspection. I can confirm your inspection on ${when} or help you move it. Which would you like?`,
   whichSlot: (options: readonly string[]) => `Did you mean ${options.slice(0, -1).join(", ")} or ${options.at(-1) ?? ""}?`,

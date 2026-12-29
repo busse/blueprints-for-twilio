@@ -557,7 +557,7 @@ describe("the call status callback", () => {
     const setup = createWorld({ model: held.model });
     const session = await startCall(setup);
     const runtime = setup.runtimes[0]!;
-    const turn = say(runtime, "Please confirm my inspection, that time works for my family");
+    const turn = say(runtime, "Please confirm my inspection, ma'am.");
     await vi.waitFor(() => expect(held.calls()).toBe(1));
     const status = finalStatus(setup, session, "completed");
     held.confirm();
@@ -763,7 +763,7 @@ it("asks on an incoming call before it confirms the visit, when the answer isn't
   runtime.sent.length = 0;
   await say(runtime, "That's still work time for me.");
   expect(setup.world.writes).toEqual([]);
-  expect(spoken()).toBe("Your inspection is on Wednesday, December 16th at 10 AM with Corin. Would you like me to confirm it?");
+  expect(spoken()).toBe("Please say yes or no. Your inspection is on Wednesday, December 16th at 10 AM with Corin. Would you like me to confirm it?");
   setup.fake.advance(20_000);
   await say(runtime, "Yes, that still works.");
   expect(setup.world.writes).toMatchObject([{ operation: "confirm" }]);

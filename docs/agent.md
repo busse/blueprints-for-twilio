@@ -134,7 +134,7 @@ Each runs only when all of these hold. Otherwise the message is an ordinary turn
 1. A message that only asks about the inspection's own time gets a fixed answer with no main model call: "Your inspection is on ... with .... Would you like me to confirm it?" When it's already confirmed, the answer says so and asks "What else can I help with?". The message is one sentence of at most 80 characters, with no digit and no named day, in one of a few fixed shapes ("Is my appointment still on?", "What time is my inspection?"). It doesn't need a question mark, since the transcript of a call may have none.
 2. When the model calls `confirm_appointment` for any other message that only asks, the turn drops the call and gives the same answer. A message only asks when every sentence opens with a question word and no word agrees ("yes", "sure") or asks to confirm.
 
-A plain yes to the answer confirms, by the next rule. "Does my inspection time still work? Please confirm it." has a second sentence that asks to confirm, so the model reads it and may confirm. `test/agent/time-question.test.ts` lists the phrases on both sides.
+A plain yes to the answer confirms, by the next rule. "Does my inspection time still work? Please confirm it." has a second sentence, so the model reads it, and it gets the same question. `test/agent/time-question.test.ts` lists the phrases on both sides.
 
 ### A plain yes
 
@@ -145,7 +145,14 @@ The turn confirms through the `confirm_appointment` tool, and replies with the f
 
 So "Yes", "Yes, that time works", "That's fine", "Yep that works for me", and "Yup, I'll be there" confirm. "Yes but can it be later", "Yes, is my roof covered", "Yes... actually no", "Yeah what time is it again", and "Yes Tuesday" go to the model. `test/agent/plain-intents.test.ts` lists phrases that must confirm and phrases that must not, and runs each through a turn. An inspection that's already confirmed gets the fixed "already confirmed" reply.
 
-The model can't confirm on its own reading, either. When it calls `confirm_appointment` and the message isn't a plain yes and doesn't have the word "confirm", nothing is confirmed. The reply is "Your inspection is on ... with .... Would you like me to confirm it?"
+The model can't confirm on its own reading, either. It may confirm in two cases (`agreesToVisit` in `plain-intents.ts`):
+
+- The whole message is a plain yes or a plain request, such as "please confirm it" or "I'd like to confirm my inspection".
+- The message opens with a clear yes, as in "Yes, we'll be home." This rule is wider than the one for "Should I book it?", because the visit is already booked, so a mistake costs less. It doesn't count when the message also has a question, a no or a contrast ("but", "unless", "wait"), a wish to change something, or a day or time other than the booked one. On a call, it counts only right after a question about the visit.
+
+For any other message, such as "Don't confirm it" or "Yeah right", nothing is confirmed. The reply is "Your inspection is on ... with .... Would you like me to confirm it?" If that was already the last question, it starts with "Please say yes or no." The code can't tell everything. "Yes, I'm busy that day" opens with a yes and has none of those words, so there it's still the model that decides.
+
+A thumbs up counts as a yes only when nothing but spaces is next to it. Inside a word it's a sign of tampering, and every other check also reads the message without it.
 
 A reminder call puts the identity answer and the visit question in the conversation state before the first turn, with no appointment id. The turn reads that history when no turn has run yet, so a reply that isn't a plain yes reaches the model with the visit question in front of it. Before December 11, 2026, the turn dropped it.
 
@@ -201,7 +208,7 @@ A model can also list times and pick one in the same response. The code books th
 
 Otherwise the policyholder gets the list and picks.
 
-After a pick that can't be booked, or a message that only says no, such as "None of those work for me", the turn can't confirm the old visit or file a proposal. The policyholder asked for neither. After a pick that needs approval, the only proposal the turn can file is for that time. A plain "yes" after "Would you like me to ask a supervisor?" doesn't confirm the old visit. The reply asks which day and time to ask about.
+After a pick that can't be booked, or a message that only says no, such as "None of those work for me", the turn can't confirm the old visit or file a proposal. The policyholder asked for neither. After a pick that needs approval, the only proposal the turn can file is for that time. On a call, a "yes" after "Would you like me to ask a supervisor?" doesn't confirm the old visit. The reply asks which day and time to ask about. By text, the turn doesn't have its last reply, so a yes gets the open times again. When no times are on offer, the model can still confirm the old visit.
 
 ### Booked at once, or read back first
 
@@ -212,7 +219,7 @@ An offered time is booked at once only when both of these are true:
 
 Anything else that may be a choice is read back: "That's Thursday, December 17 at 9:00am. Should I book it?" A plain yes books it, and so does choosing the same time again. After a no, they get the list again. If another reply comes in between, a later yes doesn't count.
 
-A yes and a no are lists of whole phrases in `plain-intents.ts`, such as "Go ahead", "That's the one", 👍, "Yes, Thursday" when that's the day read back, and "No, that doesn't work". The phrases must make up the whole message. "That's still work time for me" has other words, so it isn't a yes. After such an answer the question is asked again, and after a second one it becomes "Please say yes or no. Should I book Thursday, December 17 at 9:00am?"
+A yes and a no are lists of whole phrases in `plain-intents.ts`, such as "Go ahead", "That's the one", 👍, "Yes, Thursday" when that's the day read back, and "No, that doesn't work". The phrases must make up the whole message. "That's still work time for me" has other words, so it isn't a yes. After such an answer the question becomes "Please say yes or no. For Thursday, December 17 at 9:00am: should I book it?"
 
 "When is my inspection?" gets the booked time, and then the question or the list that's still open. So a yes always answers the last question. On a reminder call, a yes to "Does that time still work for you?" confirms the visit, even when an earlier text offered other times.
 

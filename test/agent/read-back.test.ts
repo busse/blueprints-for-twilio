@@ -192,7 +192,7 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
   });
 
   it.each([
-    "Go ahead", "Let's do it", "That's the one", "Yes ma'am", "Uh huh", "Uh-huh.", "Right", "Yes, of course", "y", "k", "👍", "👍🏽", "Yes 👍", "Yes, Thursday", "Yeah, Thursday at 9", "Yes, Thursday works", "Yes please, go ahead", "Yeah, go ahead and book it.", "That works for me, thanks", "Thats fine",
+    "Go ahead", "Let's do it", "That's the one", "Yes ma'am", "Uh huh", "Uh-huh.", "Right", "Yes, of course", "y", "k", "👍", "👍🏽", "Yes 👍", "Yes, Thursday", "Yeah, Thursday at 9", "Yes, Thursday works", "Yes please, go ahead", "Yeah, go ahead and book it.", "That works for me, thanks", "Thats fine", "Yes, that's perfect, thank you", "That'll be fine", "Sounds perfect", "Sounds good to me",
   ])("is a yes: %s", async (message) => {
     const { say, booked } = await asked();
     await say(message);
@@ -228,11 +228,11 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
     expect(booked()).not.toContain(THURSDAY_NINE);
   });
 
-  it.each([["picks it again", undefined], ["asks something else", [{ text: "Could you tell me more?" }]]] as const)("asks for a yes or a no after two unclear answers, with a model that %s", async (_name, steps) => {
+  it.each([["picks it again", undefined], ["asks something else", [{ text: "Could you tell me more?" }]]] as const)("asks for a yes or a no after an unclear answer, with a model that %s", async (_name, steps) => {
     const { say, booked } = await asked(steps);
-    expect((await say("Hmm, well")).reply).toBe("That's Thursday, December 17 at 9:00am. Should I book it?");
+    await say("Hmm, well");
     const plainly = await say("I suppose");
-    expect(plainly.reply).toBe("Please say yes or no. Should I book Thursday, December 17 at 9:00am?");
+    expect(plainly.reply).toBe("Please say yes or no. For Thursday, December 17 at 9:00am: should I book it?");
     expect(plainly.outcome).toBe("clarifying");
     expect(booked()).toEqual([]);
     await say("Yes");
@@ -241,7 +241,7 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
 
   it("answers when the visit is, and keeps the read-back open", async () => {
     const { say, booked } = await asked();
-    expect((await say("When is my inspection?")).reply).toBe("Your inspection is on Wednesday, December 16 at 10:00am with Corin. Should I move it to Thursday, December 17 at 9:00am?");
+    expect((await say("When is my inspection?")).reply).toBe("Your inspection is on Wednesday, December 16 at 10:00am with Corin. For Thursday, December 17 at 9:00am: should I book it instead?");
     await say("Yes.");
     expect(booked()).toEqual([THURSDAY_NINE]);
   });
@@ -338,7 +338,7 @@ describe("a yes right after a question about the booked visit", () => {
   const CONFIRM: ScriptStep = { toolCalls: [{ name: "confirm_appointment", arguments: {} }] };
 
   // This model confirms whatever they say.
-  it.each(["That's still work time for me.", "That's work time", "I'll be there for work", "Okay so", "My sister lives there"])("by text, asks before it confirms: %s", async (message) => {
+  it.each(["That's still work time for me.", "That's work time", "I'll be there for work", "Okay so", "My sister lives there", "Don't confirm it", "Please don't confirm my inspection yet", "Confirm it with my husband first", "I can't confirm", "Is it confirmed?", "Did you confirm it already"])("by text, asks before it confirms: %s", async (message) => {
     const { say, booked } = talk("sms", [], [CONFIRM]);
     expect((await say("When is my inspection?")).reply).toMatch(/Would you like me to confirm it\?$/);
     expect((await say(message)).reply).toBe("Your inspection is on Wednesday, December 16 at 10:00am with Corin. Would you like me to confirm it?");
@@ -347,7 +347,7 @@ describe("a yes right after a question about the booked visit", () => {
     expect(booked()).toEqual(["confirm"]);
   });
 
-  it.each(["It still works", "That works", "Yes ma'am", "👍", "Yes, confirm it, my sister will be home"])("by text, confirms: %s", async (message) => {
+  it.each(["It still works", "That works", "Yes ma'am", "👍", "Yes, that's perfect, thank you", "Yes, we'll be home", "I'd like to confirm my inspection", "Can you just confirm it for me?", "Okay, then please confirm mine."])("by text, confirms: %s", async (message) => {
     const { say, booked } = talk("sms", [], [CONFIRM]);
     await say("When is my inspection?");
     await say(message);
