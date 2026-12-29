@@ -87,16 +87,20 @@ if (greeting) {
     socket.addEventListener("error", reject);
   });
   socket.send(JSON.stringify({ type: "setup", sessionId: `VX${"0".repeat(32)}`, accountSid: FAKE_ACCOUNT_SID, callSid: call.callSid, from: BUSINESS_NUMBER, to: CUSTOMERS.becky.phone, direction: "outbound-api", callType: "PSTN", callStatus: "IN-PROGRESS", customParameters }));
+  let lastReply = "";
   for (const line of lines) {
     const from = received.length;
+    // She answers on the last word of each line, so the call knows she heard it.
+    if (lastReply) socket.send(JSON.stringify({ type: "interrupt", utteranceUntilInterrupt: lastReply, durationUntilInterruptMs: 400 }));
     console.log(`Customer:  ${line}`);
     socket.send(JSON.stringify({ type: "prompt", voicePrompt: line, lang: "en-US", last: true }));
     for (let waited = 0; waited < 10_000 && !received.slice(from).some((message) => message.type === "text" && message.last); waited += 50) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     const since = received.slice(from);
-    console.log(`Assistant: ${since.filter((message) => message.type === "text").map((message) => message.token ?? "").join("").trim()}`);
+    lastReply = since.filter((message) => message.type === "text").map((message) => message.token ?? "").join("").trim();
+    console.log(`Assistant: ${lastReply}`);
     if (since.some((message) => message.type === "end")) {
       console.log("(The assistant ended the call.)");
       break;

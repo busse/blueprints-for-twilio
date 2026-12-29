@@ -1,7 +1,7 @@
 // The fake-backed Worker for `make dev` and the tests: the blueprint's own
 // Worker and Durable Object, unchanged, with the fake Twilio installed
-// first, the fictional values from values.ts as its environment, and a
-// model that counts its calls. It adds one route that only this build has.
+// first, the fictional values from values.ts as its environment, a model
+// that counts its calls, and no wait for a goodbye that nobody hears. It adds one route that only this build has.
 // Never deployed.
 //
 //   GET /fake/records   The calls the Worker asked Twilio to place, every other Twilio request, and how many times the model was asked
@@ -20,7 +20,7 @@ const countingModel: IntentModel = async (message) => {
   return ruleBasedIntentModel(message);
 };
 
-const built = createWorker({ model: countingModel });
+const built = createWorker({ model: countingModel, closing: () => 100, isOpeningHeard: true, optOutRetryMilliseconds: 300 });
 
 const withLocalValues = (bindings: WorkerBindings): WorkerBindings => ({ ...localBindings(), ...bindings });
 
