@@ -1,5 +1,6 @@
--- A reminder that reached someone else isn't tried again. The person who
--- answered isn't the customer, and a second call would only bother them.
+-- A reminder that reached a wrong number (wrong_person) isn't tried again. A
+-- second call would only bother the person who answered. When someone else
+-- answers the customer's phone, the outcome is unconfirmed, and a try is left.
 create or replace function public.reminder_after_attempt(p_reminder_id uuid, p_outcome text)
 returns void
 language plpgsql set search_path = public, pg_temp as $$
@@ -21,3 +22,6 @@ begin
     where id = target.id;
   end if;
 end $$;
+
+-- One already waiting for another try after such a call isn't tried either.
+update public.reminders set status = 'skipped', updated_at = now() where status = 'pending' and reason = 'wrong_person';

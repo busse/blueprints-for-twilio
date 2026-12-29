@@ -20,7 +20,7 @@ const countingModel: IntentModel = async (message) => {
   return ruleBasedIntentModel(message);
 };
 
-const built = createWorker({ model: countingModel, closing: () => 100, isOpeningHeard: true });
+const built = createWorker({ model: countingModel, closing: () => 100, isOpeningHeard: true, optOutRetryMilliseconds: 300 });
 
 const withLocalValues = (bindings: WorkerBindings): WorkerBindings => ({ ...localBindings(), ...bindings });
 

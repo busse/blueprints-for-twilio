@@ -12,9 +12,10 @@
 //    one that asks for a message gets the voicemail line. After the opening, "Who is this?" gets one short line
 //    that says who is calling and asks again.
 // 3. Each answer is read by classifyIdentityAnswer, which is code. Only a
-//    plain yes ("Yes", "Speaking", "This is Becky") confirms. Anything
-//    that names someone else ("I'm her husband", "she's out") is someone
-//    else. Anything else is asked once more, then treated as unconfirmed.
+//    plain yes ("Yes", "Speaking", "This is Becky") confirms, also with "I'm
+//    busy right now" after it. Only a plain "no", "she's not here" or "wrong
+//    number" is someone else, and only a wrong number ends the tries.
+//    Anything else is asked once more, then treated as unconfirmed.
 //    A yes asked as a question ("Yes?", "Yes, hello?") is how people pick
 //    up, so the first one gets the short line from step 2. A second one
 //    answers a question that was asked twice, and confirms. This depends on
@@ -55,7 +56,7 @@ const MAX_EARLY_YESES = 5;
 /** Said when someone asks for a moment. */
 export const TAKE_YOUR_TIME = "Of course. Take your time.";
 
-/** The outcomes the gate decides, as reminder_call_outcome stores them. */
+/** The outcomes the gate decides, as reminder_call_outcome stores them. "wrong_person" is a wrong number, and ends the tries. */
 export type GateOutcome = "wrong_person" | "unconfirmed" | "voicemail" | "opted_out";
 
 export type GateStep =
@@ -104,6 +105,14 @@ export const openingMoment = (businessName: string, customerName: string, elapse
   return elapsedMs < opening.length * SLOWEST_MS_PER_CHARACTER ? "playing" : "finished";
 };
 
+/** The answer to "Are you a real person?". */
+export const NOT_A_PERSON = "I'm an automated assistant, not a person.";
+const ASKS_IF_HUMAN =
+  /\b(?:are you|you're|is this|is that|this is|am i (?:talking|speaking) (?:to|with)|do i have)(?: (?:a|an|just|really|like|some|one of those|actually))*(?: (?:real|live|actual|human|automated|recorded))*(?: (?:person|human|human being|robot|bot|robocall|machine|computer|recording|recorded message|ai|artificial|automated|real|chatbot))\b/;
+
+/** Whether someone asks if they're talking to a person. "Can I talk to a real person" is a request for one. */
+export const asksIfHuman = (text: string): boolean => ASKS_IF_HUMAN.test(wordsOf(text).join(" "));
+
 /** Said when the answers don't settle who this is. It may be the customer, so it doesn't treat them as someone else. */
 const couldNotTell = ({ businessName, customerName, callBackNumber }: IdentityContext): string =>
   `Sorry, I couldn't tell who I'm speaking with. If this is ${customerName}, please call ${businessName} at ${spokenNumber(callBackNumber)}. Goodbye.`;
@@ -133,16 +142,26 @@ const asksForTime = (text: string): boolean => {
 const NOT_HEARD = /^(?:(?:um|uh|oh|sorry|hello|hi|yes|please|excuse me|i'm|i) )*(?:what|(?<!uh )huh|pardon(?: me)?|sorry|come again|excuse me|what was that|what did you say|(?:can you |could you )?(?:repeat|say) (?:that|it)(?: again)?)(?: (?:please|sorry|what|again|hello))*$|\b(?:can't|cannot|can not|couldn't|didn't|cant|couldnt|didnt) (?:really |quite )?(?:hear|catch|understand)\b|\bbreaking up\b/;
 
 /** What an answering machine says. A person who answers the question doesn't. */
-const MACHINE = /\b(?:leave (?:a|me a|us a|your|your name and) (?:\w+ )?(?:message|number|name)|after the (?:tone|beep)|at the (?:tone|beep)|you've reached|you have reached|(?:can't|cannot|unable to|not able to) (?:come|get|answer|take) (?:to )?(?:the|your|my) (?:phone|call)|voice ?mail(?: box)?|mailbox)\b/;
+const MACHINE_WORDS = /\b(?:leave (?:a|me a|us a|your|your name and) (?:\w+ )?(?:message|number|name)|after the (?:tone|beep)|at the (?:tone|beep)|you've reached|you have reached|(?:can't|cannot|unable to|not able to) (?:come|get|answer|take) (?:to )?(?:the|your|my) (?:phone|call)|missed your call|(?:get back to|call) you (?:back )?as soon as|voice ?mail(?: box)?|mailbox)\b/;
 
-/** Any of these means the person isn't the customer, or is speaking for them. */
-const SOMEONE_ELSE = new Set([
-  "no", "nope", "not", "wrong", "isn't", "isnt", "he's", "hes", "she's", "shes", "they're", "theyre", "out", "away", "busy",
-  "unavailable", "wife", "husband", "son", "daughter", "mother", "mom", "mum", "father", "dad", "brother", "sister",
-  "partner", "roommate", "neighbor", "neighbour", "friend", "tenant", "landlord", "babysitter", "nanny", "assistant",
-  "colleague", "cousin", "aunt", "uncle", "grandmother", "grandfather", "grandma", "grandpa", "boyfriend", "girlfriend",
-  "caregiver", "secretary", "spouse", "family", "relative", "behalf",
-]);
+/** Words that point at someone other than the speaker. With one of these, giving the customer's name isn't enough. */
+const SOMEONE_ELSE =
+  /\b(?:no|nope|not really|not (?:her|him|me)|wrong|kidding|she|she's|shes|he|he's|hes|they|they're|theyre|her|his|their|wife|husband|son|daughter|mother|mom|mum|father|dad|brother|sister|partner|roommate|neighbou?r|friend|tenant|landlord|babysitter|nanny|assistant|colleague|cousin|aunt|uncle|grand(?:mother|father|ma|pa)|boyfriend|girlfriend|caregiver|secretary|spouse|relative|behalf)\b/;
+
+const PAUSES = "(?:(?:um|uh|oh|well|hi|hello|hey|sorry|i'm sorry|no|nope|yes|yeah|just a second|one second) )*";
+const ENDINGS = "(?: (?:sorry|thanks|thank you|bye|goodbye|here|dear|sir|ma'am|there|now|right now|at the moment|today|currently))*";
+/** "Wrong number", with nothing around it that says otherwise. Only this one ends the tries. */
+const WRONG_NUMBER = new RegExp(`^${PAUSES}(?:(?:i think |i'm afraid |i believe )?(?:you|you've|you have|this is|it's|that's|you must have|you got)(?: (?:got|have|dialed|called|reached))? )?(?:the |a )?wrong number${ENDINGS}$`);
+
+/** "Busy right now", "I'm out at the moment". It says nothing about who is speaking. */
+const NO_TIME = new RegExp(
+  "\\b(?:(?:but|and|so|sorry) )*(?:(?:i'm|im|i am) (?:(?:a|bit|little|kind|of|really|very|just|pretty|quite|currently|still) )*(?:busy|out|away|driving|working|cooking|eating|at work|at lunch|on (?:the|my) (?:road|way|other line)|in (?:a|the) (?:meeting|car|store|middle of something))|i (?:can't|cannot|cant) (?:really )?talk|(?:can you |could you )(?:please )?(?:call|ring|phone)(?: me)?(?: (?:back|later|another time))+|(?:it's|this is|now is|now's) (?:not|a bad)(?: (?:a|the|good|great|best))* time)" +
+    "(?: (?:right now|just now|now|at the moment|at this moment|today|currently|though|sorry|please|(?:can you |could you )?(?:call|ring|phone) (?:me )?(?:back )?(?:later|back|another time|tomorrow)))*",
+  "g",
+);
+
+/** What may follow a name when speech recognition leaves out the comma: "this is Becky I'm out". Not "this is Becky Smith". */
+const NEW_SENTENCE = /^(?:(?:but|and|so) )?(?:i|i'm|im|i've|i'll|i'd|what|what's|why|how|can|could|is|it's|sorry|hold|hang|we|we're|you|please|go|now|don't|speaking|my)\b/;
 
 /** Words people say when they pick up, and words that ask who is calling. */
 const GREETINGS = new Set(["hello", "hi", "hey", "hiya", "howdy", "morning", "afternoon", "evening"]);
@@ -171,32 +190,85 @@ export const isPickupGreeting = (text: string): boolean => {
 
 /** Whether a message gives the customer's name as the speaker's own: "This is Becky", "I'm Becky". */
 const givesOwnName = (text: string, customerName: string): boolean => {
-  const words = wordsOf(text);
-  const nameWords = new Set(wordsOf(customerName));
-  return words.some((word) => nameWords.has(word)) && (words.includes("i'm") || words.includes("im") || words.join(" ").includes("this is"));
+  const names = `(?:${wordsOf(customerName).join("|")})`;
+  const own = new RegExp(`\\b(?:this is|i'm|im|i am|it's|its|it's me|my name is|my name's)(?: ${names})+(?![\\w'])`);
+  return own.test(wordsOf(text).join(" "));
 };
 
-export type IdentityAnswer = "yes" | "no" | "opt_out" | "unclear";
+/** "This is Becky, I'm out at the moment": they say who they are, and nothing after it points at someone else. */
+const isTheCustomer = (text: string, customerName: string): boolean => {
+  const names = `(?:${wordsOf(customerName).join("|")})`;
+  const said = text.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z' .,;:!?-]+/g, " ").replace(/ +/g, " ");
+  const match = new RegExp(`\\b(?:this is|i'm|im|i am|it's|its|it's me,?|my name is|my name's)(?: ${names})+(?![\\w'])`).exec(said);
+  if (!match) return false;
+  const [before, after] = [said.slice(0, match.index), said.slice(match.index + match[0].length)];
+  const rest = wordsOf(after).join(" ");
+  // "My husband is out" is about their own husband.
+  const isElse = SOMEONE_ELSE.test(wordsOf(before).join(" ")) || SOMEONE_ELSE.test(rest.replace(/\bmy \w+/g, " "));
+  return !isElse && (rest === "" || /^ ?[.,;:!-]/.test(after) || NEW_SENTENCE.test(rest));
+};
+
+/** Whether a sentence says, plainly, that the customer isn't the one speaking: "No", "She's not here", "I'm not Becky". */
+const saysNotHere = (sentence: string, customerName: string): boolean => {
+  const names = `(?:${wordsOf(customerName).join("|")})`;
+  const them = `(?:she|he|they|${names}(?: ${names})*)`;
+  const away = "(?:not (?:here|in|home|available|around|at home)|out|away|busy|unavailable|asleep|sleeping|at (?:work|school|lunch)|gone(?: out)?|driving|working|in (?:the shower|bed|a meeting))";
+  const plain = [
+    "(?:no|nope|nah)",
+    `(?:it's|this is|that's) not(?: (?:me|her|him|here|them|${names}))*`,
+    `(?:not|(?:i'm|i am|she's|he's) not|(?:it|this|that) isn't)(?: (?:me|her|him|here|them|${names}))+`,
+    "(?:it|this|that) isn't",
+    `(?:${them} (?:is|are)|${them}'s|they're|shes|hes) (?:just |currently |still )*${away}`,
+    `${them} (?:isn't|aren't) (?:here|in|home|available|around|at home)`,
+    `${them} (?:just )?(?:stepped|went|left|popped)(?: (?:out|away|home))?`,
+    `${them} (?:can't|cannot|can not) (?:come to the phone|talk|speak)`,
+    "(?:no|nope) i'm not",
+    `${them} (?:doesn't|don't) (?:live|work) here(?: (?:anymore|any more))?`,
+    `(?:there's |there is )?(?:no|nobody|no one|not a)(?: ${names})*(?: (?:here|by that name|with that name|lives here|called|named|${names}))+`,
+    "(?:you have |you've got |you got )?(?:the )?wrong person",
+    `(?:no|nope) this is (?:(?:her|his|their) )?(?!${names}\\b|a\\b|not\\b|fine\\b)\\w+`,
+  ];
+  return new RegExp(`^${PAUSES}(?:${plain.join("|")})${ENDINGS}$`).test(sentence);
+};
+
+/** Whether the words are an answering machine's. */
+export const isMachine = (text: string): boolean => MACHINE_WORDS.test(wordsOf(text).join(" "));
+
+/** "I'm here", "I can hear you": they're listening, and that answers nothing. */
+export const saysTheyAreHere = (text: string): boolean =>
+  /^(?:(?:yes|yeah|no|sorry|oh|um|hi|hello|okay|ok) )*(?:(?:i'm|im|i am|we're) (?:still )?here|still here|i (?:can )?hear you)(?: (?:sorry|yes|now|hello|fine|okay))*$/.test(wordsOf(text).join(" "));
+
+export type IdentityAnswer = "yes" | "someone_else" | "wrong_number" | "opt_out" | "unclear";
 
 /**
  * Reads an answer to "Is this ...?". A yes holds an affirmative
- * (or "it's me", or "this is" with the name) and nothing but filler and the
- * customer's own name. A message that names anyone else, says no, or says
- * they're away is someone else. Everything else is unclear.
+ * (or "it's me", or "this is" with the name) and nothing but filler, the
+ * customer's own name, and that they're busy. Someone who gives the
+ * customer's name as their own is the customer. Only a plain "no", "she's
+ * not here" or "wrong number" is someone else. Everything else is unclear,
+ * and gets a yes or no question.
  */
 export const classifyIdentityAnswer = (text: string, customerName: string): IdentityAnswer => {
   if (isSpokenOptOut(text)) return "opt_out";
   // "Mm-hmm" and "uh-huh" are how many people say yes.
-  const words = wordsOf(wordsOf(text).join(" ").replace(/\b(?:uh huh|m+ hm+|mhm+)\b/g, "yes"));
-  if (words.length === 0 || words.length > 12) return "unclear";
-  if (words.some((word) => SOMEONE_ELSE.has(word))) return "no";
+  const all = wordsOf(text).join(" ").replace(/\b(?:uh huh|m+ hm+|mhm+)\b/g, "yes");
+  if (isTheCustomer(text, customerName)) return "yes";
+  const sentences = [all, ...text.split(/[.,;:!?\n]+/).map((sentence) => wordsOf(sentence).join(" "))].filter(Boolean);
+  // "Wrong number?" asks. "Wrong number. What visit?" doesn't.
+  const stated = text.split(/(?<=[.,;:!?\n])/).filter((sentence) => !sentence.trimEnd().endsWith("?")).map((sentence) => wordsOf(sentence).join(" "));
+  if (!givesOwnName(text, customerName) && stated.some((sentence) => WRONG_NUMBER.test(sentence))) return "wrong_number";
+  // "No, I'm busy" may be the customer, so a "no" counts only when it's all they say.
+  const isSomeoneElse = (saysNotHere(all, customerName) || sentences.some((sentence) => !/^(?:no|nope|nah)$/.test(sentence) && saysNotHere(sentence, customerName))) && !/^no thank/.test(all);
+  if (!givesOwnName(text, customerName) && isSomeoneElse) return "someone_else";
+  const words = wordsOf(all.replace(NO_TIME, " "));
+  if (words.length === 0 || words.length > 12 || SOMEONE_ELSE.test(words.join(" ").replace(/\b(?:this is|it's) (?:she|he|her|him)\b/g, " "))) return "unclear";
   // "Yes, is this Becky?" asks the question back.
   if (/\bis this\b(?! is\b)/.test(words.join(" "))) return "unclear";
   const nameWords = new Set(wordsOf(customerName));
   if (!words.every((word) => AFFIRMATIVES.has(word) || YES_FILLER.has(word) || nameWords.has(word))) return "unclear";
   const affirmed = words.some((word) => AFFIRMATIVES.has(word));
   const itsMe = words.includes("me") && words.some((word) => ["it's", "its", "that's", "thats"].includes(word));
-  return affirmed || itsMe || givesOwnName(text, customerName) ? "yes" : "unclear";
+  return affirmed || itsMe ? "yes" : "unclear";
 };
 
 /**
@@ -220,11 +292,15 @@ export const identityStep = (
     outcome: null,
   };
   if (answer === "opt_out") return { kind: "reply", gate, reply: spokenOptOutReply(context.businessName), outcome: "opted_out" };
-  if (MACHINE.test(wordsOf(text).join(" "))) return { kind: "reply", gate, reply: outboundVoicemail(context.businessName, context.callBackNumber), outcome: "voicemail" };
+  // "She can't come to the phone", and nothing more, is a person.
+  if (isMachine(text) && !saysNotHere(wordsOf(text).join(" "), context.customerName)) return { kind: "reply", gate, reply: outboundVoicemail(context.businessName, context.callBackNumber), outcome: "voicemail" };
   // Nobody can answer a question before it's asked. "Hi, this is Becky" this early may be a voicemail greeting.
   if (opening === "before_question") return { kind: "wait" };
+  if (asksIfHuman(text) && (gate.repeats ?? 0) < MAX_REPEATS) {
+    return { kind: "reply", gate: { ...gate, repeats: (gate.repeats ?? 0) + 1 }, reply: `${NOT_A_PERSON} Is this ${context.customerName}?`, outcome: null };
+  }
   if (asksForTime(text)) return { kind: "reply", gate, reply: TAKE_YOUR_TIME, outcome: null };
-  if (NOT_HEARD.test(wordsOf(text).join(" ")) && answer !== "no") {
+  if (NOT_HEARD.test(wordsOf(text).join(" ")) && answer !== "wrong_number" && answer !== "someone_else") {
     if ((gate.repeats ?? 0) >= MAX_REPEATS) return { kind: "reply", gate, reply: couldNotTell(context), outcome: "unconfirmed" };
     return { kind: "reply", gate: { ...gate, repeats: (gate.repeats ?? 0) + 1 }, reply: whoIsCalling(context.businessName, context.customerName), outcome: null };
   }
@@ -244,7 +320,9 @@ export const identityStep = (
     if (earlyYeses > MAX_EARLY_YESES) return { kind: "reply", gate, reply: couldNotTell(context), outcome: "unconfirmed" };
     return { kind: "reply", gate: { ...gate, earlyYeses }, reply: `${YES_OR_NO} Is this ${context.customerName}?`, outcome: null };
   }
-  if (answer === "no") return { kind: "reply", gate, reply: wrongPerson(context), outcome: "wrong_person" };
+  if (answer === "wrong_number") return { kind: "reply", gate, reply: wrongPerson(context), outcome: "wrong_person" };
+  // Someone else has answered the customer's phone, so a later try may reach them.
+  if (answer === "someone_else") return { kind: "reply", gate, reply: wrongPerson(context), outcome: "unconfirmed" };
   const unclearAnswers = gate.unclearAnswers + 1;
   if (unclearAnswers >= MAX_UNCLEAR_IDENTITY_ANSWERS) {
     return { kind: "reply", gate: { ...gate, unclearAnswers }, reply: couldNotTell(context), outcome: "unconfirmed" };

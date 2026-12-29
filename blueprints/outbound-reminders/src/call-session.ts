@@ -30,7 +30,7 @@
 //
 // No line ends in silence. Conversation Relay says nothing when nobody
 // speaks, so the call keeps its own timer: it asks again, then again, and then
-// says goodbye. A goodbye can't be interrupted. The call sends the message
+// says goodbye. A goodbye can't be interrupted, except this one, once. The call sends the message
 // that closes the line once the goodbye should have finished, since Twilio
 // doesn't say that it waits.
 //
@@ -44,11 +44,11 @@ import { spokenNumber } from "./call-back";
 import { checkCallToken, createCallToken, digestOf, TOKEN_LIFETIME_MILLISECONDS, type IssuedToken } from "./call-token";
 import { isRefusal, type Database } from "./database";
 import { ANY_SPEED_MS_PER_CHARACTER, hasHeard, isReportAbout, lettersOf, mayHaveCutOff, startedAnswering, timeToSay, usualTimeToSay, whatWasHeard, type SaidLine } from "./heard";
-import { FASTEST_MS_PER_CHARACTER, identityStep, initialIdentityGate, isPickupGreeting, nobodyAnswered, openingMoment, outboundOpening, TAKE_YOUR_TIME, whoIsCalling, type GateOutcome, type IdentityGate } from "./identity-check";
+import { FASTEST_MS_PER_CHARACTER, identityStep, initialIdentityGate, isPickupGreeting, asksIfHuman, isMachine, NOT_A_PERSON, saysTheyAreHere, outboundVoicemail, nobodyAnswered, openingMoment, outboundOpening, TAKE_YOUR_TIME, whoIsCalling, type GateOutcome, type IdentityGate } from "./identity-check";
 import { createNodeStyleSocket } from "./node-style-socket";
 import { isSpokenOptOut, optOutFailedReply, spokenOptOutReply } from "./opt-out";
 import { callBackNumberOf } from "./ports";
-import { giveUp, isListeningNoise, isPlainYes, keepVisitYesOrNo, MAX_CUT_SHORT, MAX_TOO_EARLY, nobodySpoke, NO_VISIT, plainlyConfirms, rescheduleTurn, resumed, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
+import { giveUp, isListeningNoise, isPlainYes, keepVisitYesOrNo, MAX_CUT_SHORT, MAX_TOO_EARLY, nobodySpoke, agreesToVisit, NO_VISIT, plainlyConfirms, rescheduleTurn, resumed, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
 
 /** The longest a call may run. The object is billed while it's awake, so a forgotten call ends. */
 export const MAX_CALL_MILLISECONDS = 10 * 60_000;
@@ -73,6 +73,8 @@ const ONE_MOMENT = "One moment, please.";
 /** How long the line stays open for someone still talking as it would close, and at most. */
 const LAST_WORDS_MILLISECONDS = 3_000;
 const MAX_LAST_WORDS_MILLISECONDS = 15_000;
+/** "Okay, bye" to a goodbye needs no answer. */
+const ONLY_GOODBYE = /^\W*(?:(?:ok|okay|thanks|thank you)\W+)*(?:bye|goodbye|bye bye)\W*$/i;
 const OPT_OUT_TRIES = 3;
 const OPT_OUT_TRY_MILLISECONDS = 1_500;
 
@@ -130,6 +132,13 @@ type LiveCall = {
   /** A request to stop is being saved, or its goodbye is being said. */
   isOptingOut: boolean;
   ending: boolean;
+  /** The goodbye being said is for a silent line. An answer brings the call back, once. */
+  isLeavingSilence: boolean;
+  hasComeBack: boolean;
+  /** Their next words are the first since that goodbye, so a bare yes may only mean "I'm here". */
+  isReturning: boolean;
+  /** Stored when the line closes, since the database keeps the first outcome and they may still answer. */
+  outcomeAtClose: GateOutcome | null;
   closingTimer: ReturnType<typeof setTimeout> | undefined;
   /** When the line closes, and the latest it may, when someone is still talking. */
   closesAtMilliseconds: number;
@@ -195,16 +204,17 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     live.silenceTimer = setTimeout(() => void onSilence(live), Math.max(0, live.lineEndsAtMilliseconds - Date.now()) + waitMilliseconds);
   };
 
-  /** Says a line. The customer can talk over any line but a goodbye, and a list they said "mm-hmm" to. */
+  /** Says a line. The customer can talk over any line but a list they said "mm-hmm" to and a goodbye. The first goodbye to a silent line stops for them too. */
   const say = (live: LiveCall, text: string): void => {
-    send(live, { type: "text", token: text, last: true, interruptible: !live.ending && !live.isHeld });
+    send(live, { type: "text", token: text, last: true, interruptible: (!live.ending || live.isLeavingSilence) && !live.isHeld });
     live.lineEndsAtMilliseconds = Date.now() + usualTimeToSay(text);
     listen(live, text === TAKE_YOUR_TIME ? PAUSE_WAIT_MILLISECONDS : ANSWER_WAIT_MILLISECONDS);
   };
 
   /** Says a last line, and closes the line with the `end` message once it has been heard. Said again, the new line replaces the old. */
-  const endCall = (live: LiveCall, line: string, reason: string): void => {
+  const endCall = (live: LiveCall, line: string, reason: string, canComeBack = false): void => {
     live.ending = true;
+    live.isLeavingSilence = canComeBack;
     clearTimeout(live.silenceTimer);
     clearTimeout(live.closingTimer);
     log({ event: "voice.call_ending", call_sid: live.callSid, reason });
@@ -217,6 +227,8 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
         live.closingTimer = setTimeout(close, live.closesAtMilliseconds - Date.now());
         return;
       }
+      live.isLeavingSilence = false;
+      storeOutcomeAtClose(live);
       send(live, { type: "end", handoffData: JSON.stringify({ reason }) });
       live.timers.push(setTimeout(() => closeSocket(live), CLOSE_GRACE_MILLISECONDS));
     };
@@ -226,6 +238,12 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
   const recordOutcome = async (live: LiveCall, outcome: GateOutcome | "answered"): Promise<void> => {
     const answer = await database!.call<string>("reminder_call_outcome", { p_reminder_id: live.reminderId, p_call_sid: live.callSid, p_outcome: outcome });
     log({ event: "voice.reminder_outcome", call_sid: live.callSid, outcome, answer });
+  };
+
+  const storeOutcomeAtClose = (live: LiveCall): void => {
+    const outcome = live.outcomeAtClose;
+    live.outcomeAtClose = null;
+    if (outcome) void recordOutcome(live, outcome).catch(() => log({ event: "voice.records_failed", call_sid: live.callSid }));
   };
 
   /** Records a request to stop, even while the call says goodbye or works on something else. No model decides it. */
@@ -253,6 +271,8 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     // Said twice, it's still one request. The first one's goodbye goes on.
     if (live.isOptingOut) return;
     live.isOptingOut = true;
+    live.isLeavingSilence = false;
+    live.outcomeAtClose = null;
     // The line stays open while the request is saved.
     live.ending = true;
     clearTimeout(live.silenceTimer);
@@ -274,9 +294,11 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     live.silences += 1;
     log({ event: "voice.silence", call_sid: live.callSid, count: live.silences });
     if (live.silences > MAX_SILENCES) {
-      if (live.conversation) return endCall(live, nobodySpoke(live.conversation).reply, "no_answer");
-      endCall(live, nobodyAnswered(live), "unconfirmed");
-      return recordOutcome(live, "unconfirmed").catch(() => log({ event: "voice.records_failed", call_sid: live.callSid }));
+      // A second silence is the last one, and so is one near the time limit.
+      const canComeBack = !live.hasComeBack && Date.now() - live.openedAtMilliseconds < MAX_CALL_MILLISECONDS - 60_000;
+      if (live.conversation) return endCall(live, nobodySpoke(live.conversation).reply, "no_answer", canComeBack);
+      live.outcomeAtClose = "unconfirmed";
+      return endCall(live, nobodyAnswered(live), "unconfirmed", canComeBack);
     }
     if (!live.conversation) return say(live, noteLine(live, whoIsCalling(live.businessName, live.customerName)));
     live.conversation = resumed(live.conversation);
@@ -339,12 +361,13 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       return { line: noteLine(live, visitQuestion(visit)), ends: null };
     }
     if (!said) return { line: noteLine(live, live.question), ends: null };
+    if (isMachine(message)) return { line: outboundVoicemail(live.businessName, live.callBackNumber), ends: "voicemail" };
     const heard = whatWasHeard(said, message, arrivedAtMilliseconds);
     // "Hello?" and a yes to "Are you still there?" say only that they're listening.
-    const isListening = isPickupGreeting(message) || (said.isStillThere && isPlainYes(message) && heard.letters <= lettersOf(`${STILL_THERE} ${live.question.split(" ").slice(0, 3).join(" ")}`).length);
+    const isListening = isPickupGreeting(message) || asksIfHuman(message) || saysTheyAreHere(message) || (said.isStillThere && isPlainYes(message) && heard.letters <= lettersOf(`${STILL_THERE} ${live.question.split(" ").slice(0, 3).join(" ")}`).length);
     if (isListening) {
       live.conversation = resumed(live.conversation);
-      const introduction = /\bwho/i.test(message) ? `This is ${live.businessName}'s automated assistant. ` : "";
+      const introduction = asksIfHuman(message) ? `${NOT_A_PERSON} ` : /\bwho/i.test(message) ? `This is ${live.businessName}'s automated assistant. ` : "";
       const question = live.question;
       const line = noteLine(live, `${introduction}${question}`);
       // They need to hear who is calling only once.
@@ -364,7 +387,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       // is said again. Once they've heard the time, their answer counts.
       const time = upToTheTime(said.text);
       const isTooEarly = time !== null && !hasHeard(heard, time);
-      const isEarlyYes = isTooEarly && (isPlainYes(message) || plainlyConfirms(message));
+      const isEarlyYes = isTooEarly && (isPlainYes(message) || plainlyConfirms(message) || agreesToVisit(message, live.conversation.visit));
       const cutsOffVisit = isTooEarly && said.isVisitQuestion && heard.isReported;
       const cutShort = live.conversation.cutShort ?? 0;
       if (isEarlyYes && cutShort >= MAX_TOO_EARLY) {
@@ -389,9 +412,31 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     return { line: turn.reply, ends: turn.ends };
   };
 
+  /** Someone answered just as a silent call was saying goodbye. */
+  const comeBack = (live: LiveCall): void => {
+    clearTimeout(live.closingTimer);
+    live.ending = false;
+    live.isLeavingSilence = false;
+    live.hasComeBack = true;
+    live.isReturning = true;
+    live.outcomeAtClose = null;
+    log({ event: "voice.came_back", call_sid: live.callSid });
+  };
+
   const takeAnswer = async (live: LiveCall, message: string): Promise<void> => {
     // A request to stop is handled as it comes off the socket (onFrame).
-    if (live.ending || isSpokenOptOut(message)) return;
+    if (isSpokenOptOut(message) || (live.ending && !live.isLeavingSilence)) return;
+    if (live.isLeavingSilence && ONLY_GOODBYE.test(message)) return;
+    if (live.isLeavingSilence) comeBack(live);
+    if (live.isReturning) {
+      live.isReturning = false;
+      // "Yes" may only mean "I'm here", so the question is asked again.
+      if (isPlainYes(message) || isListeningNoise(message) || isPickupGreeting(message) || saysTheyAreHere(message)) {
+        live.silences = 0;
+        if (live.conversation) live.conversation = resumed(live.conversation);
+        return say(live, noteLine(live, live.conversation ? live.question : whoIsCalling(live.businessName, live.customerName)));
+      }
+    }
     live.busy = "yes";
     live.busySinceMilliseconds = Date.now();
     let result: { line: string; ends: string | null };
@@ -430,6 +475,8 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
         live.lastLine.reported = reported;
         live.onReport?.();
       }
+      // Someone spoke over the goodbye to a silent line, which stopped it.
+      if (live.isLeavingSilence) comeBack(live);
       // The line has stopped. If no words follow, such as after a cough, the call speaks again.
       live.lineEndsAtMilliseconds = Date.now();
       listen(live, ANSWER_WAIT_MILLISECONDS);
@@ -468,6 +515,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
   const onHangUp = (live: LiveCall): void => {
     live.ending = true;
     for (const timer of [...live.timers, live.silenceTimer, live.closingTimer]) clearTimeout(timer);
+    storeOutcomeAtClose(live);
     // They may hang up on their last word, before it's reported as finished.
     if (isSpokenOptOut(live.unfinishedWords)) void saveOptOut(live);
     log({ event: "voice.call_ended", call_sid: live.callSid });
@@ -491,7 +539,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     const live: LiveCall = {
       callSid, reminderId, customerPhone, customerName: target.full_name, businessName: target.business_name, callBackNumber, runtime,
       token: null, socket: null, gate: initialIdentityGate, conversation: null, openedAtMilliseconds: 0, lastLine: null, question: "", lineEndsAtMilliseconds: 0,
-      onReport: null, silences: 0, silenceTimer: undefined, busy: "no", busySinceMilliseconds: 0, talkingSinceMilliseconds: null, beganAtMilliseconds: null, isHeld: false, unfinishedWords: "", isOptedOut: false, isOptingOut: false, ending: false, closingTimer: undefined, closesAtMilliseconds: 0, closesByMilliseconds: 0, timers: [],
+      onReport: null, silences: 0, silenceTimer: undefined, busy: "no", busySinceMilliseconds: 0, talkingSinceMilliseconds: null, beganAtMilliseconds: null, isHeld: false, unfinishedWords: "", isOptedOut: false, isOptingOut: false, ending: false, isLeavingSilence: false, hasComeBack: false, isReturning: false, outcomeAtClose: null, closingTimer: undefined, closesAtMilliseconds: 0, closesByMilliseconds: 0, timers: [],
     };
     registerHandlers(live);
     live.timers.push(
@@ -538,7 +586,8 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
         reportInputDuringAgentSpeech: "speech",
         // A new line replaces the one being said, so two never queue up.
         preemptible: true,
-        // Words as they're said, so the call doesn't talk over a long answer.
+        // Words as they're said. The call depends on this: they restart its timers,
+        // so it doesn't speak, or close the line, while someone is talking.
         partialPrompts: true,
         extra: { partialPromptOnHangup: true },
       },

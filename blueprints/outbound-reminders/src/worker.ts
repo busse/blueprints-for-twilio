@@ -149,8 +149,9 @@ const handleActionCallback = async (request: Request, bindings: WorkerBindings):
 };
 
 /** Builds the Worker and its Durable Object class. Tests and the fake-backed Worker pass a model. */
-export const createWorker = (options: { model?: IntentModel; closing?: ClosingPace; isOpeningHeard?: boolean } = {}) => {
+export const createWorker = (options: { model?: IntentModel; closing?: ClosingPace; isOpeningHeard?: boolean; optOutRetryMilliseconds?: number } = {}) => {
   const model = options.model ?? ruleBasedIntentModel;
+  const retryMilliseconds = options.optOutRetryMilliseconds ?? OPT_OUT_RETRY_MILLISECONDS;
 
   /** One phone call. The Workers runtime needs a class here, so it's a shell around createCallSession. */
   const CallSessionObject = class {
@@ -162,7 +163,7 @@ export const createWorker = (options: { model?: IntentModel; closing?: ClosingPa
       this.bindings = bindings;
       const keepOptOut = async (phone: string): Promise<void> => {
         await state.storage.put(UNSAVED_OPT_OUT, phone);
-        await state.storage.setAlarm(Date.now() + OPT_OUT_RETRY_MILLISECONDS);
+        await state.storage.setAlarm(Date.now() + retryMilliseconds);
       };
       this.session = createCallSession(bindings, { database: databaseFrom(bindings), model, keepOptOut, ...(options.closing ? { closing: options.closing } : {}), isOpeningHeard: options.isOpeningHeard ?? false });
     }
@@ -176,7 +177,7 @@ export const createWorker = (options: { model?: IntentModel; closing?: ClosingPa
         log({ event: "voice.opted_out_later" });
       } catch {
         log({ event: "voice.opt_out_failed" });
-        await this.state.storage.setAlarm(Date.now() + OPT_OUT_RETRY_MILLISECONDS);
+        await this.state.storage.setAlarm(Date.now() + retryMilliseconds);
       }
     }
     fetch(request: Request): Promise<Response> {

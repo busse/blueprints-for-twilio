@@ -32,6 +32,10 @@ export const isTextOptOut = (text: string): boolean => {
 const CALLS = "(?:(?:phone |robo ?|reminder |automated )?calls?|calling|reminders?|phoning|ringing|contact|contacting|bothering|bugging|harassing)";
 const CALL_ME = "(?:call|phone|ring|contact|bother|bug|dial)";
 
+/** "Stop", "Please stop", "I asked you to stop", with nothing else. */
+const BARE_STOP =
+  /^(?:(?:no|please|just|okay|ok|hey|oh|and|but|well) )*(?:(?:i said|i told you|i asked you|i'm asking you|i want you|you need|you have|you must|i need you|i've asked you|i already told you|i already said|can you|could you|would you|will you)(?: (?:to|please))* )?(?:please )?(?:stop|quit it|stop it|stop this|stop that)(?: (?:please|now|stop|it))*$/;
+
 /**
  * Spoken phrases that ask for no more calls. A missed one means calling
  * someone who asked us not to, and a false one costs a reminder, so these are
@@ -40,7 +44,7 @@ const CALL_ME = "(?:call|phone|ring|contact|bother|bug|dial)";
  */
 const SPOKEN_OPT_OUT_PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b(?:stop|quit|cease|cancel|end|no more|no further)(?: (?:with|all|of|the|these|those|this|your|any|making|sending|getting|me))* ${CALLS}\\b`),
-  new RegExp(`\\b(?:don't|do not|dont|never|not to|not|didn't|didnt|wouldn't|wouldnt|quit|stop)(?: (?:ever|you|please|even))* ${CALL_ME}(?:$| (?:me|us|here|again|anymore|any more|back|this (?:number|phone|house)|my (?:number|phone|house|home|cell))\\b)`),
+  new RegExp(`\\b(?:don't|do not|dont|never|not to|not|didn't|didnt|wouldn't|wouldnt|quit|stop)(?: (?:ever|you|please|even|dare))* ${CALL_ME}(?:$| (?:me|us|here|again|anymore|any more|back|this (?:number|phone|house)|my (?:number|phone|house|home|cell))\\b)`),
   new RegExp(`\\b(?:don't|do not|dont|didn't|didnt|never) (?:\\w+ )?(?:want|need|like|ask for|asked for|sign up for|agree to)(?: (?:to|get|getting|receive|any|more|the|these|those|this|your|you|such|automated))* (?:${CALLS}|${CALL_ME} (?:me|us|here))\\b(?! (?:the|my|your) (?:visit|appointment))`),
   /\b(?:take|remove|delete|drop|get) (?:my (?:name|number|phone)|this number|our number) (?:off|from|out of)\b/,
   // "Take me off Wednesday" moves one visit, so this one needs a list, or no more words.
@@ -50,12 +54,39 @@ const SPOKEN_OPT_OUT_PATTERNS: readonly RegExp[] = [
   /\b(?:unsubscribe|opt(?:ing|ed)? (?:me |us )?out)\b/,
   /\b(?:don't|do not|dont|never) (?:want|like|need) (?:to be|being|getting) (?:called|phoned|contacted|bothered|rung)\b/,
   /\bleave (?:me|us) alone\b/,
-  /^(?:(?:no|please|just|okay|ok|hey|oh) )*(?:stop|stop it|stop this|stop that)(?: (?:please|now|stop|it))*$/,
+  /^(?:(?:please|just|can you|could you|yes|no|okay|ok) )*(?:remove|delete) (?:me|us)(?: (?:please|now))*$/,
+  /^(?:(?:yes|no|okay|ok|please|and|but) )*no (?:more )?(?:phone )?calls?(?: (?:please|thanks|thank you|anymore|any more|at all|to (?:me|us|this number)))*$/,
+  /\bnot (?:to )?(?:be|get|being|getting) (?:called|phoned|contacted|bothered|rung)\b(?! off)/,
+  BARE_STOP,
+];
+
+/** Words that make "you didn't call me" a wish: "I'd rather you didn't call me". */
+const WISH = /\b(?:rather|prefer|wish|appreciate|hope|like it|better|great|nice|good|if)\b/;
+const PAST_CALL = new RegExp(`\\b(?:didn't|didnt|did not|wouldn't|wouldnt)(?: (?:ever|even|you|need to|have to))* ${CALL_ME}\\b`, "g");
+/** About a call in the past, or the one going on. Neither asks for no more calls. */
+const NOT_A_REQUEST: readonly RegExp[] = [
+  // "You can end the call now", "Cancel the call and text me". "End these calls" is a request.
+  /\b(?:end|ending|cancel)(?: (?:of|the|this|that|your))* call\b/g,
+  /\b(?:you|we|i) (?:can|could|may|should|need to|have to|want to) (?:just |please )?(?:stop|quit) (?:the|this|your) call\b/g,
+  // "You didn't call me last time", "You never call me back", "Why don't you call me later".
+  PAST_CALL,
+  new RegExp(`\\b(?:you|they|he|she|nobody|no one)(?: guys)? never ${CALL_ME}\\b(?! (?:me |us |here )?(?:again|anymore|any more))`, "g"),
+  new RegExp(`\\bwhy (?:don't|dont|do not) (?:you|they) ${CALL_ME}\\b`, "g"),
+  /\bdidn't need(?: (?:the|this|your|any))* (?:calls?|reminders?)\b/g,
+  /\b(?:don't|dont|do not) need (?:the|this|your) (?:call|reminder)\b/g,
+  // "Never mind, don't call back, I'll keep it", and "Yes, but tell him don't call me before nine".
+  new RegExp(`\\bnever ?mind (?:please )?(?:don't|dont|do not|no need to) ${CALL_ME}(?: (?:me|us))? back\\b`, "g"),
+  new RegExp(`(?<=^(?:oh |um |uh )?(?:yes|yeah|yep|sure)\\b.*)\\b(?:don't|dont|do not) ${CALL_ME}(?: (?:me|us))? (?:before|after|until|till|at|during|while|when)\\b`, "g"),
+  /\bdid you (?:lose|forget|delete|remove) (?:my|our|this) number\b/g,
 ];
 
 /** Whether a caller's words ask for no more calls. */
 export const isSpokenOptOut = (text: string): boolean => {
-  const normalized = wordsOf(text).join(" ");
+  const words = wordsOf(text).join(" ");
+  // "Why do you keep calling? Stop." ends with a request of its own.
+  const last = wordsOf(text.split(/[.!?;]+/).filter((sentence) => /\w/.test(sentence)).at(-1) ?? "").join(" ");
+  if (last !== words && BARE_STOP.test(last)) return true;
+  const normalized = NOT_A_REQUEST.reduce((rest, pattern) => (pattern === PAST_CALL && WISH.test(words) ? rest : rest.replace(pattern, "that")), words);
   return SPOKEN_OPT_OUT_PATTERNS.some((pattern) => pattern.test(normalized));
 };
 

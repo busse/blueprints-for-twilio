@@ -507,7 +507,7 @@ describe("what counts as a yes", () => {
   it.each(NOT_A_YES)("asks again after %j, at the read-back and at the visit question", async (words) => {
     const back = await readBack();
     await back.say(words);
-    expect(back.lastLine()).toBe(`Sorry, I didn't catch that. ${BACK}`);
+    expect(back.lastLine()).toBe(`Sorry, I didn't catch that. Please say yes or no. ${BACK}`);
     expect(changes(back)).toBe(0);
     const visit = await visitAsked();
     await visit.say(words);
@@ -530,10 +530,10 @@ describe("what counts as a yes", () => {
     expect(phone.did("appointment_confirm")).toBe(1);
   });
 
-  it.each(["Okay", "Right", "Uh huh", "Go ahead", "Never mind"])("checks once after %j to the visit question", async (words) => {
+  it.each(["Okay", "Right", "Uh huh", "Never mind"])("checks once after %j to the visit question", async (words) => {
     const phone = await visitAsked();
     await phone.say(words);
-    expect(phone.lastLine()).toBe("Just to check. Should I keep your visit on Wednesday, December 16 at 10:00am as it is?");
+    expect(phone.lastLine()).toBe("Just to check. Please say yes or no. Should I keep your visit on Wednesday, December 16 at 10:00am as it is?");
     expect(changes(phone)).toBe(0);
   });
 
@@ -574,6 +574,228 @@ describe("what counts as a yes", () => {
     await visit.hear();
     await visit.say("Yes.");
     expect(visit.did("appointment_confirm")).toBe(1);
+  });
+});
+
+/** An answer that opens with a clear yes confirms the visit that's already booked. */
+const AGREES = [
+  "Yes, we'll be home", "Yep, see you then", "Yeah, that should be fine", "Yessir, we'll be there", "Sure, my wife will be home", "Absolutely, come on over", "Yes, that's still good for us",
+  "Yes, my daughter will let you in", "Yes, Wednesday at 10 is good", "Yes, the 16th is fine", "Yes, in the morning is good", "Hello, yes, we'll be home", "Yes, see you tomorrow", "Yes that's fine, you can end the call now",
+  "Sounds good to me", "Yes, I think so", "Yes, that's great, see you then", "Yes, all good", "Oh yes, I've got it on my calendar", "Go ahead", "He was here last year, lovely man. Yes, that's perfect, thank you.", "That should be fine",
+  "confirm", "please confirm it", "Can you confirm it?", "Yes, please confirm", "I'd like to confirm my visit",
+];
+/** An answer with a question, a no, a contrast, a change, or another day or time asks. */
+const ASKS = [
+  "Yes, push it back", "Yes, hold off", "Yes, I decline", "Yes, I'm busy that day", "Yes, but I'm out of town", "Yes, except the garage", "Yes, unless it rains", "Yes, if my son is home", "Yes, not that day",
+  "Yeah, I won't be there", "Yes, I'd like to move it", "Yes, later is better", "Yes, who is coming?", "Yes, what time is it", "Yeah, and will he call first", "Yes, is he bringing a ladder", "Yes, he has a ladder?",
+  "Yes, Thursday", "Yes, at 11", "Yes, 2pm", "Yes, the 17th", "Yes, in the afternoon", "Yes, next week", "Yes, Wednesday next week", "Yes, December 18", "Yes, this evening", "Yes, today", "Yeah right",
+  "Yes, this is Becky", "Yes, I'm Becky", "Yes, maybe", "Yes, I'm sick", "Yes, sorry, wrong day", "Yes, let me check", "Yes, it's already fixed", "Yes, I'll call you back",
+  "He was late last time. Yes, who is coming", "I can't do that. Yes, another day", "Yes, I'm here", "My wife said so", "Yes, confirm it with my wife first", "Don't confirm it", "Yes, I'll be at work", "Yes. You didn't call me last time",
+];
+describe("a yes to the visit that's booked", () => {
+  const visitAsked = async () => {
+    const phone = await answerPhone();
+    await confirmName(phone);
+    await phone.hear();
+    return phone;
+  };
+  it.each(AGREES)("confirms at once: %s", async (words) => {
+    const phone = await visitAsked();
+    await phone.say(words);
+    expect(phone.did("appointment_confirm")).toBe(1);
+    expect(phone.did("contact_opt_out_by_phone")).toBe(0);
+  });
+  it.each(ASKS)("asks: %s", async (words) => {
+    const phone = await visitAsked();
+    await phone.say(words);
+    expect(phone.did("appointment_confirm") + phone.did("appointment_reschedule") + phone.did("contact_opt_out_by_phone")).toBe(0);
+    expect(phone.lastLine()).toMatch(/\?$/);
+  });
+  it.each(["My sister lives there", "Yes, hold off", "Yes, I decline"])("asks for a yes or no after %j, and a plain yes then confirms", async (words) => {
+    const phone = await visitAsked();
+    await phone.say(words);
+    expect(phone.lastLine()).toMatch(/Please say yes or no\. Should I keep your visit on Wednesday, December 16 at 10:00am as it is\?$/);
+    await phone.hear();
+    await phone.say("Yes.");
+    expect(phone.did("appointment_confirm")).toBe(1);
+  });
+  it("doesn't count before the time was heard, even with a fast voice", async () => {
+    const phone = await answerPhone({ voice: 90 });
+    await confirmName(phone);
+    await phone.hear("I'm calling to");
+    await phone.say("Yes, we'll be home.");
+    expect(phone.did("appointment_confirm")).toBe(0);
+  });
+  it("doesn't count over the start of the question when Twilio reports nothing", async () => {
+    const phone = await answerPhone();
+    await confirmName(phone);
+    await phone.wait(2_500);
+    phone.send({ type: "prompt", voicePrompt: "Yes, we'll be home.", lang: "en-US", last: true });
+    await phone.wait(600);
+    expect(phone.did("appointment_confirm")).toBe(0);
+    expect(phone.lastLine()).toMatch(/^Please say yes or no\. Should I keep your visit on/);
+  });
+  it.each(["I'm here.", "Yes, sorry, I can hear you."])("repeats the question after %j", async (words) => {
+    const phone = await visitAsked();
+    await phone.say(words);
+    expect(phone.lastLine()).toBe(VISIT);
+  });
+  it("stays strict for a new time", async () => {
+    const phone = await answerPhone();
+    await askToMove(phone);
+    await phone.hear("has three");
+    await phone.say("The first.");
+    await phone.hear();
+    await phone.say("Yes, we'll be home.");
+    expect(phone.did("appointment_reschedule")).toBe(0);
+    expect(phone.lastLine()).toBe("Sorry, I didn't catch that. Please say yes or no. That's Thursday, December 17 at 9:00am. Should I book it?");
+  });
+});
+
+describe("who answered", () => {
+  it("says it's an automated assistant to someone who asks, then asks its question again", async () => {
+    const phone = await answerPhone();
+    await phone.hear();
+    await phone.say("Are you a real person?");
+    expect(phone.lastLine()).toBe("I'm an automated assistant, not a person. Is this Becky Turner?");
+    await phone.hear();
+    await phone.say("Yes.");
+    await phone.hear();
+    await phone.say("Are you a real person?");
+    expect(phone.lastLine()).toBe(`I'm an automated assistant, not a person. ${VISIT}`);
+    await phone.hear();
+    await phone.say("No, can we move it?");
+    await phone.hear();
+    await phone.say("Is this a robot?");
+    expect(phone.lastLine()).toBe(`I'm an automated assistant, not a person. ${LIST}`);
+    await phone.hear();
+    await phone.say("The second one.");
+    expect(phone.did("appointment_reschedule")).toBe(1);
+  });
+  it("still gives the number to someone who asks for a person", async () => {
+    const phone = await answerPhone();
+    await confirmName(phone);
+    await phone.hear();
+    await phone.say("Can I talk to a real person?");
+    expect(phone.lastLine()).toMatch(/^I can't connect you to a person/);
+  });
+  it("leaves the voicemail line when a greeting goes on after the name", async () => {
+    const phone = await answerPhone();
+    await phone.hear();
+    await phone.say("Hi, this is Becky.");
+    await phone.say("Please leave me a message.");
+    expect(phone.lastLine()).toMatch(/^Hello, this is the automated scheduling assistant/);
+    await expectPoliteEnd(phone);
+  });
+  it.each(["Yes, but I'm busy right now.", "This is Becky, I'm out at the moment."])("reads the visit after %j", async (words) => {
+    const phone = await answerPhone();
+    await phone.hear();
+    await phone.say(words);
+    expect(phone.lastLine()).toBe(`Thank you. ${VISIT}`);
+    expect(phone.outcomes()).toEqual(["answered"]);
+  });
+  it.each([["No.", "unconfirmed"], ["She's not here.", "unconfirmed"], ["Sorry, wrong number.", "wrong_person"]])("stores %j as %s, and says goodbye", async (words, outcome) => {
+    const phone = await answerPhone();
+    await phone.hear();
+    await phone.say(words);
+    expect(phone.outcomes()).toEqual([outcome]);
+    expect(phone.lastLine()).toMatch(/^Thank you, and sorry to bother you\./);
+    expect(phone.did("reminder_visit")).toBe(0);
+    await expectPoliteEnd(phone);
+  });
+});
+
+describe("an answer over the goodbye to a silent line", () => {
+  const leave = async (start?: (phone: Phone) => Promise<void>, options = {}) => {
+    const phone = await answerPhone(options);
+    await start?.(phone);
+    while (!/can't hear/.test(phone.lastLine())) await phone.wait(500);
+    await phone.wait(1_000);
+    return phone;
+  };
+  it("brings the call back, and stores the answer and not the silence", async () => {
+    const phone = await leave();
+    expect(phone.outcomes()).toEqual([]);
+    await phone.say("Yes, this is Becky.");
+    expect(phone.lastLine()).toBe(`Thank you. ${VISIT}`);
+    await phone.hear();
+    await phone.say("Yes, we'll be home.");
+    expect(phone.did("appointment_confirm")).toBe(1);
+    expect(phone.outcomes()).toEqual(["answered"]);
+    await expectPoliteEnd(phone);
+  });
+  it("takes a choice from the list", async () => {
+    const phone = await leave(askToMove);
+    await phone.say("The second one.");
+    expect(phone.asked.at(-1)).toMatchObject({ name: "appointment_reschedule", parameters: { p_starts_at: OPEN_TIMES[1] } });
+  });
+  it.each(["Yes.", "Hello?", "Mm-hmm."])("asks the question again after %j, which may only mean they're there", async (words) => {
+    const phone = await leave(confirmName);
+    await phone.say(words);
+    expect(phone.lastLine()).toBe(VISIT);
+    expect(phone.did("appointment_confirm")).toBe(0);
+    await phone.hear();
+    await phone.say("Yes.");
+    expect(phone.did("appointment_confirm")).toBe(1);
+  });
+  it("stops as soon as they speak, and confirms a full yes", async () => {
+    const phone = await answerPhone();
+    await confirmName(phone);
+    while (!/can't hear/.test(phone.lastLine())) await phone.wait(100);
+    await phone.wait(700);
+    await phone.say("Yes, sorry, I'm here, that's fine.");
+    expect(phone.transcript()).not.toContain("let you go");
+    expect(phone.did("appointment_confirm")).toBe(1);
+    await expectPoliteEnd(phone);
+  });
+  it("says the goodbye again, in full, when a sound stopped it and no words follow", async () => {
+    const phone = await leave(confirmName);
+    phone.send({ type: "interrupt", utteranceUntilInterrupt: "I can't hear", durationUntilInterruptMs: 900 });
+    await expectPoliteEnd(phone);
+    expect(phone.transcript().split("I can't hear you, so")).toHaveLength(3);
+  });
+  it("comes back once, then ends", async () => {
+    const phone = await leave(confirmName);
+    await phone.say("Hello?");
+    await phone.wait(30_000);
+    while (!/can't hear/.test(phone.lastLine())) await phone.wait(500);
+    await phone.wait(1_000);
+    await phone.say("Hello?");
+    expect(phone.lastLine()).toMatch(/^I can't hear you/);
+    await expectPoliteEnd(phone);
+  });
+  it("lets a goodbye be one, and stores the silence when the line closes", async () => {
+    const phone = await leave();
+    await phone.say("Okay, bye.");
+    expect(phone.lastLine()).toMatch(/^Sorry, I can't hear anyone\./);
+    await expectPoliteEnd(phone);
+    expect(phone.outcomes()).toEqual(["unconfirmed"]);
+    const left = await leave();
+    left.hangUp();
+    await left.wait(100);
+    expect(left.outcomes()).toEqual(["unconfirmed"]);
+  });
+  it("still takes a request to stop", async () => {
+    const phone = await leave();
+    await phone.say("Stop calling me.");
+    expect(phone.lastLine()).toMatch(NO_MORE_CALLS);
+    await expectPoliteEnd(phone);
+    expect(phone.outcomes()).toEqual(["opted_out"]);
+  });
+  it("doesn't come back near the time limit", async () => {
+    const phone = await answerPhone();
+    await confirmName(phone);
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < 8.3 * 60_000) {
+      await phone.wait(18_000);
+      await phone.say("Can you repeat that?");
+    }
+    while (!/can't hear/.test(phone.lastLine())) await phone.wait(500);
+    expect(Date.now() - startedAt).toBeGreaterThan(8.9 * 60_000);
+    expect(Date.now() - startedAt).toBeLessThan(10 * 60_000);
+    await phone.say("Hello?");
+    expect(phone.lastLine()).toMatch(/^I can't hear you/);
+    await expectPoliteEnd(phone);
   });
 });
 

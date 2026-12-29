@@ -245,17 +245,40 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     expect(await attemptOf(call.reminderId)).toEqual({ outcome: "answered", call_sid: call.callSid });
   });
 
-  it("ends a call that someone else answers with no visit detail and no model, and never tries again", async () => {
+  it("ends a call to a wrong number with no visit detail and no model, and never tries again", async () => {
     const call = placed.get(CUSTOMERS.tara.phone)!;
     const before = (await records()).modelCalls;
     const relay = await openRelay(call, (await answer(call)).twiml);
-    const result = await relay.say("This is her husband, she's out. When is the visit?");
+    const result = await relay.say("You have the wrong number. What visit?");
     expect(result.ended, result.reply).toBe(true);
     expect(result.reply).toBe("Thank you, and sorry to bother you. Please ask Tara Bennett to call Ottersby Boiler Service at 5 5 5, 5 5 5, 0 1 0 8. Goodbye.");
     expect((await records()).modelCalls).toBe(before);
     expect(await attemptOf(call.reminderId)).toEqual({ outcome: "wrong_person", call_sid: call.callSid });
     expect(await reminderOf(call.reminderId)).toEqual({ status: "skipped", reason: "wrong_person" });
     relay.close();
+  });
+
+  it("keeps a request to stop that the database couldn't take, and saves it after the call, before any later reminder", async () => {
+    const call = (await placeReminderCalls()).get(CUSTOMERS.becky.phone)!;
+    const consentOf = async () => (await table(stack).select("contact_consents?select=status&customer_id=eq.a0000000-0000-4000-8000-000000000174&channel=eq.voice"))[0]?.["status"];
+    const relay = await openRelay(call, (await answer(call)).twiml);
+    failingFunction = "contact_opt_out_by_phone";
+    try {
+      const result = await relay.say("Stop calling me.");
+      expect(result.reply).toMatch(/^I'm sorry, your request to stop these calls hasn't been saved yet\. I'll keep trying\./);
+      relay.close();
+      // The object has tried again by now, and failed again.
+      await pause(1_000);
+      expect(await consentOf()).toBe("consented");
+    } finally {
+      failingFunction = null;
+    }
+    for (let waited = 0; waited < 5_000 && (await consentOf()) !== "opted_out"; waited += 100) await pause(100);
+    expect(await consentOf()).toBe("opted_out");
+    await table(stack).update(`reminders?id=eq.${call.reminderId}`, { status: "pending", due_at: new Date().toISOString() });
+    const before = (await records()).placedCalls.length;
+    await (await miniflare.getWorker()).scheduled({ cron: "* * * * *" });
+    expect((await records()).placedCalls).toHaveLength(before);
   });
 
   it("asks the customer to call when a turn fails, and doesn't promise that a person will", async () => {

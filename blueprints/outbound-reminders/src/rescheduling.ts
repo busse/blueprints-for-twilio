@@ -111,13 +111,13 @@ export const ruleBasedIntentModel: IntentModel = async (original) => {
   const praise = message.replace(GREETING, " ");
   if (has(message, /\b(cancel\w*|call it off)\b/)) return "cancel";
   if (has(message, /\b(?:don't|do not|no need to|never) (?:move|change|reschedule)\b/)) return "unclear";
-  if (has(message, /\b(move|change|postpone|push (?:it|that) back|too (?:early|late)|busy|reschedul\w*|another|different|other (day|time)|can't|cannot|won't|doesn't work|does not work|no longer|not good)\b/)) return "move";
+  if (has(message, /\b(move|change|postpone|push (?:it|that) back|too (?:early|late)|busy|reschedul\w*|another|different|other (day|time)|can't|cannot|won't|doesn't work|does not work|no longer|not? good)\b/)) return "move";
   if (has(praise, NOT_GOOD)) return "move";
   if (has(message, /\b(that's all|that is all|bye|goodbye|nothing else|no thanks)\b/)) return "done";
   if (has(message, /^\s*no\b/) && !mentionsCanceling) return "move";
   if (message.trimEnd().endsWith("?") && !has(message, /\b(yes|yeah|yep|confirm)\b/)) return "unclear";
   if (mentionsCanceling || has(message, /\b(forget it|drop it|what|when|which|who|but|unless|except|if)\b/)) return "unclear";
-  if (has(praise, /\b(yes|yeah|yep|works|fine|good|great|perfect|confirm|see you)\b/)) return "confirm";
+  if (has(praise, /\b(yes|yessir|yeah|yep|yup|sure|absolutely|works|fine|good|great|perfect|confirm|see you|go ahead)\b/)) return "confirm";
   return "unclear";
 };
 
@@ -252,6 +252,8 @@ const YES_PHRASE = [
   "(?:yes|yeah|yep|yup) (?:that's|it's) (?:ok|okay)",
 ].join("|");
 const SAYS_YES = `(?:${YES}|(?:${YES_PHRASE})(?: (?:fine|great|well|perfectly))?(?: for me)?)`;
+/** "Yeah right" can mean no. */
+const DOUBTFUL = /^(?:yeah|sure) right$/;
 const PLAIN_YES = new RegExp(`^(?:(?:${HESITATION}|${POLITE}) )*${SAYS_YES}(?: (?:and )?(?:${SAYS_YES}|${POLITE}))*$`);
 
 /**
@@ -259,7 +261,10 @@ const PLAIN_YES = new RegExp(`^(?:(?:${HESITATION}|${POLITE}) )*${SAYS_YES}(?: (
  * yes, so a word outside them means the call asks. A list of small words to
  * ignore isn't enough: "okay so" and "that's okay, thanks" aren't a yes.
  */
-export const isPlainYes = (message: string): boolean => !message.trimEnd().endsWith("?") && PLAIN_YES.test(answerWords(message).join(" "));
+export const isPlainYes = (message: string): boolean => {
+  const text = answerWords(message).join(" ");
+  return !message.trimEnd().endsWith("?") && !DOUBTFUL.test(text) && PLAIN_YES.test(text);
+};
 
 /** "That one", with nothing around it but a yes: "Yes, I'll take that one, please". */
 const POINTS = new RegExp(`^(?:(?:${HESITATION}|${POLITE}|${YES}) )*(?:(?:i'll|let's|lets|i'd like to|can i) )?(?:(?:take|do|book|have|i'd like) )?(?:(?:that|this)(?: (?:one|time|option))?|(?<=(?:take|do|book|have) )it)(?: (?:works|is ${FINE})(?: for me)?)?(?: (?:${POLITE}|${YES}))*$`);
@@ -283,11 +288,60 @@ const KEEPS_TIME = /^(?:(?:yes|yeah|yep|sure|ok|okay|um|uh|oh) )*(?:i'll be ther
 /** Sounds people make to show they're listening to a list. */
 export const isListeningNoise = (message: string): boolean => /^(?:(?:um|hmm|uh huh|oh|ok|okay|m+ hm+|mhm+) ?)+$/.test(answerWords(message).join(" "));
 
-/** "Okay", "uh huh" and "yeah, go ahead" can mean "I'm listening". */
-const ONLY_LISTENING = /^(?:(?:um|uh huh|uh|oh|ok|okay|right|good|great|m+ hm+|mhm+) ?)+$|\bgo ahead\b/;
+/** "Okay" and "uh huh" can mean "I'm listening". */
+const ONLY_LISTENING = /^(?:(?:um|uh huh|uh|oh|ok|okay|right|good|great|m+ hm+|mhm+) ?)+$/;
 export const plainlyConfirms = (message: string): boolean => {
   const text = answerWords(message).join(" ");
   return !message.trimEnd().endsWith("?") && (KEEPS_TIME.test(text) || (isPlainYes(message) && !ONLY_LISTENING.test(text)));
+};
+
+/** "Yes, we'll be home" opens with a yes. */
+const OPENING_YES = /^(?:(?:um|uh|oh|well|hi|hello|hey|good morning|good afternoon) )*(?:yes|yessir|yep|yup|yeah|sure|absolutely)\b/;
+const NO_OR_CONTRAST = /\b(?:no|nope|nah|not|never|cannot|but|however|except|wait|actually|unless|if)\b|n't\b/;
+/** A change, a delay, or a reason they may not be there. */
+const WANTS_CHANGE =
+  /\b(?:mov(?:e|ed|ing)|chang(?:e|ed|ing)|cancel\w*|call it off|reschedul\w*|switch\w*|postpone\w*|delay\w*|later|earlier|sooner|another|different|instead|push\w*|put (?:it |that )?off|hold|declin\w*|refus\w*|skip|forget|drop|busy|away|out of town|at work|working|unavailable|on vacation|conflict|problem|sick|hospital|wrong|hate|sold|fixed|already|stop|maybe|perhaps|probably|i guess|whatever|let me|forward|call you|(?:have|need|got) to (?:go|see|work|leave|think|check|ask)|(?:i'm|i'll be|we're|we'll be) (?:\w+ )?(?:out|gone))\b/;
+const ASKS_SOMETHING =
+  /\b(?:what|what's|when|when's|where|where's|who|who's|why|how|how's|which)\b|(?:^|\b(?:and|so|also) )(?:can|could|would|will|do|does|did|is|are|am|should|may) (?:you|i|we|he|she|they|it|that|this|there|the|my|our|someone|anyone)\b/;
+/** "Confirm", "please confirm it", "Can you confirm my visit?". Not "confirm it with my wife first". */
+const CONFIRM_REQUEST = new RegExp(
+  `^(?:(?:${HESITATION}|${POLITE}|${YES}) )*(?:(?:can|could|would) you |(?:can|could) i |i'd like to |i would like to |i want to |let's )?(?:(?:please|just) )*confirm(?: (?:it|that|this|(?:my|our|the|that) (?:time|(?:appointment|visit)(?: time)?)))?(?: (?:${POLITE}))*$`,
+);
+/** Ways to agree to a visit that's booked, besides a yes. */
+const AGREES = new RegExp(`^(?:(?:${HESITATION}|${POLITE}|${YES}) )*(?:sounds ${FINE} to (?:me|us)|(?:that|it) (?:should|would|will) (?:be ${FINE}|work)|all good|works for us|see you (?:then|there)|we'll be (?:there|home|here)|i'll be home)(?: (?:for (?:me|us)|${POLITE}|${YES}|see you then))*$`);
+/** Words for a day or an hour, and those the call can't compare with the visit. */
+const NAMES_TIME = /\d|\b(?:\w+day|morning|afternoon|noon|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|second|third)\b/;
+const UNREAD_TIME =
+  /\b(?:mon|tues?|wed|thurs?|fri|sat|sun|weekends?|weeks?|months?|next|tonight|today|tomorrow|evenings?|nights?|midnight|january|february|march|april|june|july|august|september|october|november|december|\w+(?:teenth|tieth)|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|twenty)\b/;
+
+/** "Yes, this is Becky", said again. It answers the question before. */
+const SAYS_WHO = /\b(?:this is|speaking|my name)\b|^(?:yes|yeah|yep) (?:i'm|i am|it's) (?!(?:home|ready|sure|good|fine|free|available|in|ok|okay|great|perfect|happy)\b)\w+$/;
+
+/** Whether an answer names a day or a time that isn't surely the visit's. "See you tomorrow" fits a visit tomorrow. */
+const namesOtherTime = (text: string, { startsAt, timeZone }: Visit): boolean => {
+  const dayOf = (instant: number): string => formatWhen(new Date(instant).toISOString(), timeZone).replace(/ at .*/, "");
+  const day = dayOf(Date.parse(startsAt));
+  const now = Date.now();
+  const nearby = day === dayOf(now) ? "today" : day === dayOf(now + 24 * 60 * 60_000) ? "tomorrow" : null;
+  const rest = nearby ? text.replace(new RegExp(`\\b${nearby}\\b`, "g"), " ").replace(/ +/g, " ").trim() : text;
+  return UNREAD_TIME.test(rest) || (NAMES_TIME.test(rest.replace(/\b(?:today|holiday|birthday|everyday)\b/g, " ")) && readChoice(rest, [startsAt], timeZone) === null);
+};
+
+/**
+ * Whether an answer agrees to the visit as it's booked. This is wider than a
+ * yes to "Should I book it?", because the visit is already booked, so a
+ * mistake costs less. A sentence in it opens with a clear yes, as "Yes,
+ * we'll be home" does, and none of it has a question, no, contrast, change, or other day or time.
+ */
+export const agreesToVisit = (message: string, visit: Visit): boolean => {
+  const text = answerWords(message).join(" ");
+  if (CONFIRM_REQUEST.test(text)) return true;
+  // "He was here last year, lovely man. Yes, that's perfect": the yes can open a later sentence.
+  const opensWithYes = message.split(/[.;!\n]+/).some((sentence) => OPENING_YES.test(answerWords(sentence).join(" ")));
+  if (message.includes("?") || DOUBTFUL.test(text) || !(opensWithYes || AGREES.test(text)) || ONLY_LISTENING.test(text)) return false;
+  if (NO_OR_CONTRAST.test(text) || WANTS_CHANGE.test(text) || SAYS_WHO.test(text) || /\bconfirm/.test(text) || namesOtherTime(text, visit)) return false;
+  const sentences = message.split(/[.,;:!\n]+/).map((sentence) => answerWords(sentence).join(" ")).filter(Boolean);
+  return sentences.every((sentence) => !ASKS_SOMETHING.test(sentence.replace(OPENING_YES, "").trim()));
 };
 
 /** "No, the second one": a no to the last line, then a choice. */
@@ -381,7 +435,7 @@ export const resumed = (state: ConversationState): ConversationState => (state.p
 const askAgain = (state: ConversationState, question: string): TurnResult => {
   const misses = (state.misses ?? 0) + 1;
   if (misses >= MAX_MISSES) return giveUp(state);
-  const wayOut = misses < 2 ? "" : state.asked || state.isChecking ? `${YES_OR_NO} ` : state.offered.length > 0 ? "To leave your visit as it is, say keep it. " : "";
+  const wayOut = state.asked || state.isChecking ? `${YES_OR_NO} ` : misses > 1 && state.offered.length > 0 ? "To leave your visit as it is, say keep it. " : "";
   return { reply: `Sorry, I didn't catch that. ${wayOut}${question}`, state: { ...state, misses, isChecking: false }, ends: null };
 };
 
@@ -532,7 +586,8 @@ const takeTurn = async (message: string, state: ConversationState, tools: VisitT
   if (intent === "move" && !state.heardTimes?.length && offered.length > 0) return heardTooLittle({ reply: offer(visit, offered), state: offering(state, offered), ends: null });
   if (intent === "move" && state.asked && offered.length > 1) return { reply: `All right. ${offer(visit, offered)}`, state: offering({ ...state, misses: 0 }, offered), ends: null };
   if (intent === "move" && offered.length === 0) return offerOpenTimes({ ...state, misses: 0 }, tools);
-  // The model heard a yes, and the words hold more than one. The call checks.
+  // The model heard a yes. Code confirms only when the words agree, and asks when they hold more.
+  if (intent === "confirm" && offered.length === 0 && !state.paused && agreesToVisit(message, visit)) return confirmVisit();
   if (intent === "confirm" && offered.length === 0) return checkVisit();
   if (intent === "done") return { reply: "Thank you. Your visit stays as it is. Goodbye.", state, ends: "caller_done" };
   // A time read back is asked about again, so a yes to it still books it.
@@ -540,8 +595,8 @@ const takeTurn = async (message: string, state: ConversationState, tools: VisitT
     const line = bookQuestion(state.asked, visit);
     return WANTS_REPEAT.test(text) ? { reply: line, state, ends: null } : askAgain(state, line);
   }
-  // "Okay" may mean "I'm listening", and a second unclear answer needs a simpler question.
-  if (offered.length === 0 && !WANTS_REPEAT.test(text) && (ONLY_LISTENING.test(text) || KEEPS_VISIT.test(text) || (state.misses ?? 0) > 0)) return checkVisit();
+  // An unclear answer gets a yes or no question.
+  if (offered.length === 0 && !WANTS_REPEAT.test(text)) return checkVisit();
   const question = offered.length > 0 ? offer(visit, offered) : `I can confirm your visit on ${formatWhen(visit.startsAt, visit.timeZone)} or move it to another open time. Which would you like?`;
   if (WANTS_REPEAT.test(text)) return { reply: question, state: offering(state, offered), ends: null };
   return askAgain(offering(state, offered), question);
