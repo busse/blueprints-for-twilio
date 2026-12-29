@@ -14,7 +14,7 @@ import {
   type UnmatchedHandoffAnswer,
 } from "../../domain/handoffs";
 import { COMPLETED_ACTION_LIMIT, type CompletedAction, type OfferedSlot } from "../../agent/prompt";
-import type { ConversationState, ReceiptData } from "../../agent/turn";
+import { listNotHeard, type ConversationState, type ReceiptData } from "../../agent/turn";
 import { hasSignals, type SignalCounts } from "../../domain/misses";
 
 /** A Twilio conversation a channel handled, as channel_conversation_record takes it. */
@@ -114,11 +114,27 @@ export const toStoredState = (state: ConversationState): StoredState => ({
   unclear_turns_in_row: state.unclearTurnsInRow,
   turns_without_action: Math.min(state.turnsWithoutAction ?? 0, STORED_TURNS_WITHOUT_ACTION_LIMIT),
   tokens_used: state.tokensUsed,
-  offered_slots: state.offeredSlots
+  // The whole list is on the person's phone by the next text, so all of it is kept.
+  offered_slots: (state.unheardList ?? state.offeredSlots)
     .slice(0, STORED_OFFERED_SLOT_LIMIT)
     .map((slot) => ({ slot_id: slot.slotId, starts_at: slot.startsAt, ends_at: slot.endsAt })),
   completed_actions: (state.completedActions ?? []).slice(-COMPLETED_ACTION_LIMIT).map(toStoredAction),
 });
+
+/** How long after a turn starts its list can't have been read and answered yet. */
+export const LIST_UNREAD_MS = 5_000;
+
+/**
+ * The state as the sender saw it. Two texts can come before the first
+ * one's reply, as "1" and then "2". When the first gets a new list, the
+ * second was written about the old one, so none of the new times can be
+ * picked by it (listNotHeard).
+ */
+export const stateAsSeen = (state: ConversationState, messageCreatedAt: string | null): ConversationState => {
+  const listedAt = (state.completedActions ?? []).filter((action) => action.kind === "slots_listed").at(-1)?.at;
+  if (messageCreatedAt === null || listedAt === undefined || state.offeredSlots.length === 0) return state;
+  return Date.parse(messageCreatedAt) < Date.parse(listedAt) + LIST_UNREAD_MS ? listNotHeard(state, state.offeredSlots, 0) : state;
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

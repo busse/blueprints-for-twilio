@@ -27,6 +27,8 @@ const slot = (number: number, startsAt: string): OfferedSlot => ({
 
 /** Tuesday at 8:00am. The fixtures' second appointment holds it. */
 const TAKEN = "2026-12-15T13:00:00.000Z";
+/** Tuesday at 10:00am. It's open, so only two days' notice rules it out. */
+const TUESDAY_TEN = "2026-12-15T15:00:00.000Z";
 /** Monday at 8:00am, two hours before the turn. */
 const PASSED = "2026-12-14T13:00:00.000Z";
 const THURSDAY_NINE = "2026-12-17T14:00:00.000Z";
@@ -50,7 +52,7 @@ const noticeOfTwoDays: SchedulingPort["readGuidance"] = async () => ({
 type Refusal = { why: string; offered: readonly string[]; changes: Partial<SchedulingPort> };
 const REFUSALS: readonly Refusal[] = [
   { why: "was taken", offered: [TAKEN, THURSDAY_NINE, FRIDAY_NINE], changes: {} },
-  { why: "breaks new guidance", offered: [TAKEN, THURSDAY_NINE, FRIDAY_NINE], changes: { readGuidance: noticeOfTwoDays } },
+  { why: "breaks new guidance", offered: [TUESDAY_TEN, THURSDAY_NINE, FRIDAY_NINE], changes: { readGuidance: noticeOfTwoDays } },
   { why: "has passed", offered: [PASSED, THURSDAY_NINE, FRIDAY_NINE], changes: {} },
 ];
 

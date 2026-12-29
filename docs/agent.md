@@ -18,7 +18,7 @@ Each turn does exactly one of these things.
 
 A turn is unclear only when the assistant can't tell what the policyholder wants. A turn that asks for a missing detail of a request it understood, or one where the policyholder supplies a detail, is progress. Separately, 6 turns in a row that end with no action (no confirmation, move, proposal, or handoff) hand off to a person, whatever their reason, so a conversation can't go round in circles. The manifest holds both numbers.
 
-The first reply in a conversation says it comes from an automated assistant and names the firm. On a phone call, the greeting says it before the caller speaks. Every reply that reports an action comes from a template in `src/agent/messages.ts`. The model's own words are used only for a clarifying question, and only after the reply checks pass.
+The first reply in a conversation says it comes from an automated assistant and names the firm. On a phone call, the greeting says it before the caller speaks. Every reply that reports an action comes from a template in `src/agent/messages.ts`. The model's own words are used only for a clarifying question, which must end in a question mark, and only after the reply checks pass.
 
 ## How a turn runs
 
@@ -51,9 +51,10 @@ A turn never throws. Malformed tool calls, unknown tools, port failures, and loo
 | `manifest.ts` | The model, budgets, input trust levels, tools with their permissions, and the writes the host makes for the turn |
 | `guardrail.ts` | Topic screening, injection signals, questions about other customers, and reply screening, including denials of completed actions |
 | `topic-classifier.ts` | The model-based topic classifier |
+| `reply-claims.ts` | Whether a reply the model wrote claims an action or a time |
 | `tools.ts` | Tool definitions, argument validation, and the executor |
 | `prompt.ts`, `messages.ts`, `slots.ts`, and `turn.ts` | The prompt and the conversation record, the reply templates, open-slot search, and the turn |
-| `requested-time.ts` | Whether a message asks for one exact time, checked in code before a time nobody was offered is booked |
+| `requested-time.ts` | Whether a message asks for one exact time, or turns down the one the model picked, both checked in code before a time is booked |
 | `dates.ts` and `slot-choice.ts` | Days and times of day as people say them, and a choice of an offered time, both resolved in code |
 | `plain-intents.ts` | A plain yes to the question whether the time still works, and a move to one named day, both read in code |
 
@@ -194,15 +195,30 @@ A time the firm's policy refuses (`VL001`) still goes to the model, which can fi
 A model can also list times and pick one in the same response. The code books that time only when one of these is true:
 
 - The policyholder was offered it before, and its number hasn't come to mean another time.
-- Their message names it. Code can't tell what a sentence means, so `requested-time.ts` checks something narrower: the message has one clock time and a day, both match the slot, and every other word is on a short list. "Can you move it to Tuesday at 9am?" passes. "Tuesday at 9am doesn't work for me" doesn't.
+- Their message names it. Code can't tell what a sentence means, so `requested-time.ts` checks something narrower: the message has a clock time and a day, both match the slot, and every other word is on a short list. "Can you move it to Tuesday at 9am?" passes. "Tuesday at 9am doesn't work for me" doesn't. Neither does a message that describes the booked visit, such as "Can you move my inspection on Tuesday at 9am?" After "move", "change", "switch", or "put", the time must follow "to". A weekday and a clock time that are also the booked visit's don't count, unless the message gives the date.
 
 Otherwise the policyholder gets the list and picks.
 
+An offered time isn't booked either when the message turns it down. The code knows a short list of phrases for a clear no, such as "none of those", "never mind", and "no thanks". It also compares the pick with a number, day, or time the message names, when it knows every other word.
+
+After any pick that isn't booked, the turn can't confirm the old visit or file a proposal. The policyholder asked for neither. A plain "yes" after "Would you like me to ask a supervisor?" doesn't confirm the old visit. The reply asks which day and time to ask about.
+
+### Only times they heard or saw
+
+A caller can cut the list off, and a second text can arrive before the first one's reply. "The second one" may then mean the earlier list. So a new time can be picked only once the policyholder has heard or seen it:
+
+- On a call, the times in the words Twilio Conversation Relay reports as heard can be picked. If it reports no words, or words that weren't sent, none can. When a prompt comes while the list is still playing and no interrupt is reported, the call estimates what was heard at the slowest speaking rate.
+- By text, a message written before the new list was sent can't pick from it. The code compares the message's `createdAt` with the time of the list, and allows 5 seconds for the reply to go out.
+
+A choice of any other time books nothing, and the policyholder gets the whole list again. The old list isn't used, because "the first one" could mean either.
+
+Two texts that arrive at the same moment run side by side, with no lock. Each is read against the list that was stored when its turn began, so both can book, and the later booking stands.
+
 This is what stays possible:
 
-- When the code can't read a choice, the model picks among the times on offer, and it can pick the wrong one. The reply names the time that was booked.
+- When the code can't read a choice, the model picks among the times on offer, and it can pick the wrong one. After "I'd rather not do the first", it can still book the first. The same goes for a "no" in words the list doesn't have, or in another language. The reply names the time that was booked.
 - A message can name a time in listed words and mean something else.
-- In a turn with no refused pick, a model that calls no tool writes the reply. The reply screen catches "You're all set for Tuesday", but not every wording of a false claim.
+- In a turn with no refused pick, a model that calls no tool writes the reply. That reply must end in a question, may name no day or time but the booked visit's outside a question, and can't use phrases such as "all set" (`reply-claims.ts`). A false claim worded as a question, such as "So Tuesday at 8am, right?", still gets through. So can one that names no time, in words the list doesn't have, with a question after it.
 
 ## Turns the code resolves with no model call
 
@@ -344,6 +360,8 @@ The voice channel passes `onReplySentence` to `handleTurn`, and the core asks th
 2. Each sentence is screened together with everything released before it, with the same screens a whole reply gets: person-only topics, the instructions, tool names, ids, claims of actions, length, and denials of a completed action.
 3. Nothing from a model call is released until the call has ended in text. Text the model writes in a call that goes on to call a tool is a note to itself, never the reply, since every action is reported from a fixed template. On a real call on December 11, 2026, the caller heard such a note ("The policyholder wants to ...") because the sentences finished before a tool call were released. A tool call can't be known until the call ends, so the first sentence now goes out when the model has finished writing. A timeout or a failed call releases nothing.
 4. A sentence that is the model's note to itself is dropped before it's screened, and the sentences after it go on (`isNarration` in `guardrail.ts`). It names the person in the third person ("the policyholder", "the caller", "the customer"), opens with what "they", "he", or "she" wants, or mentions a tool or a function. A text reply drops the same sentences. A reply that is only a note is replaced, and the turn is flagged `narration_removed`.
+
+Before the first sentence goes out, the whole text is checked for a claim (`reply-claims.ts`). A text that fails isn't spoken at all, and the caller hears the fixed clarifying question.
 
 If a later sentence fails after earlier ones were spoken, nothing more of the model's text goes out. The caller hears what the turn would have sent in place of the whole reply, after the words already spoken, and the turn is flagged `reply_stream_cut`:
 

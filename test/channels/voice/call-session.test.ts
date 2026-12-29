@@ -777,4 +777,94 @@ describe("a time that was taken since it was offered", () => {
     expect(spoken()).toContain("Your inspection is now on ");
     expect(scripted.requests).toHaveLength(0);
   });
+
+  /** The caller picks a taken time, and the reply with the new list is ready to be cut short. */
+  const newListOn = async (options: Parameters<typeof createWorld>[0]) => {
+    const setup = createWorld(options);
+    await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    const { reschedule } = setup.world.port;
+    const spoken = () => runtime.sent.map((sent) => sent.token).join("").trim();
+    await say(runtime, "Can I move it to Thursday?");
+    setup.fake.advance(60_000);
+    setup.world.port.reschedule = async () => ({ kind: "slot_taken" });
+    runtime.sent.length = 0;
+    await say(runtime, "The first one, please.");
+    setup.world.port.reschedule = reschedule;
+    const list = spoken();
+    expect(list).toMatch(/^That time is no longer open\. Corin is free .* AM/);
+    runtime.sent.length = 0;
+    return { setup, runtime, spoken, list, offer: list.slice(list.indexOf("Corin")) };
+  };
+  /** A model that would book whatever number it can. */
+  const eager = () => createScriptedModel([{ toolCalls: [{ name: "reschedule_appointment", arguments: { slot_id: "slot-2" } }] }, { text: "Which time works for you?" }]).model;
+  /** The list's words up to the end of its first time. */
+  const throughFirstTime = (list: string) => list.slice(0, list.search(/(AM|PM|noon)/) + 2);
+
+  it.each(["Okay, the second one then.", "Yeah, the first one.", "Number two please", "The second one suits my sister"])("books nothing from a list cut off before its times, and says it again: %s", async (answer) => {
+    const { setup, runtime, spoken, offer } = await newListOn({ model: eager() });
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "That time is no longer open. Corin" });
+    await say(runtime, answer);
+    expect(setup.world.writes).toEqual([]);
+    if (!answer.includes("sister")) expect(spoken()).toBe(offer);
+    // Heard in full, the same words book.
+    runtime.sent.length = 0;
+    setup.fake.advance(60_000);
+    if (answer.includes("sister")) return;
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+  });
+
+  it("books the time they heard, and not one they didn't", async () => {
+    const heardOne = await newListOn({ model: eager() });
+    heardOne.runtime.handlers.interrupt!({ utteranceUntilInterrupt: throughFirstTime(heardOne.list) });
+    await say(heardOne.runtime, "The second one.");
+    expect(heardOne.setup.world.writes).toEqual([]);
+    expect(heardOne.spoken()).toBe(heardOne.offer);
+
+    const again = await newListOn({ model: eager() });
+    again.runtime.handlers.interrupt!({ utteranceUntilInterrupt: throughFirstTime(again.list) });
+    await say(again.runtime, "The first one.");
+    expect(again.setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+  });
+
+  it("treats an interrupt with no words, or with words that weren't sent, as nothing heard", async () => {
+    for (const report of [{}, { utteranceUntilInterrupt: "" }, { utteranceUntilInterrupt: "Something else entirely" }]) {
+      const { setup, runtime, spoken, offer } = await newListOn({ model: eager() });
+      runtime.handlers.interrupt!(report);
+      await say(runtime, "The second one.");
+      expect(setup.world.writes).toEqual([]);
+      expect(spoken()).toBe(offer);
+    }
+  });
+
+  it("keeps the unheard times closed after a turn about something else", async () => {
+    const { setup, runtime, spoken, offer } = await newListOn({ model: createScriptedModel([{ text: "What would you like to know?" }]).model });
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "That time is no longer open." });
+    await say(runtime, "I have a question about the visit");
+    setup.fake.advance(60_000);
+    runtime.sent.length = 0;
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toBe(offer);
+  });
+
+  it("opens the whole list again when the unheard rest is said after the same answer is heard twice", async () => {
+    const { setup, runtime, spoken } = await newListOn({ model: eager() });
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "That time is no" });
+    await say(runtime, "The first one, please.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toContain("Corin is free");
+    setup.fake.advance(60_000);
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+  });
+
+  it("books nothing when the answer comes while the list still plays, with no interrupt reported", async () => {
+    const { setup, runtime, spoken, offer } = await newListOn({ model: eager(), greetingMsPerCharacter: 40 });
+    setup.fake.advance(1_000);
+    await say(runtime, "Okay, the second one then.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toBe(offer);
+  });
 });

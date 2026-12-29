@@ -163,14 +163,14 @@ describe("a whole call with a model that streams", () => {
     connection.sendPrompt("Can Corin come Monday or Tuesday instead?");
     await connection.waitFor((message) => message.type === "text" && (message.token ?? "").length > 0, start);
     const heard = connection.received.slice(start).find((message) => message.type === "text")?.token ?? "";
-    expect(heard).toBe("Corin can come on Monday or Tuesday.");
+    expect(heard).toBe("Corin has openings early in the week.");
     connection.sendInterrupt(heard);
     await connection.waitFor((message) => message.type === "text" && message.last === true, start);
     // Long enough for the rest of the reply to have been sent, had it not been stopped.
     await pause(1_500);
     const messages = textMessages(connection.received, start);
     expect(messages).toEqual([
-      { type: "text", token: "Corin can come on Monday or Tuesday.", last: false },
+      { type: "text", token: "Corin has openings early in the week.", last: false },
       { type: "text", token: "", last: true },
     ]);
     expect((await snapshot(miniflare, callSid)).interrupts).toBe(1);
@@ -181,7 +181,7 @@ describe("a whole call with a model that streams", () => {
     const requests = (await observe(miniflare)).modelRequests;
     expect(requests.length).toBe(before + 1);
     const assistantLines = requests.at(-1)!.filter((message) => message.role === "assistant").map((message) => message.text);
-    expect(assistantLines).toContain("Corin can come on Monday or Tuesday.");
+    expect(assistantLines).toContain("Corin has openings early in the week.");
     expect(assistantLines.join(" ")).not.toContain("Mornings are open");
   }, 20_000);
 

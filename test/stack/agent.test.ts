@@ -224,6 +224,15 @@ describe("a conversation as Harbor Ridge's agent", () => {
     const unasked = await turn("Would another day be open?", [{ toolCalls: [list, pick] }], { ...state, offeredSlots: [] });
     expect(unasked.result.flags).toContain("slot_not_shown");
     expect(await appointmentRow(appointmentId)).toEqual(before);
+    // An open time on offer, a clear no, and a model that picks it, confirms the visit, or files a proposal.
+    const offeredSlots = unasked.result.nextState.offeredSlots;
+    expect(offeredSlots.length).toBeGreaterThan(0);
+    for (const next of [pick, { name: "confirm_appointment", arguments: {} }, { name: "file_proposal", arguments: { change: "cancel", request_summary: "Asked to cancel." } }]) {
+      const declined = await turn("None of those work for me", [{ toolCalls: [pick, next] }, { text: "Which day would suit you?" }], { ...state, offeredSlots });
+      expect(declined.result.flags).toContain("policyholder_said_no");
+      expect(declined.result.outcome).toBe("clarifying");
+      expect(await appointmentRow(appointmentId)).toEqual(before);
+    }
   }, 60_000);
 
   it("files a proposal for a weekend request, with the expiry from the firm's policy", async () => {

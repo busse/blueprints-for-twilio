@@ -20,6 +20,8 @@ export type InboundSmsEvent = {
   /** Every SMS recipient address. For an inbound message this is the firm's number. */
   recipientAddresses: readonly string[];
   text: string;
+  /** When the message was created, as Twilio reports it. Null when the payload has no readable time. */
+  createdAt: string | null;
 };
 
 export type InboundReading =
@@ -67,6 +69,8 @@ export const readInboundSmsEvent = (payload: unknown): InboundReading => {
   const text = isRecord(content) ? (stringField(content, "text") ?? "") : "";
   if (text.trim().length === 0) return { kind: "ignored", reason: "empty_message" };
 
+  const createdAt = stringField(data, "createdAt");
+
   return {
     kind: "sms",
     event: {
@@ -76,6 +80,7 @@ export const readInboundSmsEvent = (payload: unknown): InboundReading => {
       senderAddress,
       recipientAddresses,
       text,
+      createdAt: createdAt !== null && Number.isFinite(Date.parse(createdAt)) ? createdAt : null,
     },
   };
 };

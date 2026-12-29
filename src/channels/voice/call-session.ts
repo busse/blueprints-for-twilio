@@ -55,7 +55,8 @@ import { twiMLRequestFromForm, type ConversationId, type ConversationSession, ty
 import type { TopicClassifier } from "../../agent/guardrail";
 import type { LanguageModel } from "../../agent/model";
 import type { ContextLookup, ConversationContext, SchedulingPort } from "../../agent/ports";
-import { characterCount, handleTurn, initialConversationState, type ConversationState, type ReceiptData, type TurnResult } from "../../agent/turn";
+import type { OfferedSlot } from "../../agent/prompt";
+import { characterCount, handleTurn, initialConversationState, listNotHeard, type ConversationState, type ReceiptData, type TurnResult } from "../../agent/turn";
 import { unmatchedHandoffSummary } from "../../domain/handoffs";
 import type { ConversationRecordAnswer, ConversationRecords } from "../sms/records";
 import type { FirmRoute, RoutingTable } from "../sms/routing";
@@ -78,6 +79,7 @@ import {
   silenceDelayMs,
   silentPlayback,
   SPEECH_SLOWEST_MS_PER_CHARACTER,
+  timesHeard,
   unheardRest,
   type PlaybackEstimate,
 } from "./playback";
@@ -363,6 +365,10 @@ type LiveCall = {
   lastReplyText: string | null;
   /** What Conversation Relay says the caller heard before an interrupt, until it's applied to the history. */
   pendingInterruption: string | null;
+  /** The open times the last reply listed, and its words. Null when it listed none. */
+  spokenList: { text: string; slots: readonly OfferedSlot[] } | null;
+  /** The words heard of a reply cut short, until the offered times are trimmed to them. Empty when the report had none. */
+  listCutHeard: string | null;
   flags: Set<string>;
   /** The conversation id last recorded, and the write in flight or done. */
   recordedConversationId: string | null;
@@ -1045,6 +1051,7 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
         // Nothing said yet carries the introduction, so it opens this line when it's owed.
         const line = introduce(await handOffSlowTurn(live, context, "hard_limit"));
         live.lastReplyText = line;
+        live.spokenList = null;
         live.spokenReplies.push(line);
         const tokens = spokenTokens(line);
         outgoing.send(sentencesSent > 0 ? tokens.map((token, index) => (index === 0 ? ` ${token}` : token)) : tokens);
@@ -1107,6 +1114,8 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
       const said = [introductionInStream ? withIntroduction(streamedText, workspace.firmName) : streamedText, replyText].filter(Boolean).join(" ");
       live.spokenReplies.push(said);
       live.lastReplyText = said;
+      const offer = timedOut ? undefined : result.actions.find((action) => action.kind === "slots_offered");
+      live.spokenList = offer?.kind === "slots_offered" && offer.slots.length > 0 ? { text: said, slots: offer.slots } : null;
       if (replyText.length > 0) {
         const tokens = spokenTokens(speechText(replyText));
         outgoing.send(sentencesSent > 0 ? tokens.map((token, index) => (index === 0 ? ` ${token}` : token)) : tokens);
@@ -1144,8 +1153,32 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
       sleep,
     });
 
-  /** Trims the history to what the caller heard, once the turn has its state. */
+  /** Leaves only the times the caller heard open to a pick, after a list was cut short. */
+  const trimOffer = (live: LiveCall) => {
+    const heard = live.listCutHeard;
+    live.listCutHeard = null;
+    if (heard === null || !live.state || !live.spokenList) return;
+    const { text, slots } = live.spokenList;
+    live.state = listNotHeard(live.state, slots, timesHeard(text, heard, slots.length));
+  };
+
+  /**
+   * A prompt that came while the list was still playing, with no report of an
+   * interrupt. The words heard are estimated at the slowest speaking rate, so
+   * no time counts as heard before it was said.
+   */
+  const noteSpokenOver = (live: LiveCall, arrivedAtMs: number) => {
+    // A report for a reply that's still ending is applied before the next turn reads the offer.
+    trimOffer(live);
+    if (!live.spokenList || !live.lastReply || live.lastReply.cutHeard !== null || arrivedAtMs >= live.lastReply.shortestEndMs) return;
+    const characters = Math.max(0, Math.floor((arrivedAtMs - live.lastReplyStartedAtMs) / timings.playbackMsPerCharacter));
+    live.listCutHeard = live.spokenList.text.slice(0, characters);
+    trimOffer(live);
+  };
+
+  /** Trims the history, and the times on offer, to what the caller heard, once the turn has its state. */
   const applyInterruption = (live: LiveCall) => {
+    trimOffer(live);
     const heard = live.pendingInterruption;
     live.pendingInterruption = null;
     if (heard === null || !live.state || live.lastReplyText === null) return;
@@ -1182,6 +1215,12 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
     log({ event: "voice.prompt_dropped", ...base(live), reason: "same_answer", asked_again: rest !== null });
     if (rest === null) return;
     restoreTrimmedReply(live, null);
+    if (live.spokenList && live.state) {
+      // The whole list is on offer again, unless this is cut short too.
+      const { unheardList: _unheard, ...state } = live.state;
+      live.state = { ...state, offeredSlots: live.spokenList.slots };
+      live.spokenList = { text: rest, slots: live.spokenList.slots };
+    }
     live.spokenReplies.push(rest);
     startReply(live);
     const outgoing = replyOnSocket(live, conversationId, undefined);
@@ -1335,6 +1374,7 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
     }
     live.spokenReplies.push(spoken);
     live.lastReplyText = step.reply;
+    live.spokenList = null;
     startReply(live);
     const outgoing = replyOnSocket(live, conversationId, undefined);
     outgoing.send(spokenTokens(spoken));
@@ -1388,6 +1428,7 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
         }
         if (handled === "answered") return null;
       }
+      noteSpokenOver(live, arrivedAtMs);
       const turn = runTurn(live, conversationId, message, session, abortSignal);
       live.currentTurn = turn;
       try {
@@ -1409,6 +1450,7 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
     tac.onInterrupt(({ utteranceUntilInterrupt }) => {
       live.interrupts += 1;
       live.pendingInterruption = typeof utteranceUntilInterrupt === "string" ? utteranceUntilInterrupt : null;
+      live.listCutHeard = live.pendingInterruption ?? "";
       // The speech stopped where the caller cut in, and the reply playing
       // was heard up to the words Conversation Relay reports.
       live.playback = silentPlayback(nowMs());
@@ -1513,6 +1555,8 @@ export const createCallSession = (dependencies: CallSessionDependencies): CallSe
       spokenReplies: [],
       lastReplyText: null,
       pendingInterruption: null,
+      spokenList: null,
+      listCutHeard: null,
       flags: new Set(),
       recordedConversationId: null,
       conversationRecording: null,

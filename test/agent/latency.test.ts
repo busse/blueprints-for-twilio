@@ -239,7 +239,7 @@ describe("streaming a reply", () => {
 
   it("a later sentence that claims an action is held, and the fixed clarifying question follows", async () => {
     const { result, sentences, world } = await voiceTurn("I need to change the visit, my daughter has work", [
-      { text: "Let me see what I can do. I have moved your inspection to Friday." },
+      { text: "Let me see what I can do. I have moved your inspection. Is there anything else?" },
     ]);
     expect(sentences).toEqual(["Let me see what I can do."]);
     expect(result.flags).toContain("reply_stream_cut");

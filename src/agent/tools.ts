@@ -19,11 +19,14 @@
 //    tool that writes is refused, and read-only tools still run.
 // 8. After a refused pick, no other time is booked in the same turn. A pick
 //    is refused when the time was taken, has passed, or breaks guidance,
-//    when no list has its slot_id, or under rule 9. They hear the open
-//    times and choose again.
+//    when no list has its slot_id, or under rules 9 and 10. The booked
+//    visit isn't confirmed and no proposal is filed either.
 // 9. A time listed in this turn is booked in this turn only when the
 //    policyholder was offered it before, or their message names its day and
 //    clock time in words code knows (requested-time.ts).
+// 10. An offered time isn't booked when the message says a clear no, or
+//    plainly names another number, day, or time. In a message with a word
+//    code doesn't know, the model's choice stands.
 
 import { localDateTime, zonedInstant } from "../domain/time";
 import { isBefore, isoDate, resolveDay, resolveTimeOfDay, weekdayOf } from "./dates";
@@ -33,7 +36,7 @@ import { formatLocalIso, formatWhen } from "./messages";
 import type { ObjectSchema, ToolCall, ToolDefinition, ToolResult } from "./model";
 import type { ConversationContext, FirmPolicy, ProposalRequest, SchedulingPort, HandoffReason } from "./ports";
 import type { OfferedSlot } from "./prompt";
-import { asksForTime } from "./requested-time";
+import { asksForTime, refusesPick } from "./requested-time";
 import { GUIDANCE_REFUSAL, NO_GUARD, type SlotGuard } from "../supervision/guidance";
 
 // ------------------------------------------------------------ definitions
@@ -196,6 +199,10 @@ export type ToolFlag =
   | "slot_number_reused"
   /** The model listed a time and picked it in one turn, and the policyholder was never offered it and didn't name it. Nothing was written. */
   | "slot_not_shown"
+  /** The message plainly names another number, day, or time than the one the model picked. Nothing was written. */
+  | "another_time_named"
+  /** The model picked a time after the policyholder said a clear no. Nothing was written. */
+  | "policyholder_said_no"
   /** A tool that writes, on a turn whose message carried an injection signal. Nothing was written. */
   | "injection_write_refused";
 
@@ -375,6 +382,15 @@ export const executeToolCall = async (
     return { outcome: { kind: "refuse", detail: "the write was stopped before it ran" }, state: withFlag(next, "write_stopped") };
   }
 
+  // After a pick that wasn't booked, the policyholder asked for neither of these.
+  const afterRefusal = state.pickRefused || (state.rescheduleRefusedAsOutsidePolicy && call.name === "confirm_appointment");
+  if (afterRefusal && (call.name === "confirm_appointment" || call.name === "file_proposal")) {
+    return {
+      outcome: { kind: "continue", result: result(call, { error: "the picked time wasn't booked, so nothing else is written now. Ask the policyholder what they want." }, true) },
+      state: next,
+    };
+  }
+
   switch (call.name) {
     case "list_open_slots": {
       const { refusedSlot } = state;
@@ -441,7 +457,7 @@ export const executeToolCall = async (
       // A time the message names in words code knows is booked. Any other must
       // be one the policyholder was offered, and under this number, since they
       // may have picked it from the earlier list.
-      if (!asksForTime(dependencies.message, slot.startsAt, zone, now)) {
+      if (!asksForTime(dependencies.message, slot.startsAt, context.appointment.startsAt, zone, now)) {
         const offeredBefore = state.offeredSlots.find((candidate) => candidate.slotId === slotId);
         const numberReused = offeredBefore !== undefined && !startsAtSameTime(offeredBefore, slot);
         if (numberReused || !state.offeredSlots.some((candidate) => startsAtSameTime(candidate, slot))) {
@@ -450,6 +466,14 @@ export const executeToolCall = async (
             state: { ...withFlag(next, numberReused ? "slot_number_reused" : "slot_not_shown"), pickRefused: true },
           };
         }
+      }
+      const refusal = refusesPick(dependencies.message, slot.startsAt, state.offeredSlots, zone, now);
+      if (refusal !== null) {
+        const error = refusal === "no" ? "the policyholder said no. Leave the visit as it is." : "the policyholder named another time. Ask which one they want.";
+        return {
+          outcome: { kind: "continue", result: result(call, { error }, true) },
+          state: { ...withFlag(next, refusal === "no" ? "policyholder_said_no" : "another_time_named"), pickRefused: true },
+        };
       }
       if (Date.parse(slot.startsAt) <= now.getTime()) return refusePick(call, next, slot, "that time has passed.");
       const verdict = guard.check(slot);

@@ -3,7 +3,7 @@
 // twice.
 import { describe, expect, it } from "vitest";
 
-import { answerKey, heardInFull, queueSpeech, SAME_ANSWER_WINDOW_MS, sameAnswer, silenceDelayMs, silentPlayback, unheardRest } from "../../../src/channels/voice/playback";
+import { answerKey, heardInFull, queueSpeech, SAME_ANSWER_WINDOW_MS, sameAnswer, silenceDelayMs, silentPlayback, timesHeard, unheardRest } from "../../../src/channels/voice/playback";
 
 const VISIT_QUESTION = "Thank you. I'm calling to remind you about your inspection on Wednesday, December 16th at 10 AM with Corin. Does that time still work for you?";
 
@@ -57,5 +57,25 @@ describe("one answer heard twice", () => {
     expect(sameAnswer({ previous, text: "Yes.", atMs: 11_000, heardSincePrevious: true })).toBe(false);
     expect(sameAnswer({ previous, text: "Yes, that works.", atMs: 11_000, heardSincePrevious: false })).toBe(false);
     expect(sameAnswer({ previous: null, text: "Yes.", atMs: 11_000, heardSincePrevious: false })).toBe(false);
+  });
+});
+
+describe("the times of a list the caller heard", () => {
+  const list = "That time is no longer open. Corin is free Thursday at 9 AM or 10 30 AM, or Friday at noon. Which would you like?";
+  it.each([
+    ["", 0],
+    ["That time is no longer open. Corin is free Thursday at 9", 0],
+    ["That time is no longer open. Corin is free Thursday at 9 A", 0],
+    ["That time is no longer open. Corin is free Thursday at 9 AM", 1],
+    ["That time is no longer open. Corin is free Thursday at 9 AM or 10 30", 1],
+    ["That time is no longer open. Corin is free Thursday at 9 AM or 10 30 AM, or Friday", 2],
+    ["That time is no longer open. Corin is free Thursday at 9 AM or 10 30 AM, or Friday at noon", 3],
+    [list, 3],
+    ["Something else", 0],
+  ])("%s", (heard, times) => expect(timesHeard(list, heard, 3)).toBe(times));
+
+  it("counts a time as heard before when the rest of the list doesn't have it", () => {
+    expect(timesHeard("Friday at noon. Which would you like?", "", 3)).toBe(2);
+    expect(timesHeard("Friday at noon. Which would you like?", "Friday at noon", 3)).toBe(3);
   });
 });

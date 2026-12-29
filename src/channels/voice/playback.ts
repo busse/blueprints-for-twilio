@@ -113,6 +113,25 @@ export const unheardRest = (sent: string, heard: string): string | null => {
   return null;
 };
 
+/** A clock time as spokenClock says it. */
+const SPOKEN_CLOCK = /\b(?:\d{1,2}(?: \d{2})? (?:AM|PM)|noon|midnight)\b/g;
+
+/**
+ * How many of a list's times the caller heard. The words end with the list,
+ * or with its last part when the unheard rest is said again: any time the
+ * words don't have was heard before. When the heard words aren't the start
+ * of what was sent, none of its times count.
+ */
+export const timesHeard = (sent: string, heard: string, listed: number): number => {
+  const sentWords = wordsHeard(sent);
+  const heardWords = wordsHeard(heard);
+  const counted = heardWordCount(sentWords, heardWords);
+  // A word cut mid-way wasn't heard.
+  const complete = counted > 0 && sentWords[counted - 1] !== heardWords[counted - 1] ? counted - 1 : counted;
+  const ends = [...sent.matchAll(SPOKEN_CLOCK)].map((match) => wordsHeard(sent.slice(0, match.index + match[0].length)).length).slice(-listed);
+  return listed - ends.length + ends.filter((end) => end <= complete).length;
+};
+
 /** The words of an answer, for comparing two answers. */
 export const answerKey = (text: string): string => wordsHeard(text).join(" ");
 

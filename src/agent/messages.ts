@@ -36,6 +36,9 @@ export const formatLocalIso = (iso: string, timeZone: string): string => {
 export const introduction = (firmName: string): string =>
   `This is the automated scheduling assistant for ${firmName}.`;
 
+/** How timeNeedsApproval ends, by text and on a call. A yes after it is about the supervisor. */
+export const SUPERVISOR_QUESTION = "Would you like me to ask a supervisor?";
+
 export const MESSAGES = {
   confirmed: (when: string) => `Your inspection on ${when} is confirmed. Reply here if you need to change it.`,
   alreadyConfirmed: (when: string) => `Your inspection on ${when} is already confirmed. Reply here if you need to change it.`,
@@ -47,7 +50,9 @@ export const MESSAGES = {
   timeNotOpen: "That time is no longer open.",
   /** The reply when the picked time is outside policy and the model filed no proposal. */
   timeNeedsApproval: (when: string) =>
-    `That time needs a supervisor's approval, so your inspection on ${when} stays booked. Would you like me to ask a supervisor?`,
+    `That time needs a supervisor's approval, so your inspection on ${when} stays booked. ${SUPERVISOR_QUESTION}`,
+  /** The reply to a plain yes after timeNeedsApproval. A yes there never confirms the booked time. */
+  whichTimeForSupervisor: "Which day and time should I ask a supervisor about?",
   noSlots: (adjuster: string) =>
     `I didn't find an open time with ${adjuster} before your inspection deadline. Tell me a day and time that works, and I'll ask a supervisor.`,
   proposalMove: (firmName: string, requested: string, decideBy: string, current: string) =>
