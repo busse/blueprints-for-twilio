@@ -12,8 +12,7 @@ Ottersby Boiler Service is a fictional business. All data in this repo is synthe
 
 ## Know before you use it
 
-- It only places calls and can't answer one. Five of its messages ask for a call: to a customer who wants to cancel, to one who finds no open time, when a turn fails, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
-- It can act on an answer that the customer didn't mean as a choice. After it reads the open times, "One second, please" books the second one. When it asks whether the visit still works, "That's not a good time" confirms it. Fix this before you call real customers ([issue 26](https://github.com/busse/blueprints-for-twilio/issues/26)).
+- It only places calls and can't answer one. Eight of its messages ask for a call: to a customer who wants to cancel, to one who asks for a person, to one who turns down every time, to one who finds no open time, after three answers it can't read, when a turn fails, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Architecture
@@ -30,7 +29,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 [docs/architecture.md](docs/architecture.md) has the call's sequence, the components, and where each rule is enforced.
 
-## The pattern in 310 lines
+## The pattern in 328 lines
 
 Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
 
@@ -38,13 +37,13 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 148–205 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
+| 3 | `src/call-session.ts` | 153–218 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
 | 4 | `src/opt-out.ts` | 30–48 | The spoken phrases that opt a number out with no model |
 | 5 | `src/identity-check.ts` | 133–193 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
-| 7 | `src/rescheduling.ts` | 154–183 | `rescheduleTurn`, one turn after the visit question, with tools bound to that visit |
+| 7 | `src/rescheduling.ts` | 272–311 | `answerToOffer` and `rescheduleTurn`, one turn after the visit question: a choice read in code, a time read back when the answer is unsure, and tools bound to that visit |
 
-That's 310 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+That's 328 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
 ## Security and production readiness
 

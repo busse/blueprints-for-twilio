@@ -194,6 +194,16 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     expect((await records()).modelCalls).toBe(before + 1);
     expect(offered.reply).toMatch(/^Rick Dawson has three open times\. The first option is .+\. The second option is .+\. The third option is .+\. Which one works for you\?$/);
 
+    // "The first" can be a day of the month, so the call reads the time back.
+    // A yes that cuts it off agrees to nothing, and no model reads any of it.
+    const readBack = await relay.say("The first.");
+    const firstOffered = /The first option is (.+?)\. The second/.exec(offered.reply)?.[1];
+    expect(readBack).toMatchObject({ reply: `That's ${firstOffered}. Should I book it?`, ended: false });
+    relay.interrupt("That's");
+    expect(await relay.say("Yes.")).toMatchObject({ reply: readBack.reply, ended: false });
+    expect((await relay.say("No.")).reply).toBe(`All right. ${offered.reply}`);
+    expect((await records()).modelCalls).toBe(before + 1);
+
     const rebooked = await relay.say("The second one.");
     expect(rebooked.ended).toBe(true);
     expect(rebooked.reply).toMatch(/^Done\. Your annual boiler service is now on .+ with Rick Dawson\. Thank you, goodbye\.$/);

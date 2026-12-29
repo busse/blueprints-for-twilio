@@ -34,7 +34,7 @@ import { FASTEST_MS_PER_CHARACTER, identityStep, initialIdentityGate, openingMom
 import { createNodeStyleSocket } from "./node-style-socket";
 import { isSpokenOptOut, spokenOptOutReply } from "./opt-out";
 import { callBackNumberOf } from "./ports";
-import { NO_VISIT, rescheduleTurn, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
+import { BOOK_IT, isPlainYes, NO_VISIT, rescheduleTurn, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
 
 /** The longest a call may run. The object is billed while it's awake, so a forgotten call ends. */
 export const MAX_CALL_MILLISECONDS = 10 * 60_000;
@@ -71,6 +71,8 @@ type LiveCall = {
   identityQuestion: { text: string; heard: string | null; saidAtMilliseconds: number } | null;
   /** The visit question until it's heard, with the words heard of it when an interrupt cut it off. */
   visitQuestion: { text: string; heard: string | null; repeats: number } | null;
+  /** The last line that a plain yes answers with a booking, with the words heard of it when an interrupt cut it off. */
+  bookingQuestion: { text: string; heard: string | null } | null;
   ending: boolean;
   timers: ReturnType<typeof setTimeout>[];
 };
@@ -93,6 +95,9 @@ const heardInFull = (said: string, heard: string): boolean => {
   const heardWords = wordsOf(heard);
   return heardWords.length >= saidWords.length - 1 && heardWords.every((word, index) => (saidWords[index] ?? "").startsWith(word));
 };
+
+/** Whether an interrupt came after the time in a line that ends by asking to book it. */
+const timeWasHeard = (said: string, heard: string): boolean => wordsOf(heard).length >= wordsOf(said).length - wordsOf(BOOK_IT).length;
 
 /** Each word is its own text token, so an interrupt can stop a reply partway. */
 const wordTokens = (text: string): string[] => text.split(/(?<=\s)/).filter((token) => token !== "");
@@ -199,8 +204,16 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       }
       live.visitQuestion = null;
     }
+    const booking = live.bookingQuestion;
+    if (booking && booking.heard !== null && live.conversation.asked && !timeWasHeard(booking.text, booking.heard) && isPlainYes(message)) {
+      // A yes said before the time was read out can't agree to it.
+      live.bookingQuestion = { text: booking.text, heard: null };
+      log({ event: "voice.asked_again", call_sid: live.callSid, question: "booking" });
+      return { line: booking.text, ends: null };
+    }
     const turn = await rescheduleTurn(message, live.conversation, toolsFor(database!, live.conversation.visit), model);
     live.conversation = turn.state;
+    if (turn.reply.endsWith(BOOK_IT)) live.bookingQuestion = { text: turn.reply, heard: null };
     return { line: turn.reply, ends: turn.ends };
   };
 
@@ -224,6 +237,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       // What the customer heard of the question they talked over.
       if (live.identityQuestion && live.identityQuestion.heard === null) live.identityQuestion.heard = typeof utteranceUntilInterrupt === "string" ? utteranceUntilInterrupt : "";
       if (live.visitQuestion && live.visitQuestion.heard === null) live.visitQuestion.heard = typeof utteranceUntilInterrupt === "string" ? utteranceUntilInterrupt : "";
+      if (live.bookingQuestion && live.bookingQuestion.heard === null) live.bookingQuestion.heard = typeof utteranceUntilInterrupt === "string" ? utteranceUntilInterrupt : "";
       log({ event: "voice.interrupted", call_sid: live.callSid });
     });
     live.runtime.voiceChannel.on("setup", ({ callSid }: { callSid: string }) => {
@@ -252,7 +266,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     const live: LiveCall = {
       callSid, reminderId, customerPhone, customerName: target.full_name, businessName: target.business_name, callBackNumber, runtime,
       token: null, socket: null, conversationId: null, gate: initialIdentityGate, conversation: null, openingAtMilliseconds: null, identityQuestion: null,
-      visitQuestion: null, ending: false, timers: [],
+      visitQuestion: null, bookingQuestion: null, ending: false, timers: [],
     };
     registerHandlers(live);
     live.timers.push(
