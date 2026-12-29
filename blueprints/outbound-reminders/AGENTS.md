@@ -16,6 +16,10 @@ Tell the developer these before you plan to use the blueprint in their project.
 - Rules in code decide which spoken answers are clear enough to act on. They were tried with made-up answers, in English, and not yet with a real caller. Listen to your first calls.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
+## Versions
+
+The version is in `package.json`, and `CHANGELOG.md` says what each one changed and what to do about it. When you copy code from here into another project, write this blueprint's name and version in that project. To update a copy, read [Versions and updates](https://blueprints.chrisbusse.com/versions.md) first.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

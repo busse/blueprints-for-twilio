@@ -6,6 +6,8 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/human-approval-over-a2h` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-human-approval-over-a2h` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
+This is version 0.1.1. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+
 The assistant here is a small rule-based one, and the blueprint calls no Twilio service. It acts only when it knows every phrase in a message, and asks otherwise, so it asks about some plain requests too. Replace it with a model before customers use it, and test that model on `test/not-requests.ts`. A change within policy needs no approval, so a misread message can move a visit. A platform blueprint such as Twilio Agent Connect on Cloudflare Workers can call it from its turn handler. The code was cut from Visitline, the working demo, and trimmed to one scenario.
 
 Quillfeather Chimney Sweeps and Brackenford Gutter Works are fictional businesses. All data in this repo is synthetic.

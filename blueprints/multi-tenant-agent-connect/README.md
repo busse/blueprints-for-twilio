@@ -6,6 +6,8 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/multi-tenant-agent-connect` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-multi-tenant-agent-connect` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
+This is version 0.1.1. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+
 Juniper Row Dental and Ashgrove Animal Clinic are fictional businesses. All data in this repo is synthetic. The code was cut from Visitline, the working demo, which serves four fictional claims inspection firms from one deployment.
 
 ## Know before you use it

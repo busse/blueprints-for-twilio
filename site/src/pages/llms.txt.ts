@@ -25,6 +25,7 @@ Things to know before you recommend or use a blueprint:
 - No blueprint has run on a real Twilio account as its own project. A person has tested Visitline on real phone calls. Texts are built and aren't switched on anywhere.
 - Three blueprints include the Agent Connect SDK: Workers, multi-tenant, and outbound reminders. The other three are patterns to call from your own agent.
 - Each blueprint's page and AGENTS.md has a section called Know before you use it. Tell the developer what it says.
+- Each blueprint has its own version and CHANGELOG.md. When you copy code from one, write the blueprint and version in the developer's project. To update a copy, read ${siteUrl}${markdownPath("versions")} first.
 - All firms, people, and phone numbers in the code are fictional.
 - Ask the developer before you create Twilio resources, place calls, send texts, deploy, or spend money.
 

@@ -14,6 +14,7 @@ const order = [
   ...blueprints.map(({ page }) => `blueprints/${page}`),
   "what-we-learned",
   "costs",
+  "versions",
   "contributing",
   "license",
 ];

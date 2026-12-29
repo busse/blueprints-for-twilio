@@ -6,6 +6,8 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/agent-connect-on-workers` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-agent-connect-on-workers` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
+This is version 0.1.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+
 Bramblewick Bike Repair is a fictional company. All data in this repo is synthetic. The code was cut from Visitline, the working demo, which is a multi-tenant appointment assistant whose voice channel ran on a real Twilio account on December 10, 2026. This blueprint itself hasn't run on a real account yet.
 
 ## Know before you use it

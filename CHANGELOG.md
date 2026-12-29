@@ -2,8 +2,9 @@
 
 This file lists what each change added to Blueprints for Twilio and Visitline, newest first. Dates are when each change merged, in Coordinated Universal Time.
 
-## December 28, 2026
+## December 29, 2026
 
+- Give each blueprint its own version number, changelog, and tag. Outbound reminders and per-conversation receipts are 0.2.0, because each needs something from you when you update.
 - Stop a reminder call from acting on an answer the customer didn't mean as a choice. "One second, please" used to book the second open time, and "That's not a good time" confirmed the visit. The call now acts at once only on a plain answer. It reads any other choice back, and books or confirms only after a yes. It also understands more answers, such as "1:00 PM" and "number two", lets the customer keep the visit, and stops after three answers it can't read.
 - Read open times on a reminder call as options, such as "The first option is Wednesday, December 30 at 9:00am". The call used to say that the engineer "can come on the first", which sounds like a date.
 - Stop two reminder messages from promising that a person will call, because the blueprint doesn't tell anyone to. They now ask the customer to call `CALL_BACK_NUMBER`.
@@ -11,8 +12,11 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 - Give the sample people in five blueprints familiar names that are easy to say aloud, such as Kate Parker and Mark Becker. The local sign-in addresses and passwords that use a person's name changed with them. If you set up one of the four that use Supabase before this change, run `make db-reset` there to load the new names. It deletes whatever else is in that blueprint's local database.
 - Call outbound reminders and the supervision loop upcoming releases, where the pages said "Not ready yet", and say what each pattern already does in Visitline.
 - Cut the line from the home page's film, captions, and transcript that said the blueprints snap together.
+
+## December 28, 2026
+
 - Say on the home page that the six blueprints were cut from Visitline and don't plug into each other, and what "Not ready yet" means. Take out test totals that had gone out of date, and name all three reminder messages that ask for a call back.
-- Save the receipts meter's figures between texts, in D1. Two overlapping texts both count, unless one of them has already ended the conversation, and then the other is refused with an error. Also, a conversation that was already open when metering began gets a partial receipt. If you ran the receipts blueprint before this change, run `make reset`, because its first migration now allows an unknown figure in three more columns. If you copied that migration into your own database, allow NULL in `input_tokens`, `output_tokens`, and `outbound_segments` there.
+- Save the receipts meter's figures between texts, in D1. Two overlapping texts both count, unless one of them has already ended the conversation, and then the other is refused with an error. Also, a conversation that was already open when metering began gets a partial receipt. If you have a receipts table from before this change, apply `migrations/0003_unknown_figures.sql`, which allows an unknown figure in three more columns and keeps your receipts.
 - Add a guide to using the receipts blueprint in your own project: what to copy, what to change, how to keep the meter's figures between texts, and which tests to bring. An AI coding tool moved the pattern into a made-up project, and the guide covers what it had to work out.
 - Open every blueprint's README, `AGENTS.md`, and page with what to know before you use it, such as the receipts blueprint not being connected to a live agent yet. Until now, only deeper pages said these things, or only the code showed them.
 - Correct statements that all six blueprints include the Agent Connect SDK. Three do. Also correct what the human approval blueprint's database checks itself, and complete the start steps in `/llms.txt`.

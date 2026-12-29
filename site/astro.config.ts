@@ -61,7 +61,7 @@ export default defineConfig({
         },
         {
           label: "Reference",
-          items: ["what-we-learned", "costs"],
+          items: ["what-we-learned", "costs", "versions"],
         },
         {
           label: "Project",

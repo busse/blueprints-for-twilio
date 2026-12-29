@@ -16,6 +16,10 @@ Tell the developer these before you plan to use the blueprint in their project.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
 
+## Versions
+
+The version is in `package.json`, and `CHANGELOG.md` says what each one changed and what to do about it. When you copy code from here into another project, write this blueprint's name and version in that project. To update a copy, read [Versions and updates](https://blueprints.chrisbusse.com/versions.md) first.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

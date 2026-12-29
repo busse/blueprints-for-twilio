@@ -25,6 +25,7 @@ On December 28, 2026, an AI coding tool moved this pattern into a small fictiona
 | `src/report.ts` | Copy it, and rename "saved appointment" to your own result. |
 | `migrations/0001_receipts.sql` | Copy it if your database is D1 or another SQLite, and change the allowed outcomes. On another kind of database, rewrite the table and its three triggers so they refuse the same things. |
 | `migrations/0002_open_conversations.sql` | Copy it on D1 or another SQLite. On another kind of database, rewrite the table. |
+| `migrations/0003_unknown_figures.sql` | Copy it only if your receipts table came from version 0.1.0. A new project doesn't need it. |
 | `LICENSE` | Keep the MIT notice with the code you copy. |
 
 The imports have no file extensions, so run the code with a bundler or `tsx`, or add the extensions.

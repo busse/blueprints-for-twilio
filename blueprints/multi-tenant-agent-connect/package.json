@@ -1,7 +1,7 @@
 {
   "name": "multi-tenant-agent-connect",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "One Twilio Agent Connect deployment serving two firms, with each firm's data and Conversation Memory kept apart",
   "type": "module",
