@@ -981,7 +981,7 @@ describe("a whole call as it should go now", () => {
     // A short acknowledgement while the open times were looked up.
     expect(connection.received.slice(start).filter(isAcknowledgement)).toHaveLength(1);
 
-    expect(await ask(connection, "Let me get the Monday option.")).toBe(
+    expect(await ask(connection, "I'll take the Monday option.")).toBe(
       "Your inspection is now on Monday, December 14th at 8 AM with Corin. Is there anything else I can help with?",
     );
     expect(await ask(connection, "Actually, I just realized, can I get Saturday evening?")).toBe("Which Saturday, and what time?");

@@ -63,6 +63,7 @@ import {
   weekendDayWords,
 } from "./plain-intents";
 import { screenClaims, type ClaimScreen } from "./reply-claims";
+import { choosesPlainly } from "./requested-time";
 import { resolveSlotChoice } from "./slot-choice";
 import { isoDate, weekdayOf } from "./dates";
 import { localDateTime, type LocalDate } from "../domain/time";
@@ -953,12 +954,12 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
         // After a question about some of the times, "the first one" can mean the first of those.
         const lastNamed = completedSoFar.at(-1);
         const placeUnsure = lastNamed?.kind === "slots_listed" && lastNamed.startsAts.join() !== offered.map((slot) => slot.startsAt).join();
-        // "Tuesday is fine" can mean the Tuesday the visit is already on.
-        const isVisitDay = choice.weekdayAlone !== null && choice.weekdayAlone === localDateTime(new Date(context.appointment.startsAt), zone).isoWeekday;
         const heard = offered.indexOf(choice.slot) < (state.heardTimes ?? offered.length);
         // Choosing the time that was read back says yes to it.
         const isAsked = choice.slot === askedSlot && !state.askedUnheard;
-        if (!choice.isPlain || (!isAsked && (!heard || (choice.byPosition && placeUnsure) || isVisitDay))) return readBack(choice.slot);
+        // "Tuesday is fine" can mean the Tuesday the visit is already on, but not right after another Tuesday was read back.
+        const isPlain = choosesPlainly(input.message, choice.slot.startsAt, offered, isAsked ? null : context.appointment.startsAt, zone, now);
+        if (!isPlain || choice.numberUnsure || (!isAsked && (!heard || (choice.byPosition && placeUnsure)))) return readBack(choice.slot);
       }
       const chosen = saidYes ? askedSlot : choice.kind === "one" ? choice.slot : null;
       if (chosen) {

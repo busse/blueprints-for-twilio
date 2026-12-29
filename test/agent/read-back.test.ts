@@ -10,7 +10,9 @@ import { createScriptedModel, type ScriptStep } from "../../src/agent/scripted-m
 import { handleTurn, initialConversationState, type ConversationState } from "../../src/agent/turn";
 import { fromStoredState, toStoredState } from "../../src/channels/sms/records";
 import { spokenReplyFor } from "../../src/channels/voice/spoken-replies";
-import { createWorld, NOW, OWN, OWN_FIRM_ID } from "./fixtures";
+import { createMemoryPort } from "../../src/agent/memory-port";
+import { ASK_FIRST, BOOKED_VISIT, LISTED, LIST_SENT_AT, PLAIN_CHOICES } from "./choice-messages";
+import { createWorld, NOW, otherFirm, OWN, OWN_FIRM_ID, ownFirm } from "./fixtures";
 
 /** The visit is on Wednesday, December 16 at 10:00am. */
 const THURSDAY_NINE = "2026-12-17T14:00:00.000Z";
@@ -54,7 +56,7 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
     ["Let's do Thursday", THURSDAY_NINE],
     ["Friday works", FRIDAY_NINE],
     ["noon on Monday", null],
-    ["11 works for me", MONDAY_ELEVEN],
+    ["11am works for me", MONDAY_ELEVEN],
   ])("a plain choice books at once: %s", async (message, startsAt) => {
     const { say, booked } = talk(channel, MIXED);
     await say(message);
@@ -69,6 +71,8 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
     ["Hold on, the second one", FRIDAY_NINE],
     ["I think Friday", FRIDAY_NINE],
     ["the last", MONDAY_ELEVEN],
+    ["11 works for me", MONDAY_ELEVEN],
+    ["Let me get the Monday option", MONDAY_ELEVEN],
   ])("anything less plain is read back once, and a yes books it: %s", async (message, startsAt) => {
     const { say, booked } = talk(channel, MIXED);
     const asked = await say(message);
@@ -188,6 +192,44 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
     const { say, booked } = talk(channel, [THURSDAY_NINE], [], { asked: THURSDAY_NINE, completedActions: [{ kind: "slots_listed", at: NOW.toISOString(), startsAts: [THURSDAY_NINE] }] });
     await say("Yes");
     expect(booked()).toEqual([THURSDAY_NINE]);
+  });
+});
+
+// The supervision loop blueprint runs the same replies through its own turn.
+describe.each(CHANNELS)("the shared replies to a list, on %s", (channel) => {
+  const reply = async (message: string, steps: readonly ScriptStep[]) => {
+    const now = new Date(LIST_SENT_AT);
+    const firm = ownFirm();
+    const appointments = firm.appointments.map((entry) =>
+      entry.id === OWN.appointmentId ? { ...entry, startsAt: BOOKED_VISIT, endsAt: new Date(Date.parse(BOOKED_VISIT) + 7_200_000).toISOString(), inspectionDeadline: "2027-01-10T15:00:00.000Z" } : entry,
+    );
+    const world = createMemoryPort({ firms: [{ ...firm, appointments }, otherFirm()], boundFirmId: OWN_FIRM_ID, clock: () => now });
+    const result = await handleTurn(
+      { firmId: OWN_FIRM_ID, senderPhone: OWN.phone, message, channel, receivedAt: now, state: { ...initialConversationState, turns: 1, appointmentId: OWN.appointmentId, offeredSlots: offer(LISTED) } },
+      { port: world.port, model: createScriptedModel(steps).model },
+    );
+    return { result, writes: world.writes };
+  };
+  const picks = (number: number): ScriptStep => ({ toolCalls: [{ name: "reschedule_appointment", arguments: { slot_id: `slot-${number}` } }] });
+
+  it.each(ASK_FIRST)("books nothing, whichever number the model picks: %s", async (message) => {
+    for (const number of [1, 2, 3]) {
+      const { writes } = await reply(message, [picks(number), picks(number), { text: "You're all set." }]);
+      expect(writes, `number ${number}`).toEqual([]);
+    }
+  });
+
+  it.each(PLAIN_CHOICES)("books %s as number %i, or reads it back when a number alone could be an hour", async (message, number) => {
+    for (const other of [1, 2, 3].filter((candidate) => candidate !== number)) {
+      const wrong = await reply(message, [picks(other), picks(other), { text: "You're all set." }]);
+      expect(wrong.writes, `number ${other}`).not.toMatchObject([{ startsAt: LISTED[other - 1] }]);
+    }
+    const { result, writes } = await reply(message, [picks(number)]);
+    // On a call, "one" can be one o'clock, so only a number called an option or a position books at once.
+    if (channel === "voice" && /^\d/.test(message)) {
+      expect(writes).toEqual([]);
+      expect(result.reply).toMatch(/Should I book it\?$/);
+    } else expect(writes).toMatchObject([{ operation: "reschedule", startsAt: LISTED[number - 1] }]);
   });
 });
 

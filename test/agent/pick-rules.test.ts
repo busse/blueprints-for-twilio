@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SchedulingPort } from "../../src/agent/ports";
 import type { OfferedSlot } from "../../src/agent/prompt";
-import { refusesPick } from "../../src/agent/requested-time";
+import { choosesPlainly } from "../../src/agent/requested-time";
 import { createScriptedModel, type ScriptStep } from "../../src/agent/scripted-model";
 import { resolveSlotChoice } from "../../src/agent/slot-choice";
 import { handleTurn, initialConversationState, type ConversationState } from "../../src/agent/turn";
@@ -252,7 +252,7 @@ describe.each(["sms", "voice"] as const)("what a model's own reply may claim, on
 });
 
 describe("the two readings of a choice", () => {
-  it("never disagree: a choice code reads is one the message doesn't rule out", () => {
+  it("never disagree: a plain choice is the time code finds in it", () => {
     const lists = [
       [THURSDAY_NINE, FRIDAY_NINE, "2026-12-21T16:00:00.000Z"],
       ["2026-12-17T14:00:00.000Z", "2026-12-17T15:00:00.000Z", "2026-12-18T20:00:00.000Z"],
@@ -267,9 +267,10 @@ describe("the two readings of a choice", () => {
         for (const words of choices) {
           const slots = offer(list);
           const choice = resolveSlotChoice(`${start}${words}`, slots, "America/New_York");
-          if (choice.kind !== "one") continue;
+          const plain = slots.filter((slot) => choosesPlainly(`${start}${words}`, slot.startsAt, slots, null, "America/New_York", NOW));
+          if (plain.length === 0) continue;
           read += 1;
-          if (refusesPick(`${start}${words}`, choice.slot.startsAt, slots, "America/New_York", NOW) !== null) disagreements.push(`${start}${words} -> ${choice.slot.slotId} ${choice.slot.startsAt}`);
+          if (plain.length > 1 || (choice.kind === "one" && choice.slot !== plain[0]) || choice.kind === "ambiguous") disagreements.push(`${start}${words} -> ${plain.map((slot) => slot.slotId).join()} ${JSON.stringify(choice)}`);
         }
       }
     }

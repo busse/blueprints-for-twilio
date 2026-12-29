@@ -26,8 +26,8 @@
 //    clock time in words code knows (requested-time.ts).
 // 10. The model's pick of an offered time isn't enough to book it. When
 //    code found no plain choice of it, and no plain request for it, in the
-//    message, the turn reads it back, and only a plain yes books it. When the whole message says no,
-//    nothing is booked, confirmed, or proposed.
+//    message, the turn reads it back, and only a plain yes books it. When the
+//    whole message says no, nothing is booked, confirmed, or proposed.
 
 import { localDateTime, zonedInstant } from "../domain/time";
 import { isBefore, isoDate, resolveDay, resolveTimeOfDay, weekdayOf } from "./dates";
@@ -37,7 +37,7 @@ import { formatLocalIso, formatWhen } from "./messages";
 import type { ObjectSchema, ToolCall, ToolDefinition, ToolResult } from "./model";
 import type { ConversationContext, FirmPolicy, ProposalRequest, SchedulingPort, HandoffReason } from "./ports";
 import type { OfferedSlot } from "./prompt";
-import { asksForTime, refusesPick } from "./requested-time";
+import { asksForTime, saysNo } from "./requested-time";
 import { GUIDANCE_REFUSAL, NO_GUARD, type SlotGuard } from "../supervision/guidance";
 
 // ------------------------------------------------------------ definitions
@@ -390,7 +390,7 @@ export const executeToolCall = async (
 
   // After a pick that wasn't booked, the policyholder asked for neither of these.
   // Neither did one whose whole message says no to the open times.
-  const saidNo = state.offeredSlots[0] !== undefined && refusesPick(dependencies.message, state.offeredSlots[0].startsAt, state.offeredSlots, zone, now) === "no";
+  const saidNo = state.offeredSlots.length > 0 && saysNo(dependencies.message);
   const afterRefusal = saidNo || state.pickRefused || (state.rescheduleRefusedAsOutsidePolicy && call.name === "confirm_appointment");
   if (afterRefusal && (call.name === "confirm_appointment" || call.name === "file_proposal")) {
     return {

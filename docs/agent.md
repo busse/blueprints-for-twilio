@@ -205,7 +205,7 @@ After a pick that can't be booked, or a message that only says no, such as "None
 
 An offered time is booked at once only when both of these are true:
 
-- The message is a plain choice, which `slot-choice.ts` reads with no model: "the second one", "Thursday at 9", or "2" by text.
+- The whole message is a plain choice of exactly that time, such as "the second one", "Thursday at 9", or "2" by text. `choosesPlainly` in `requested-time.ts` decides this with no model. One word it doesn't know means the choice isn't plain. `slot-choice.ts` only finds which time a message may mean.
 - The policyholder surely heard or saw that time.
 
 Anything else that may be a choice is read back: "That's Thursday, December 17 at 9:00am. Should I book it?" A plain yes books it, and so does choosing the same time again. After a no, they get the list again. If another reply comes in between, a later yes doesn't count.
@@ -213,7 +213,8 @@ Anything else that may be a choice is read back: "That's Thursday, December 17 a
 These are read back:
 
 - Words that can mean two things. "The second" can be a day of the month. "Two" on a call can be 2 PM. By text, "2" is the number on the list, and it's read back only when an offered time is also at 2.
-- "What about Thursday?", and a weekday the visit is already on.
+- "What about Thursday?", "Let me get the Monday option", and a weekday the visit is already on.
+- An hour with no "at", "am", or "pm", such as "11 works for me".
 - An offered time the model picks, unless `requested-time.ts` finds that the message asks for it.
 
 "One second" and "Hold on" get "Of course. Take your time." The times stay on offer.

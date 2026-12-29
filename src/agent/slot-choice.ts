@@ -6,9 +6,9 @@
 // Saturday" still goes to the model. So does a question about a time, such
 // as "is the first one good?".
 //
-// A plain choice moves the visit at once. Any other that may be one, such
-// as "the second" (a position, or a day of the month) or "what about
-// Thursday?", isn't plain, and the turn reads the time back before it books.
+// This only finds which time a message may mean. It doesn't decide to book:
+// choosesPlainly (requested-time.ts) says whether the whole message is a
+// plain choice of that time, and the turn reads back any other.
 
 import { localDateTime } from "../domain/time";
 import { resolveTimeOfDay, WEEKDAY_NAMES } from "./dates";
@@ -19,12 +19,10 @@ export type SlotChoice =
   | {
       kind: "one";
       slot: OfferedSlot;
-      /** The message is nothing but a clear choice. */
-      isPlain: boolean;
+      /** It has a bare number that can be a place in the list or an hour. */
+      numberUnsure: boolean;
       /** It names the time by its place in the list. */
       byPosition: boolean;
-      /** The weekday it names with nothing else about the time, 1 for Monday, or null. */
-      weekdayAlone: number | null;
     }
   | { kind: "ambiguous"; slots: readonly OfferedSlot[] }
   | { kind: "none" };
@@ -46,9 +44,6 @@ const FILLER = new Set([
   "um", "uh", "er", "erm", "hmm", "so", "alright", "all", "right", "yep", "yup", "guess", "think", "i'd", "id", "prefer",
   "going", "to", "will", "suits", "that's", "thats", "one's",
 ]);
-
-// Words that can mean they're still deciding, so the time is read back.
-const STILL_DECIDING = new Set(["guess", "think", "going", "day", "hmm"]);
 
 // "Will work" is praise for a time. "At work" and "I'll be" aren't.
 const WILL_WORK = /\b(?:(?:will|would) (?:work|be)|that'?ll (?:work|be)|it'?ll (?:work|be))(?= (?:good|great|fine|perfect|best|for me|please)\b|$)/g;
@@ -92,8 +87,7 @@ const asksAboutATime = (text: string, endsWithQuestionMark: boolean): boolean =>
  */
 export const resolveSlotChoice = (message: string, offered: readonly OfferedSlot[], timeZone: string, channel: "sms" | "voice" = "sms"): SlotChoice => {
   if (offered.length === 0 || message.length > LONGEST_CHOICE_CHARACTERS) return { kind: "none" };
-  const waited = withoutPause(message);
-  const text = waited
+  const text = withoutPause(message)
     .toLowerCase()
     .replace(/[‘’ʼ]/g, "'")
     .replace(/a\.m\.?/g, "am")
@@ -113,23 +107,18 @@ export const resolveSlotChoice = (message: string, offered: readonly OfferedSlot
   /** A number with nothing to say whether it's a place in the list or an hour. */
   let bareNumber: number | null = null;
   let dayOfMonth: number | null = null;
-  /** "The Thursday one" is on the list. "Thursday" can be the day the visit is already on. */
-  let dayLabeled = false;
-  // "What about Thursday?" may ask. "Hold on, Thursday" may not be decided.
-  let isPlain = waited === message && !/\b(?:how|what) about\b/.test(text);
+  let numberUnsure = false;
   const localOf = (slot: OfferedSlot) => localDateTime(new Date(slot.startsAt), timeZone);
   const lastWords = new Set(["last", "final"]);
   for (const [index, word] of words.entries()) {
     const isLabeled = LABELS_AFTER.has(words[index + 1] ?? "") || LABELS_BEFORE.has(words[index - 1] ?? "");
     if (lastWords.has(word)) {
       position = offered.length;
-      isPlain &&= isLabeled;
       continue;
     }
     const weekdayIndex = WEEKDAY_NAMES.findIndex((name) => name.toLowerCase() === word.replace(/'s$/, ""));
     if (weekdayIndex !== -1) {
       weekday = weekdayIndex + 1;
-      dayLabeled = LABELS_AFTER.has(words[index + 1] ?? "");
       continue;
     }
     if (word === "noon" || word === "midday") {
@@ -153,14 +142,12 @@ export const resolveSlotChoice = (message: string, offered: readonly OfferedSlot
       // "The 3rd" is a date. "The third" can be either.
       if (/^\d/.test(word) && !isLabeled) dayOfMonth = place;
       else position = place;
-      isPlain &&= isLabeled;
       continue;
     }
     if (word === "morning" || word === "afternoon") {
       partOfDay = word;
       continue;
     }
-    if (STILL_DECIDING.has(word)) isPlain = false;
     if (FILLER.has(word)) continue;
     // Any other word means the message says more than a choice.
     return { kind: "none" };
@@ -174,7 +161,7 @@ export const resolveSlotChoice = (message: string, offered: readonly OfferedSlot
     const alone = weekday === null && position === null && time === null && partOfDay === null && dayOfMonth === null;
     if (fitsHour && (channel === "voice" || !alone)) time ??= asHour;
     else position ??= bareNumber;
-    if (channel === "voice" || fitsHour || !alone) isPlain = false;
+    numberUnsure = channel === "voice" || fitsHour || !alone;
   }
   if (position === null && weekday === null && time === null && partOfDay === null && dayOfMonth === null) return { kind: "none" };
 
@@ -191,7 +178,7 @@ export const resolveSlotChoice = (message: string, offered: readonly OfferedSlot
   });
   const [only] = candidates;
   if (candidates.length === 1 && only) {
-    return { kind: "one", slot: only, isPlain, byPosition: position !== null, weekdayAlone: time === null && partOfDay === null && position === null && !dayLabeled ? weekday : null };
+    return { kind: "one", slot: only, numberUnsure, byPosition: position !== null };
   }
   if (candidates.length > 1) return { kind: "ambiguous", slots: candidates };
   return { kind: "none" };
