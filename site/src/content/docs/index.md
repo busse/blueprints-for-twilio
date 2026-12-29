@@ -151,7 +151,7 @@ Visitline is the demo that the six blueprints were cut from, and it shows all si
 <details class="film-words">
 <summary>Read the words of the film</summary>
 
-Your AI agent can answer the phone. Great! Then a customer asks for something it shouldn't decide. You sign a second client. And someone wants to know what every call costs.
+Your AI agent can answer the phone. Great. Then a customer asks for something it shouldn't decide. You sign a second client. And someone wants to know what every call costs.
 
 That's where Blueprints for Twilio comes in, by the Bussetech Software Studio. Six open-source projects. Here's what each one does, how they fit together, and how to put them to work.
 
@@ -169,7 +169,7 @@ They all come from Visitline. A working demo, that schedules insurance inspectio
 
 A customer asks for Saturday. Workers takes the message. Only the right firm's rules apply. And weekends need a person. So, a supervisor approves with a passkey. The visit moves. And the receipt estimates what it cost.
 
-So, how do you use them? Hand one to the AI coding tool you already use. Paste the prompt from the site. It asks what you need. Say it in your own words. Then it suggests a blueprint, and tells you what hasn't been tested.
+So how do you use them? Hand one to the AI coding tool you already use. Paste the prompt from the site. It asks what you need. Say it in your own words. Then it suggests a blueprint, and tells you what hasn't been tested.
 
 Next, it runs the blueprint on your computer, with made-up data. In our run, that took about a minute. Then, ask it for a plan. Nothing in your own project changes, until you say yes.
 
