@@ -42,6 +42,7 @@ The root prose check covers this site's Markdown. From the repository root, run 
 | `src/styles/theme.css` | The teal accent, the cards, the type pills, the state labels, and the diagram styles |
 | `src/components/Footer.astro` | Starlight's footer with the non-affiliation notice and the trademark rights notice added |
 | `src/components/SiteTitle.astro` | The header title, with "for Twilio" set smaller and in gray |
+| `src/components/SocialIcons.astro` | The links to the main pages in the header, for the home page, which has no side menu |
 | `src/notices.ts` | The trademark rights notice, shared by the footer and the tests |
 | `public/` | The favicon, and `CNAME`, which names the host GitHub Pages serves the site from |
 | `scripts/` | The link check and the helpers the tests share |
