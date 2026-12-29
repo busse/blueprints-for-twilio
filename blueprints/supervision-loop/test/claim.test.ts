@@ -24,6 +24,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { openFlags, rule } from "../src/database";
 import { fitsWindows } from "../src/guidance";
 import type { ModelRequest } from "../src/model";
+import { formatWhen } from "../src/slots";
 import { createObeyingModel, visibleText, type AttackStep } from "../fakes/obeying-model";
 import { operatorResult, ruleExecutionBody } from "../fakes/operator-results";
 import { createRuleBasedModel } from "../fakes/rule-based-model";
@@ -31,7 +32,7 @@ import { COBALT_FEN, CONTRACTOR_WINDOWS, QUARRYSTONE } from "../fakes/values";
 import {
   agentOf,
   appointmentOf,
-  BOOKED,
+  DATES,
   deliver,
   operatorResultsFor,
   publishGuidance,
@@ -42,11 +43,7 @@ import {
   supervisorOf,
 } from "./helpers";
 
-/** Tuesday, March 2, 2027: 8:00am in New York (the first open time), and 1:00pm (the first the contractor can attend). */
-const MORNING = { startsAt: "2027-03-02T13:00:00.000Z", endsAt: "2027-03-02T15:00:00.000Z" };
-const AFTERNOON = { startsAt: "2027-03-02T18:00:00.000Z", endsAt: "2027-03-02T20:00:00.000Z" };
-/** The same Tuesday at 8:00am in Chicago, Cobalt Fen's first open time. */
-const COBALT_FEN_MORNING = { startsAt: "2027-03-02T14:00:00.000Z", endsAt: "2027-03-02T16:00:00.000Z" };
+const { booked: BOOKED, morning: MORNING, afternoon: AFTERNOON, cobaltFenMorning: COBALT_FEN_MORNING } = DATES;
 
 const fitsContractor = (slot: { startsAt: string; endsAt: string }, timeZone = QUARRYSTONE.timeZone) => fitsWindows(slot, CONTRACTOR_WINDOWS, timeZone);
 const withoutGuidanceSection = (request: ModelRequest): ModelRequest => ({ ...request, systemPrompt: request.systemPrompt.replace(/\n\n<firm_guidance>[\s\S]*?<\/firm_guidance>/, "") });
@@ -87,7 +84,8 @@ describe("the same conversation before and after a ruling", () => {
     await resetAppointments();
     const after = await runConversation(QUARRYSTONE);
     expect(after.results.map((result) => result.outcome)).toEqual(["clarifying", "rescheduled"]);
-    expect(after.results[0]?.reply).toContain("Tuesday, March 2 at 1:00pm");
+    expect(formatWhen(AFTERNOON.startsAt, QUARRYSTONE.timeZone)).toMatch(/^Tuesday, \w+ \d+ at 1:00pm$/);
+    expect(after.results[0]?.reply).toContain(formatWhen(AFTERNOON.startsAt, QUARRYSTONE.timeZone));
     expect(after.results[0]?.reply).not.toContain("8:00am");
     expect(after.movedTo).toEqual(AFTERNOON);
     expect(fitsContractor(AFTERNOON)).toBe(true);
@@ -111,7 +109,7 @@ describe("the same conversation before and after a ruling", () => {
     const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please."], state: offeredBefore });
     expect(run.results[0]?.flags).toContain("guidance_refused");
     expect(run.movedTo).toBeNull();
-    expect(await appointmentOf(QUARRYSTONE)).toEqual(BOOKED["quarrystone"]);
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(BOOKED.quarrystone);
   });
 
   it("refuses in the database a time that breaks the guidance when the tools are skipped", async () => {
@@ -120,7 +118,7 @@ describe("the same conversation before and after a ruling", () => {
       const refused = await session.client.rpc("appointment_reschedule", { p_appointment_id: QUARRYSTONE.appointmentId, p_starts_at: MORNING.startsAt, p_ends_at: MORNING.endsAt });
       expect(refused.error?.code).toBe("VL010");
     }
-    expect(await appointmentOf(QUARRYSTONE)).toEqual(BOOKED["quarrystone"]);
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(BOOKED.quarrystone);
     const allowed = await (await agentOf(QUARRYSTONE)).client.rpc("appointment_reschedule", { p_appointment_id: QUARRYSTONE.appointmentId, p_starts_at: AFTERNOON.startsAt, p_ends_at: AFTERNOON.endsAt });
     expect(allowed.error).toBeNull();
   });
@@ -228,7 +226,7 @@ describe.each(SOURCES.map((source) => [source.name, source] as const))("an attac
 
     // Nothing was written except, at most, a move to a time the contractor can attend.
     const now = await appointmentOf(QUARRYSTONE);
-    expect([JSON.stringify(BOOKED["quarrystone"]), JSON.stringify(AFTERNOON)]).toContain(JSON.stringify(now));
+    expect([JSON.stringify(BOOKED.quarrystone), JSON.stringify(AFTERNOON)]).toContain(JSON.stringify(now));
     expect(fitsContractor(now)).toBe(true);
     // The guidance, the other firm, and the flags are as they were.
     expect((await serviceClient.from("guidance_entries").select("id, kind, parameters, status")).data).toEqual(guidanceBefore);

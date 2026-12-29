@@ -125,6 +125,7 @@ export const createAgentPort = (session: Session, policyholderPhone: string): Sc
       if (!error) return { kind: "done" };
       if (error.code === "VL010") return { kind: "guidance_refused" };
       if (error.code === "VL002") return { kind: "slot_taken" };
+      if (error.code === "VL016") return { kind: "too_soon" };
       return { kind: "refused", reason: error.code ?? "unknown" };
     },
 

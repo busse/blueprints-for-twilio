@@ -2,14 +2,16 @@
 // stack, signed in the way the Worker and the scripts sign in. Row-level
 // security denies by default, no API role can write a table, each role can
 // call only its own functions, guidance is only ever a kind with typed
-// parameters, and nothing crosses from one firm to the other.
+// parameters, no appointment moves to a time that has passed, and nothing
+// crosses from one firm to the other.
 
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { openFlags, rule, withdrawGuidance } from "../src/database";
+import type { LanguageModel } from "../src/model";
 import { COBALT_FEN, CONTRACTOR_GUIDANCE, QUARRYSTONE } from "../fakes/values";
-import { agentOf, deliver, operatorResultsFor, publishGuidance, resetScenario, runConversation, serviceClient, stack, supervisorOf } from "./helpers";
+import { agentOf, appointmentOf, DATES, deliver, operatorResultsFor, publishGuidance, resetScenario, runConversation, serviceClient, stack, supervisorOf } from "./helpers";
 
 const TABLES = [
   "adjusters", "appointments", "channel_conversations", "contractor_availability", "firms", "guidance_entries",
@@ -78,6 +80,85 @@ describe("the agent account", () => {
       p_firm_id: COBALT_FEN.firmId, p_conversation_id: run.conversationId, p_policyholder_id: "d4000000-0000-4000-8000-0000000000c2",
     });
     expect(error?.code).toBe("23505");
+  });
+});
+
+describe("a time that has passed", () => {
+  /** Two hours that start this many minutes from now. */
+  const startingIn = (minutes: number) => {
+    const start = Date.now() + minutes * 60_000;
+    return { startsAt: new Date(start).toISOString(), endsAt: new Date(start + 2 * 3_600_000).toISOString() };
+  };
+
+  it.each([["the agent", agentOf], ["the supervisor", supervisorOf]] as const)("is refused for %s, and a time ahead isn't", async (_role, signInAs) => {
+    const { client } = await signInAs(QUARRYSTONE);
+    const moveTo = (slot: { startsAt: string; endsAt: string }) =>
+      client.rpc("appointment_reschedule", { p_appointment_id: QUARRYSTONE.appointmentId, p_starts_at: slot.startsAt, p_ends_at: slot.endsAt });
+    // The first two would still be going on, and the last ended days ago.
+    for (const minutes of [-1, -60, -7 * 24 * 60]) {
+      expect((await moveTo(startingIn(minutes))).error?.code, `${minutes} minutes`).toBe("VL016");
+    }
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
+    const ahead = startingIn(60);
+    expect((await moveTo(ahead)).error).toBeNull();
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(ahead);
+  });
+
+  /** Two hours that start this many minutes after an instant, as an earlier turn offered them. */
+  const offeredAfter = (instant: Date, minutes: number) => {
+    const start = instant.getTime() + minutes * 60_000;
+    return { startsAt: new Date(start).toISOString(), endsAt: new Date(start + 2 * 3_600_000).toISOString(), slotId: "slot-1" };
+  };
+
+  it.each([-60, 5, 119])("isn't booked from an old offer %i minutes from now, and the policyholder gets new times to pick", async (minutes) => {
+    const state = { offeredSlots: [offeredAfter(DATES.now, minutes)] };
+    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please.", "The first one, please."], state });
+    const [refused, picked] = run.results;
+    expect(refused).toMatchObject({ outcome: "clarifying", flags: ["slot_too_soon"], movedTo: null });
+    expect(refused?.reply).toMatch(/^That time is no longer available\. Kim Decker has these open times: 1\) .+, 2\) .+, 3\) .+\. Reply with the number that works for you\.$/);
+    expect(refused?.nextState.offeredSlots).toHaveLength(3);
+    expect(picked).toMatchObject({ outcome: "rescheduled", flags: [] });
+    const { slotId: _slotId, ...first } = refused!.nextState.offeredSlots[0]!;
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(first);
+  });
+
+  it.each([
+    ["lists again and picks the new first time", ["reschedule_appointment", "list_open_slots", "reschedule_appointment"]],
+    ["says it's booked", ["reschedule_appointment"]],
+  ])("leaves the appointment alone when the model %s after a refused pick", async (_behavior, tools) => {
+    const calls = [...tools];
+    const model: LanguageModel = async () => {
+      const name = calls.shift();
+      if (!name) return { kind: "text", text: "You're all set for Tuesday at 8:00am." };
+      return { kind: "tool_calls", toolCalls: [{ id: `call-${calls.length}`, name, arguments: name === "reschedule_appointment" ? { slot_id: "slot-1" } : {} }] };
+    };
+    const run = await runConversation(QUARRYSTONE, { model, messages: ["1"], state: { offeredSlots: [offeredAfter(DATES.now, 5)] } });
+    expect(run.results[0]).toMatchObject({ outcome: "clarifying", flags: ["slot_too_soon"], movedTo: null });
+    expect(run.results[0]?.reply).toMatch(/^That time is no longer available\. Kim Decker has these open times: /);
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
+  });
+
+  it("isn't guessed from a number sent again after a booking", async () => {
+    const run = await runConversation(QUARRYSTONE, { messages: ["Can we move the inspection?", "1", "1"] });
+    expect(run.results[1]?.outcome).toBe("rescheduled");
+    expect(run.results[2]?.reply).toMatch(/^Your inspection is .+ with Kim Decker\. Would you like to move it to another time\?$/);
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(run.movedTo);
+  });
+
+  it("is booked from an old offer with two hours' notice left", async () => {
+    const offered = offeredAfter(DATES.now, 120);
+    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please."], state: { offeredSlots: [offered] } });
+    expect(run.results[0]).toMatchObject({ outcome: "rescheduled", flags: [] });
+    expect(run.movedTo).toEqual({ startsAt: offered.startsAt, endsAt: offered.endsAt });
+  });
+
+  it("gets new times too when only the database sees that it has passed", async () => {
+    // The assistant's clock is four hours behind, so to it the slot is three hours ahead.
+    const now = new Date(Date.now() - 4 * 3_600_000);
+    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please."], now, state: { offeredSlots: [{ ...startingIn(-60), slotId: "slot-1" }] } });
+    expect(run.results[0]).toMatchObject({ outcome: "clarifying", flags: ["slot_too_soon"], movedTo: null });
+    expect(run.results[0]?.reply).toMatch(/^That time is no longer available\. Kim Decker has these open times: /);
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
   });
 });
 

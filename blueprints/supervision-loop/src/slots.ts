@@ -68,7 +68,8 @@ export const formatWhen = (iso: string, timeZone: string): string => {
   return `${WEEKDAYS[local.isoWeekday - 1]}, ${MONTHS[local.month - 1]} ${local.day} at ${clock}`;
 };
 
-const LEAD_TIME_MS = 2 * 60 * 60 * 1000;
+/** The assistant books nothing that starts sooner than this. A supervisor may. */
+export const LEAD_TIME_MS = 2 * 60 * 60 * 1000;
 const STEP_MINUTES = 60;
 const HORIZON_DAYS = 30;
 const SLOTS_PER_DAY = 2;

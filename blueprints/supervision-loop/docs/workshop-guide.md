@@ -36,7 +36,7 @@ It checks Node.js, warns if Docker or the Supabase CLI is missing, and installs 
 make db-start
 ```
 
-This starts a Supabase stack named `supervision-loop` on ports 54500 to 54509, runs the four migrations, and loads `supabase/seed.sql`. It prints the stack's local address and keys when it's ready. Those keys are Supabase's fixed local defaults, never real credentials. Other local stacks keep running.
+This starts a Supabase stack named `supervision-loop` on ports 54500 to 54509, runs the five migrations, and loads `supabase/seed.sql`. It prints the stack's local address and keys when it's ready. Those keys are Supabase's fixed local defaults, never real credentials. Other local stacks keep running.
 
 On a Mac with Apple silicon and no Docker, run this in its place:
 

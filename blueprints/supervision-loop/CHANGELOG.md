@@ -2,7 +2,23 @@
 
 This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
 
+## 0.3.0, December 29, 2026
+
+**What to do:** apply `supabase/migrations/20261229140001_refuse_past_times.sql` to your database. It replaces `appointment_reschedule` and changes no data. If you changed that function yourself, add the new check to your version instead. If you run the sample from this folder, run `make db-reset`.
+
+This version includes everything under 0.2.0. That version was never released by itself, so it has no tag. To compare, start from `supervision-loop-v0.1.1`.
+
+- `appointment_reschedule` refuses a time that has already passed, with the error code `VL016`, for the agent and the supervisor. Until now, an appointment could be moved into the past.
+- The assistant books an offered time only with two hours' notice left when the policyholder picks it. New offers already needed that. If the time is too soon or has passed, it says the time is no longer available and offers new ones. A supervisor may still book sooner.
+- When a pick is refused for any reason, the turn ends there, and code lists new times and writes the reply. Until now, a model could go on to book a time the policyholder never saw, or say that the refused time was booked. This was in every version, for a time that was taken or that broke the guidance.
+- When the model lists times again before it books, and the number the policyholder picked now means another time, nothing is booked and the new times are offered.
+- A number sent when no times are waiting for an answer, such as after a booking, gets the time that's booked and a question. The assistant used to ask which time works without naming any.
+- If you copied `src/turn.ts`, `src/guidance.ts`, or `src/database.ts`, `WriteResult` has a new kind, `too_soon`, and `ToolFlag` has two new values, `slot_too_soon` and `slot_number_reused`. Handle them if you check every value. `GUIDANCE_REFUSAL` is gone, because the model no longer gets a reason to act on.
+- The tests' dates follow the current date. They were fixed to March 2027.
+
 ## 0.2.0, December 29, 2026
+
+This version has no tag, because it wasn't released by itself. 0.3.0 includes everything here.
 
 **What to do:** nothing in your own project. If you use this folder's `make` commands, run `make setup` again, because `pg` is a new development dependency.
 

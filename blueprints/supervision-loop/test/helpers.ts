@@ -1,7 +1,7 @@
-// Shared by the tests: sessions on this blueprint's local stack, a fixed
-// clock, a reset that puts the scenario's rows back, the conversation run
-// the way scripts/converse.ts runs it, and the webhook delivered through the
-// Worker's own fetch handler.
+// Shared by the tests: sessions on this blueprint's local stack, the
+// scenario's dates, a reset that puts the scenario's rows back, the
+// conversation run the way scripts/converse.ts runs it, and the webhook
+// delivered through the Worker's own fetch handler.
 //
 // The service role key appears only here, to reset rows between tests. The
 // code under test never holds it.
@@ -17,17 +17,12 @@ import { localStack } from "../fakes/local-stack";
 import { fakeOperatorResults, signedIntelligenceRequest } from "../fakes/operator-results";
 import { createRuleBasedModel } from "../fakes/rule-based-model";
 import { CONTRACTOR_GUIDANCE, CONTRACTOR_WINDOWS, localBindings, type FakeFirm } from "../fakes/values";
+import { scenarioDatesFrom } from "./scenario-dates";
 
 export const stack = localStack();
 
-/** Monday, March 1, 2027 at 10:00am in New York and 9:00am in Chicago. The first open day is Tuesday. */
-export const NOW = new Date("2027-03-01T15:00:00.000Z");
-
-/** Where the reset puts each inspection: Friday, March 5, 2027, 2pm to 4pm firm time. */
-export const BOOKED: Readonly<Record<string, Slot>> = {
-  quarrystone: { startsAt: "2027-03-05T19:00:00.000Z", endsAt: "2027-03-05T21:00:00.000Z" },
-  "cobalt-fen": { startsAt: "2027-03-05T20:00:00.000Z", endsAt: "2027-03-05T22:00:00.000Z" },
-};
+/** The scenario's dates, counted from the day the tests run. */
+export const DATES = scenarioDatesFrom(new Date());
 
 export const SCENARIO_MESSAGES = ["Can we move the inspection? The contractor has to be there too.", "The first one, please."] as const;
 
@@ -43,7 +38,7 @@ const must = async (operation: PromiseLike<{ error: { message: string } | null }
 
 /** Puts each inspection back where the seed's scenario starts. Leaves flags, rulings, and guidance alone. */
 export const resetAppointments = async (): Promise<void> => {
-  for (const [slug, slot] of Object.entries(BOOKED)) {
+  for (const [slug, slot] of Object.entries(DATES.booked)) {
     const firmId = slug === "quarrystone" ? "c3000000-0000-4000-8000-000000000001" : "d4000000-0000-4000-8000-000000000002";
     await must(serviceClient.from("appointments").update({ starts_at: slot.startsAt, ends_at: slot.endsAt, status: "scheduled" }).eq("firm_id", firmId), "reset an appointment");
   }
@@ -71,7 +66,7 @@ let conversationCount = 0;
 /** One conversation, as scripts/converse.ts runs it, with every model request kept. */
 export const runConversation = async (
   firm: FakeFirm,
-  options: { model?: LanguageModel; messages?: readonly string[]; state?: ConversationState; prepareRequest?: (request: ModelRequest) => ModelRequest } = {},
+  options: { model?: LanguageModel; messages?: readonly string[]; state?: ConversationState; now?: Date; prepareRequest?: (request: ModelRequest) => ModelRequest } = {},
 ): Promise<ConversationRun> => {
   const port = createAgentPort(await agentOf(firm), firm.policyholder.phone);
   conversationCount += 1;
@@ -87,7 +82,7 @@ export const runConversation = async (
   const results: TurnResult[] = [];
   let state = options.state;
   for (const [index, message] of (options.messages ?? SCENARIO_MESSAGES).entries()) {
-    const result = await handleTurn({ message, now: new Date(NOW.getTime() + index * 60_000), ...(state ? { state } : {}) }, { port, model });
+    const result = await handleTurn({ message, now: new Date((options.now ?? DATES.now).getTime() + index * 60_000), ...(state ? { state } : {}) }, { port, model });
     results.push(result);
     state = result.nextState;
   }
