@@ -155,7 +155,7 @@ npm test
 npm run test:stack
 ```
 
-`npm test` runs the reader, the rules, the guidance guard, the loop with fakes, the console pages, the setup script against a fake Twilio API, and the injection cases. `npm run test:stack` runs `test/stack/supervision.test.ts` after the approvals suite, against the separate test stack. `test/stack/guidance.test.ts` comes next. It changes and withdraws rulings that share guidance, rules from an outdated page, and runs the migration's correction of old rulings on rulings made with the functions as they were released.
+`npm test` runs the reader, the rules, the guidance guard, the loop with fakes, the console pages, the setup script against a fake Twilio API, and the injection cases. `npm run test:stack` runs `test/stack/supervision.test.ts` after the approvals suite, against the separate test stack. `test/stack/guidance.test.ts` comes later. It changes and withdraws rulings that share guidance, rules from an outdated page, and runs the migration's correction of old rulings on rulings made with the functions as they were released.
 
 ## What isn't built or confirmed
 

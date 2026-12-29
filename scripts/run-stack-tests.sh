@@ -68,8 +68,8 @@ run_suite test/channels/voice/stack.test.ts
 run_suite test/stack/approvals.test.ts
 run_suite test/stack/alternative-time.test.ts
 run_suite test/stack/supervision.test.ts
-run_suite test/stack/guidance.test.ts
 run_suite test/stack/reminders.test.ts
 run_suite test/stack/firm-records.test.ts
+run_suite test/stack/guidance.test.ts
 run_suite test/stack/public-database.test.ts
 run_suite test/stack/reset.test.ts

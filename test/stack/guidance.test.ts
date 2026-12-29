@@ -6,7 +6,8 @@
 // the rulings it corrects are made with the functions as they were released.
 //
 // It raises its own flags at Harbor Ridge, and it deletes every flag and
-// guidance entry of that firm, so it runs after the supervision suite.
+// guidance entry of that firm. The firm records suite reads the supervision
+// suite's flag, so this one runs after both.
 
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
