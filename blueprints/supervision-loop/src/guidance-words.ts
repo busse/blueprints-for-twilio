@@ -15,6 +15,9 @@ export const effectOf = (entry: StaffGuidance): string =>
 export const sameGuidance = (left: StaffGuidance, right: StaffGuidance): boolean =>
   left.guidance.kind === right.guidance.kind && left.guidance.parameters.appointment_kind === right.guidance.parameters.appointment_kind;
 
+/** Said after a withdrawal, only when it ended the guidance for several rulings. */
+export const endedForAll = (rulings: number): string[] => (rulings > 1 ? [`That ended it for all ${rulings} rulings that asked for it.`] : []);
+
 /** Said only when several rulings ask for the guidance, because then one ruling can't end it. */
 export const sharedBy = (rulings: number): string[] =>
   rulings > 1 ? [`${rulings} rulings ask for this guidance. Changing one of them doesn't end it. Withdrawing it ends it for all ${rulings}.`] : [];

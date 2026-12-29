@@ -13,7 +13,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
-import { contractorHours, guidanceInForce, ruleIfUnchanged, staffFlagById, staffFlags, withdrawGuidance, type StaffFlag } from "./database";
+import { contractorHours, guidanceInForce, ruleIfUnchanged, rulingsEndedWith, staffFlagById, staffFlags, withdrawGuidance, type StaffFlag } from "./database";
 import { flagPage, flagsPage, layout, loginPage, messagePage, type Markup, type Reader } from "./pages";
 import type { AvailabilityWindow } from "./guidance";
 import { EMPTY_RULING_FORM, formFromRuling, readRulingForm, UUID, type RulingForm } from "./ruling-form";
@@ -110,12 +110,17 @@ const renderFlag = async (context: PageContext, supervisor: SupervisorSession, f
   const flag = await staffFlagById(supervisor.session, flagId);
   if (!flag) return notFound(context, supervisor);
   const phone = flag.appointment?.contractorPhone;
-  const [hours, following] = await Promise.all([contractorHours(supervisor.session, phone ? [phone] : []), guidanceInForce(supervisor.session)]);
+  const asked = flag.rulings[0]?.guidance;
+  const [hours, following, endedFor] = await Promise.all([
+    contractorHours(supervisor.session, phone ? [phone] : []),
+    guidanceInForce(supervisor.session),
+    asked?.status === "withdrawn" ? rulingsEndedWith(supervisor.session, asked) : 0,
+  ]);
   const setting = settingWith(hours, supervisor.firm.timeZone)(flag);
   const shown = typeof problem === "function" ? problem(flag.rulings[0]?.decidedBy) : problem;
   const [current] = flag.rulings;
   const values = shown?.values ?? (current ? formFromRuling(current) : undefined) ?? { ...EMPTY_RULING_FORM, ...(flag.appointment ? { appointmentKind: flag.appointment.kind } : {}) };
-  return page(context, "Flag", flagPage(flag, following, setting, readerOf(supervisor), { values, ...(shown ? { error: shown.text } : {}) }), supervisor, shown?.status);
+  return page(context, "Flag", flagPage(flag, following, endedFor, setting, readerOf(supervisor), { values, ...(shown ? { error: shown.text } : {}) }), supervisor, shown?.status);
 };
 
 app.get("/flags", forSupervisor((context, supervisor) => renderFlags(context, supervisor)));

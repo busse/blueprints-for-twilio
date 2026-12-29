@@ -369,9 +369,30 @@ describe("two rulings that ask for the same guidance", () => {
     const action = /action="(\/guidance\/[^"]+\/withdraw)"/.exec((await get(`/flags/${first}`, gail)).html)![1]!;
     expect(await post(action, gail, { flag: first })).toMatchObject({ status: 303, location: `/flags/${first}#outcome` });
     for (const flagId of [first, second]) {
-      expect((await get(`/flags/${flagId}`, gail)).text).toMatch(/The guidance from this ruling was withdrawn on \w+, \w+ \d+ at [\d:]+[ap]m\. The assistant carries on as before, so this can happen again\./);
+      expect((await get(`/flags/${flagId}`, gail)).text).toMatch(/withdrawn on \w+, \w+ \d+ at [\d:]+[ap]m\. That ended it for all 2 rulings that asked for it\. The assistant carries on as before, so this can happen again\./);
     }
     expect((await get("/flags", gail)).text).toContain("No guidance. The assistant offers any open time.");
+  });
+
+  it("aren't counted together when each was withdrawn by itself", async () => {
+    const flags = [await raiseFlag(), await raiseFlag()] as const;
+    for (const flagId of flags) {
+      await post(`/flags/${flagId}/rule`, gail, PROBLEM);
+      const action = /action="(\/guidance\/[^"]+\/withdraw)"/.exec((await get(`/flags/${flagId}`, gail)).html)![1]!;
+      await post(action, gail, { flag: flagId });
+      expect((await get(`/flags/${flagId}`, gail)).text).not.toContain("That ended it for all");
+    }
+  });
+
+  it("leave a flag covered after its own guidance for other appointments is withdrawn", async () => {
+    const [first, second] = [await raiseFlag(), await raiseFlag()];
+    await post(`/flags/${first}/rule`, gail, PROBLEM);
+    await post(`/flags/${second}/rule`, gail, { ...PROBLEM, appointment_kind: "policy_review" });
+    const action = /action="(\/guidance\/[^"]+\/withdraw)"/.exec((await get(`/flags/${second}`, gail)).html)![1]!;
+    await post(action, gail, { flag: second });
+    const { text } = await get(`/flags/${second}`, gail);
+    expect(text).toMatch(/The guidance from this ruling was withdrawn on [^.]+\. The assistant still follows guidance from another ruling\. The assistant offers and books only times that fit the contractor's hours, for every inspection that has a contractor\./);
+    expect(text.split("Rulings")[0]).not.toContain("so this can happen again");
   });
 
   it("are covered by one ruling's guidance when the other published none", async () => {
@@ -397,6 +418,13 @@ describe("the list after a ruling", () => {
     expect(after).not.toContain(UNFINISHED);
     expect(after).not.toContain("Someone needs");
     expect(after).toMatch(/Now booked for \w+, \w+ \d+ at 1:00pm\. When it was flagged, it was booked for \w+, \w+ \d+ at 8:00am\./);
+  });
+
+  it("says it once for a visit with several flags, and lists them together", async () => {
+    for (const flagId of [await raiseFlag(), await raiseFlag(), await raiseFlag()]) await post(`/flags/${flagId}/rule`, gail, PROBLEM);
+    const { text } = await get("/flags", gail);
+    expect(text.match(/Someone needs to contact Donna Keller\./g)).toHaveLength(1);
+    expect(text.match(/The same visit as above\./g)).toHaveLength(2);
   });
 
   it("asks for nobody after No problem", async () => {
