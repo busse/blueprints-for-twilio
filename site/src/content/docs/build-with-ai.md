@@ -45,6 +45,8 @@ The app's 3 tests still passed, and 15 of the 20 tests the blueprint had that da
 
 It was one run of one tool, on made-up data. Another AI tool wrote the developer's three messages, so it doesn't show how it goes for a person.
 
+On December 29, 2026, we ran the home page's prompt with Claude Code too. That's the run in the home page's film. The tool asked what the hard part was. The answer was that nobody could say what each conversation cost. It suggested receipts, listed what hadn't been tested, and had the sample conversation running about a minute later. It ended with a plan and changed nothing else. An AI tool played the developer again.
+
 ## What your tool can read
 
 | Address | What it holds |

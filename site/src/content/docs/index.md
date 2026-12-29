@@ -24,7 +24,7 @@ hero:
 
 <div class="phone-links">
 
-[Blueprints](/blueprints/) [Build with AI](/build-with-ai/) [What we learned](/what-we-learned/) [To production](/production/)
+[Blueprints](/blueprints/) [Build with AI](/build-with-ai/) [What we learned](/what-we-learned/) [To production](/production/) [Versions](/versions/)
 
 </div>
 
@@ -32,19 +32,21 @@ hero:
 
 <h2 id="build">Build with the AI tool you already use</h2>
 
-Tell your AI coding tool what your agent needs to do. It finds the blueprint that fits and says what hasn't been tested. Then it runs the blueprint on your computer, with made-up data. Paste this prompt to start.
+A blueprint is a small working project that shows one way to solve one problem. These six are for Twilio Agent Connect, the kit that connects your AI agent to Twilio's calls and texts. Tell your AI coding tool what your agent needs to do. It finds the blueprint that fits and says what hasn't been tested. Then it runs the blueprint on your computer, with made-up data. Paste this prompt to start.
 
 ```text wrap
 I'm building an AI agent with Twilio Agent Connect. Read https://blueprints.chrisbusse.com/llms.txt. Ask me what my agent needs to do, then tell me which blueprint fits and why, and what hasn't been tested yet. When I've picked one, help me run it on my computer with its fictional data. Ask me before you create anything in my Twilio account, spend money, or change my own project.
 ```
 
 <ol class="build-steps">
-<li><strong>It asks and suggests.</strong> Every page has a copy your tool can read, and every blueprint has instructions written for it.</li>
+<li><strong>It asks and suggests.</strong> Every blueprint has instructions written for AI tools.</li>
 <li><strong>It runs the blueprint.</strong> A test proves the main claim, and fails if a change breaks it.</li>
 <li><strong>You decide what changes.</strong> Ask for a plan before it touches your own project, and approve anything that costs money.</li>
 </ol>
 
-One coding tool, Claude Code, took the receipts blueprint from this kind of prompt to a running copy in 1 minute 13 seconds, on December 28, 2026. It then moved the pattern into a small made-up app. That was one run, and another AI tool wrote the developer's side of it. Receipts is a good first try, because it needs no Twilio account and no database server. Cloudflare Workers needs a Twilio account, and the other four need a local database, usually in Docker. [See how to build with AI](/build-with-ai/), or read the code yourself: each blueprint has a write-up that names the lines that matter.
+**A good first try is receipts.** It needs no Twilio account and no database server. In [two runs we timed](/build-with-ai/), Claude Code had it running in about a minute. Cloudflare Workers needs a Twilio account, and the other four need a local database.
+
+Prefer to do it by hand? Each blueprint has a write-up that names the lines that matter.
 
 </div>
 

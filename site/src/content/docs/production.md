@@ -9,17 +9,17 @@ It's a starting list. No blueprint has run on a real Twilio account as its own p
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
-## Start these first, because they wait on someone else
+## Start these early, because they wait on someone else
 
 | What | Why it takes time |
 |---|---|
-| Registration for texts | To text people in the US, you need a local number registered for application-to-person messaging (A2P 10DLC), a verified toll-free number, or a short code. Registration can take days and needs a paid account. If you register on behalf of your own customers, Twilio has [a separate route for software vendors](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc). Calls work without it, so most pilots can start with calls. The multi-tenant blueprint can't, because it answers texts only. |
+| Registration for texts | To text people in the US, you need a local number registered for application-to-person messaging (A2P 10DLC), a verified toll-free number, or a short code. Registration can take days, and [needs a paid account](https://www.twilio.com/docs/usage/tutorials/how-to-use-your-free-trial-account). If you register on behalf of your own customers, Twilio has [a separate route for software vendors](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc). Calls work without it, so most pilots can start with calls. The multi-tenant blueprint can't, because it answers texts only. |
 | The AI/ML Features Addendum | The account's owner accepts it in the Twilio Console. Until then, the first create call fails with HTTP 401. |
 | Consent for outbound calls and texts | Laws differ by country and state, and some need written consent or a do-not-call check. Ask your own lawyer. The reminders blueprint enforces the consent you record. It can't tell you what consent you need. |
 
 ## Decide how your customers are kept apart
 
-This matters if you're a software vendor or an agency, and one deployment will serve many businesses.
+This matters if you're a software vendor or an agency, and one deployment will serve many businesses. Twilio recommends subaccounts when a software vendor has to keep its customers' data apart, on its [memory stores page](https://www.twilio.com/docs/conversations/memory/memory-stores) (read December 29, 2026). The same page says to create one store per client when you serve several companies. Start by asking whether each customer can have a subaccount. The multi-tenant blueprint is for businesses that share one account, and it gives each one its own store.
 
 | Your situation | Start with |
 |---|---|
@@ -36,17 +36,19 @@ On Cloudflare Workers, the [platform blueprint](/blueprints/agent-connect-on-clo
 
 ## What each blueprint leaves to you
 
+These are the main ones. Each blueprint's security page has the full list, linked below the table.
+
 | Blueprint | Before customers use it |
 |---|---|
 | All of them | Test a real model with hostile messages. Limit how often each route, person, or business can call. Decide how long you and Twilio keep conversations. Keep every credential in a secret store, and plan how to change it. |
 | [Twilio Agent Connect on Cloudflare Workers](/blueprints/agent-connect-on-cloudflare-workers/) | Give texts a history. Deliver the messages callers leave. Find out what a deploy does to a live call. Keep a shared record of the events you've answered, so a retry doesn't get a second reply. |
-| [Human approval](/blueprints/human-approval/) | Connect it to your agent, in place of the sample's rule-based assistant. Tell supervisors when a request is waiting. Protect the key that the Worker and the database share. Review the passkey check, or replace it with a maintained library. |
-| [Multi-tenant Twilio Agent Connect](/blueprints/multi-tenant-agent-connect/) | Add calls, since it answers texts only. Give texts a history. Prove on your own account that one business can't read another's memory. Keep a shared record of the texts you've answered. Give each business's agent account a generated password. |
-| [Per-conversation receipts](/blueprints/per-conversation-receipts/) | Connect it to your agent. Say which business a receipt belongs to. Put the cost report behind a sign-in. End quiet conversations, or they never get a receipt. |
-| [Outbound reminders and rescheduling](/blueprints/outbound-reminders-and-rescheduling/) (upcoming release) | Record how each customer gave consent. Have a number that answers when customers call back. Find reminders that stay in `sending`, and decide what to do with them. Listen to the first real calls. |
-| [Supervision loop](/blueprints/supervision-loop/) (upcoming release) | Connect it to your agent. Build a page where a supervisor can read a flag and rule on it. |
+| [Human approval](/blueprints/human-approval/) | Connect it to your agent, in place of the sample's rule-based assistant. Tell supervisors when a request is waiting. Protect the key that the Worker and the database share. Review the passkey check, or replace it with a maintained library. Renew sign-ins, which end after an hour. |
+| [Multi-tenant Twilio Agent Connect](/blueprints/multi-tenant-agent-connect/) | Add calls, since it answers texts only. Give texts a history. Prove on your own account that one business can't read another's memory. Keep a shared record of the texts you've answered. Give each business's agent account a generated password. Review each new business before you add it, because one wrong number stops them all. |
+| [Per-conversation receipts](/blueprints/per-conversation-receipts/) | Connect it to your agent. Say which business a receipt belongs to. Put the cost report behind a sign-in. Decide how long to keep receipts, because the table refuses to delete one. End quiet conversations, or they never get a receipt. |
+| [Outbound reminders and rescheduling](/blueprints/outbound-reminders-and-rescheduling/) (upcoming release) | Record how each customer gave consent. Have a number that answers when customers call back. Find reminders that stay in `sending`, and decide what to do with them. Limit the calls each run places, and get an alert when several fail in a row. Listen to the first real calls. |
+| [Supervision loop](/blueprints/supervision-loop/) (upcoming release) | Connect it to your agent. Build a page where a supervisor can read a flag and rule on it. Measure how often the checks are right on real conversations before you rely on a flag. |
 
-Each blueprint's security page lists what a production deployment must add: [Workers](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/agent-connect-on-workers/SECURITY.md), [human approval](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/human-approval-over-a2h/SECURITY.md), [multi-tenant](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/multi-tenant-agent-connect/SECURITY.md), [receipts](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/SECURITY.md), [reminders](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/outbound-reminders/SECURITY.md), and [supervision](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/supervision-loop/SECURITY.md).
+The full lists of what a production deployment must add: [Workers](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/agent-connect-on-workers/SECURITY.md), [human approval](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/human-approval-over-a2h/SECURITY.md), [multi-tenant](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/multi-tenant-agent-connect/SECURITY.md), [receipts](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/SECURITY.md), [reminders](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/outbound-reminders/SECURITY.md), and [supervision](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/supervision-loop/SECURITY.md).
 
 The blueprints don't plug into each other. Joining two is work in your own project, and [How they fit together](/how-they-fit-together/) shows one way it was done.
 
