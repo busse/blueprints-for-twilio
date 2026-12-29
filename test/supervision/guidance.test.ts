@@ -118,7 +118,7 @@ describe("guidancePromptLines", () => {
 
   it("describes guidance for staff in plain words", () => {
     expect(describeGuidance(contractorGuidance)).toBe(
-      "Before rebooking an inspection that has a contractor, check the contractor's availability and offer only times that fit",
+      "Offer and book only times that fit the contractor's hours, for every inspection that has a contractor",
     );
   });
 });

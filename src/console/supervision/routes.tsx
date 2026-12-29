@@ -24,7 +24,7 @@ import {
   type RulingFormValues,
   type SupervisionReader,
 } from "./view-models";
-import { raiseFlag, ruleOnFlag, withdrawGuidance } from "./writes";
+import { SUPERVISION_MESSAGES, raiseFlag, ruleOnFlag, withdrawGuidance } from "./writes";
 
 type Status = 200 | 400 | 403 | 404 | 409;
 
@@ -91,7 +91,7 @@ export const registerSupervisionRoutes = (consoleApp: Hono<AppEnvironment>, help
     context: AppContext,
     session: AuthVariables,
     flagId: string,
-    posted?: { status: Status; text: string; values: RulingFormValues },
+    posted?: { status: Status; text: string; values: RulingFormValues; ruledSince?: boolean },
   ) => {
     const database = session.database;
     const flag = await loadFlag(database, flagId);
@@ -104,11 +104,14 @@ export const registerSupervisionRoutes = (consoleApp: Hono<AppEnvironment>, help
       loadFlagRecords(database, flag, { readAudit: canReadAuditLog(reader.role) }),
     ]);
     const model = buildFlagDetail({ flag, rulings, guidance, roster, records }, reader);
+    // A form sent twice is refused like an outdated one, and the ruling in force is the reader's own.
+    const isOwn = rulings.some((ruling) => ruling.superseded_by === null && ruling.decided_by === reader.userId);
+    const error = posted?.ruledSince && isOwn ? SUPERVISION_MESSAGES.ruledByYou : posted?.text;
     return render(
       context,
       session,
       { title: `Supervision, ${model.title}`, section: "supervision", status: posted?.status ?? 200 },
-      <FlagDetailPage model={model} form={posted?.values ?? EMPTY_RULING_FORM} flash={context.req.query("saved")} error={posted?.text} />,
+      <FlagDetailPage model={model} form={posted?.values ?? EMPTY_RULING_FORM} flash={context.req.query("saved")} error={error} />,
     );
   };
 
@@ -121,7 +124,7 @@ export const registerSupervisionRoutes = (consoleApp: Hono<AppEnvironment>, help
     return renderFlag(context, session, flagId);
   });
 
-  // A ruling goes to supervision_rule whatever the page showed, so a role
+  // A ruling goes to supervision_rule_if_unchanged whatever the page showed, so a role
   // that may not rule meets the database's refusal.
   consoleApp.post("/supervision/flags/:id/rule", async (context) => {
     const session = sessionOf(context);
@@ -139,7 +142,7 @@ export const registerSupervisionRoutes = (consoleApp: Hono<AppEnvironment>, help
     if (!canReadSupervision(session.profile.membership.role)) {
       return message(context, session, "supervision", REFUSAL_STATUS[result.refusal.kind], "Supervision", result.refusal.message, BACK);
     }
-    return renderFlag(context, session, flagId, { status: REFUSAL_STATUS[result.refusal.kind], text: result.refusal.message, values: EMPTY_RULING_FORM });
+    return renderFlag(context, session, flagId, { status: REFUSAL_STATUS[result.refusal.kind], text: result.refusal.message, values: EMPTY_RULING_FORM, ruledSince: result.ruledSince });
   });
 
   const renderGuidance = async (context: AppContext, session: AuthVariables, error?: { status: Status; text: string }) => {

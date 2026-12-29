@@ -573,6 +573,16 @@ export const createFakeClient = (options: {
       flag["state"] = "ruled";
       return ok(id);
     },
+    // supervision_rule after a look at the ruling in force, from
+    // 20261229200001_rulings_and_guidance.sql.
+    supervision_rule_if_unchanged: ({ p_seen_ruling_id, ...args }) => {
+      const flag = findInFirm("supervision_flags", args["p_flag_id"]);
+      if (!flag) return refuse("P0002", "flag not found");
+      if (!holds("supervision.rule")) return refuse("42501", "requires permission supervision.rule in this firm");
+      const current = (tables.supervision_rulings ?? []).find((row) => row["flag_id"] === flag["id"] && (row["superseded_by"] ?? null) === null);
+      if ((current?.["id"] ?? null) !== p_seen_ruling_id) return refuse("VL017", "the flag was ruled on since the caller read it");
+      return functions["supervision_rule"]!(args);
+    },
     guidance_withdraw: (args) => {
       const entry = findInFirm("guidance_entries", args["p_guidance_id"]);
       if (!entry) return refuse("P0002", "guidance not found");

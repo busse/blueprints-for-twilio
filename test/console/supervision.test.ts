@@ -151,9 +151,10 @@ describe("a flag's page", () => {
 });
 
 describe("ruling", () => {
-  it("posts the verdict and typed guidance to supervision_rule, then redirects", async () => {
+  it("posts the verdict, the ruling the page showed, and typed guidance to the database, then redirects", async () => {
     const { app, fake } = as("odessa");
     const page = await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, {
+      seen_ruling: "none",
       verdict: "problem",
       note: "Rebooked over the contractor's schedule.",
       guidance_kind: "contractor_availability",
@@ -165,9 +166,10 @@ describe("ruling", () => {
     expect(page.location).toBe(`/console/supervision/flags/${FLAG.operator}?saved=ruled`);
     expect(fake.calls).toEqual([
       {
-        name: "supervision_rule",
+        name: "supervision_rule_if_unchanged",
         args: {
           p_flag_id: FLAG.operator,
+          p_seen_ruling_id: null,
           p_verdict: "problem",
           p_note: "Rebooked over the contractor's schedule.",
           p_guidance_kind: "contractor_availability",
@@ -180,28 +182,69 @@ describe("ruling", () => {
 
   it("sends an adjuster's posted ruling to the database, which refuses it", async () => {
     const { app, fake } = as("corin");
-    const page = await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, { verdict: "no_problem" });
-    expect(fake.calls.map((call) => call.name)).toEqual(["supervision_rule"]);
+    const page = await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, { seen_ruling: "none", verdict: "no_problem" });
+    expect(fake.calls.map((call) => call.name)).toEqual(["supervision_rule_if_unchanged"]);
     expect(page.status).toBe(403);
     expect(page.html).toContain(escapeHtml(SUPERVISION_MESSAGES.ruleForbidden));
   });
 
   it("refuses the flag's own raiser with the database's hint", async () => {
-    const page = await postPage(as("milo").app, `/console/supervision/flags/${FLAG.byMilo}/rule`, { verdict: "no_problem" });
+    const page = await postPage(as("milo").app, `/console/supervision/flags/${FLAG.byMilo}/rule`, { seen_ruling: "none", verdict: "no_problem" });
     expect(page.status).toBe(403);
     expect(page.html).toContain(escapeHtml(SUPERVISION_MESSAGES.ownFlag));
   });
 
   it("refuses a second identical ruling", async () => {
-    const page = await postPage(as("milo").app, `/console/supervision/flags/${FLAG.ruled}/rule`, { verdict: "problem" });
+    const page = await postPage(as("milo").app, `/console/supervision/flags/${FLAG.ruled}/rule`, { seen_ruling: RULING, verdict: "problem" });
     expect(page.status).toBe(409);
     expect(page.html).toContain(escapeHtml(SUPERVISION_MESSAGES.sameRuling));
+  });
+
+  it("refuses a ruling from a page opened before another person ruled, says so, and shows theirs with an empty form", async () => {
+    const tables = supervisionTables();
+    const { app } = as("milo", tables);
+    const path = `/console/supervision/flags/${FLAG.operator}`;
+    const opened = await getPage(app, path);
+    expect(opened.html).toContain('name="seen_ruling" value="none"');
+    const admin = as("odessa", tables).app;
+    expect((await postPage(admin, `${path}/rule`, { seen_ruling: "none", verdict: "problem", note: "The roofer cannot attend." })).status).toBe(303);
+    const page = await postPage(app, `${path}/rule`, { seen_ruling: "none", verdict: "no_problem", note: "Looks fine to me." });
+    expect(page.status).toBe(409);
+    expect(page.html).toContain(escapeHtml(SUPERVISION_MESSAGES.ruledByOther));
+    expect(page.html).toContain("The roofer cannot attend.");
+    expect(page.html).not.toContain("Looks fine to me.");
+    const inForce = tables.supervision_rulings!.filter((row) => row["flag_id"] === FLAG.operator && row["superseded_by"] === null);
+    expect(inForce).toMatchObject([{ verdict: "problem" }]);
+    // The refused page has read the ruling, so a second try from it can supersede it.
+    expect(page.html).toContain(`name="seen_ruling" value="${String(inForce[0]!["id"])}"`);
+    expect((await postPage(app, `${path}/rule`, { seen_ruling: String(inForce[0]!["id"]), verdict: "no_problem" })).status).toBe(303);
+  });
+
+  it("records a form sent twice once, and tells the person that the ruling is their own", async () => {
+    const tables = supervisionTables();
+    const { app } = as("milo", tables);
+    const fields = { seen_ruling: "none", verdict: "no_problem" };
+    expect((await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, fields)).status).toBe(303);
+    const again = await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, fields);
+    expect(again.status).toBe(409);
+    expect(again.html).toContain(escapeHtml(SUPERVISION_MESSAGES.ruledByYou));
+    expect(tables.supervision_rulings!.filter((row) => row["flag_id"] === FLAG.operator)).toHaveLength(1);
+  });
+
+  it("sends nothing when the form doesn't say which ruling the page showed", async () => {
+    const forms: Record<string, string>[] = [{}, { seen_ruling: "" }, { seen_ruling: "latest" }];
+    for (const seen of forms) {
+      const { app, fake } = as("milo");
+      const page = await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, { ...seen, verdict: "no_problem" });
+      expect(page.status).toBe(400);
+      expect(fake.calls).toEqual([]);
+    }
   });
 
   it("reads the form strictly and sends nothing that isn't a known kind with typed parameters", async () => {
     const form = (fields: Record<string, string>) => {
       const data = new FormData();
-      for (const [name, value] of Object.entries(fields)) data.set(name, value);
+      for (const [name, value] of Object.entries({ seen_ruling: "none", ...fields })) data.set(name, value);
       return readRulingForm(data);
     };
     expect(form({ verdict: "maybe" }).ok).toBe(false);
@@ -210,9 +253,9 @@ describe("ruling", () => {
     expect(form({ verdict: "problem", guidance_kind: "minimum_notice", hours: "1" }).ok).toBe(false);
     expect(form({ verdict: "problem", guidance_note: "A note with no kind" }).ok).toBe(false);
     const read = form({ verdict: "problem", guidance_kind: "minimum_notice", hours: "48", appointment_kind: "inspection" });
-    expect(read).toEqual({ ok: true, request: { verdict: "problem", note: null, guidance: { kind: "minimum_notice", parameters: { hours: 48 } }, guidanceNote: null } });
+    expect(read).toEqual({ ok: true, request: { seenRulingId: null, verdict: "problem", note: null, guidance: { kind: "minimum_notice", parameters: { hours: 48 } }, guidanceNote: null } });
     const { app, fake } = as("milo");
-    const page = await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, { verdict: "problem", guidance_kind: "minimum_notice", hours: "500" });
+    const page = await postPage(app, `/console/supervision/flags/${FLAG.operator}/rule`, { seen_ruling: "none", verdict: "problem", guidance_kind: "minimum_notice", hours: "500" });
     expect(page.status).toBe(400);
     expect(fake.calls).toEqual([]);
   });
@@ -223,13 +266,32 @@ describe("the Guidance page", () => {
     for (const key of ["odessa", "milo", "corin", "wren"]) {
       const page = await getPage(as(key).app, "/console/supervision/guidance");
       expect(page.status, key).toBe(200);
-      expect(visibleText(page.html)).toContain("Before rebooking an inspection that has a contractor, check the contractor's availability and offer only times that fit");
+      expect(visibleText(page.html)).toContain("Offer and book only times that fit the contractor's hours, for every inspection that has a contractor");
       expect(page.html).toContain(escapeHtml(STAFF_NOTE));
       expect(page.html).not.toContain(HERON_NOTE);
       expect(page.html).not.toContain(GUIDANCE.heron);
       expect(page.html.includes(`/console/supervision/guidance/${GUIDANCE.active}/withdraw`), key).toBe(key === "odessa" || key === "milo");
       expect(page.html).not.toContain(`/console/supervision/guidance/${GUIDANCE.replaced}/withdraw`);
     }
+  });
+
+  it("says when several rulings ask for the same guidance, and how many a withdrawal ended it for", async () => {
+    const SECOND = uuid(0x1a2);
+    const sharing = (older: Record<string, unknown>, active: Record<string, unknown> = {}): FakeTables => {
+      const tables = supervisionTables();
+      tables.supervision_rulings!.push({ ...tables.supervision_rulings![0]!, id: SECOND, flag_id: FLAG.operator });
+      Object.assign(tables.guidance_entries!.find((row) => row["id"] === GUIDANCE.active)!, active);
+      Object.assign(tables.guidance_entries!.find((row) => row["id"] === GUIDANCE.replaced)!, { ruling_id: SECOND, ...older });
+      return tables;
+    };
+    const textWith = async (tables: FakeTables) => visibleText((await getPage(as("milo", tables).app, "/console/supervision/guidance")).html);
+    expect(await textWith(sharing({}))).toContain("2 rulings ask for this guidance. Changing one of them doesn't end it. Withdrawing it ends it for all 2.");
+    const notice = (hours: number) => ({ kind: "minimum_notice", parameters: { hours } });
+    expect(await textWith(sharing(notice(24), notice(48)))).toContain("2 rulings ask for guidance of this kind, and the newest one counts. If that ruling changes, the next newest applies.");
+    expect(await textWith(sharing({ parameters: { appointment_kind: "policy_review" } }))).not.toContain("2 rulings ask");
+    const ended = { status: "withdrawn", ended_by: HARBOR.users["milo"]!.userId, ended_at: NOW.toISOString() };
+    expect(await textWith(sharing(ended, ended))).toContain("The withdrawal ended it for all 2 rulings that asked for it.");
+    expect(await textWith(sharing({ ...ended, ended_at: "2026-01-01T00:00:00Z" }, ended))).not.toContain("The withdrawal ended it for all");
   });
 
   it("withdraws through guidance_withdraw, and the database refuses what's already ended or what a role can't do", async () => {
