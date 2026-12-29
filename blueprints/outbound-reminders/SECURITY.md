@@ -19,7 +19,7 @@ Don't open a public issue for a security problem. Use the repository's private v
 | A missed request to stop | Spoken opt-outs on a call are read in code before any model. `handleTextOptOut` does the same for a text, once you add an inbound text route that calls it. | Calls in place. Texts: handler only, no inbound route. |
 | Forged webhooks, or a reminder id changed in the URL | `src/signature.ts` checks every form webhook over the URL, its query included, with the shared signing key, in constant time | In place |
 | A call that isn't this business's | The routes check the account, `outbound-api`, the business's number as `From`, and the database checks the CallSid against the reminder | In place |
-| Real calls from a test deployment | Calls stay off unless `OUTBOUND_CALLS_ENABLED` is exactly `true` | In place |
+| Real calls from a test deployment | Calls stay off unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and `CALL_BACK_NUMBER` is set | In place |
 | Credentials or phone numbers in logs | Log lines hold ids, outcomes, and error codes only | In place |
 | A reminder left in `sending` when the Worker stops mid-run | Not handled. It stays there and isn't retried. | Not in place |
 

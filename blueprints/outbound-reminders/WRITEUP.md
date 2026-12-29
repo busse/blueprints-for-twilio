@@ -44,11 +44,11 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 144–201 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
+| 3 | `src/call-session.ts` | 146–203 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
 | 4 | `src/opt-out.ts` | 30–48 | The spoken phrases that opt a number out with no model |
-| 5 | `src/identity-check.ts` | 129–189 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
+| 5 | `src/identity-check.ts` | 133–193 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
-| 7 | `src/rescheduling.ts` | 142–171 | `rescheduleTurn`, one turn after the visit question, with tools bound to that visit |
+| 7 | `src/rescheduling.ts` | 144–173 | `rescheduleTurn`, one turn after the visit question, with tools bound to that visit |
 
 That's 310 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
@@ -100,7 +100,7 @@ The blueprint has no inbound text route and no real text sender, since no text r
 
 After the visit question, the model's only job is to say whether the customer wants to confirm, move, or end the call. Code reads a choice among offered times ("the second one", "Tuesday", "1pm") with no model, as Visitline does. The tools are bound to the visit the database tied to this call before any model runs. `appointment_reschedule` refuses any time that isn't one of `open_times`, so a weekend, a night, or another customer's slot can't be booked.
 
-A request to cancel wins over a yes, so "Yes, please cancel it" never confirms. The blueprint has no way to cancel a visit, so the call says that, asks the customer to call back, and leaves the visit as it is.
+A request to cancel wins over a yes, so "Yes, please cancel it" never confirms. The blueprint has no way to cancel a visit, so the call says that, reads out the number in `CALL_BACK_NUMBER`, and leaves the visit as it is.
 
 The alternative was a model with booking tools that take a time as an argument. We didn't choose it for a reminder call, because the call has one visit and a short list of open times, and a model adds nothing a closed list can't do. The tradeoff is a narrow conversation: the assistant can't answer "do you also clean radiators". The blueprint ships a rule-based model, and a real one goes behind the same `IntentModel` type.
 
@@ -112,7 +112,7 @@ The alternative was Visitline's design, where the call signs in as the business'
 
 ### Real calls stay off until a setting turns them on
 
-`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. The deployable `wrangler.toml` sets it to `false`.
+`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. One of them is `CALL_BACK_NUMBER`, because this Worker can't answer a call and three of its messages ask for one. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. The deployable `wrangler.toml` sets it to `false`.
 
 The alternative was to call whenever credentials are present. We didn't choose it because a developer who deploys to try the inbound path shouldn't find the cron calling the seed's customers. The tradeoff is one more setting to remember. The README says exactly what turning it on does and costs.
 
@@ -153,7 +153,7 @@ The blueprint ships no Twilio setup scripts. Create the business's number, API k
 1. Create a Supabase project and run the migration. Don't run `supabase/seed.sql` there: `demo_seed` deletes every row.
 2. Record your customers and their consent with `contact_consent_record`, from a person's own record of how each one agreed.
 3. Sign Wrangler in with `npx wrangler login`, and set every name in Sections 1 and 2 of `.env.example` as a Worker secret with `npx wrangler secret put <name>`. `TAC_ANALYTICS_DISABLED` and `OUTBOUND_CALLS_ENABLED` are `[vars]` values in `wrangler.toml`, so don't set them as secrets.
-4. Run `make deploy`. The cron starts at once and releases reminders, but calls nobody until `OUTBOUND_CALLS_ENABLED` is `true`. To turn calls on, change it in `wrangler.toml` and run `make deploy` again.
+4. Run `make deploy`. The cron starts at once and releases reminders, but calls nobody until `OUTBOUND_CALLS_ENABLED` is `true` and `CALL_BACK_NUMBER` is set. To turn calls on, call that number to check that it answers, change the switch in `wrangler.toml` and run `make deploy` again.
 
 None of these steps has run for this blueprint.
 

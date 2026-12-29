@@ -58,7 +58,7 @@ sequenceDiagram
 | Fixed contact hours, 8:00am to 8:50pm local | `reminder_contact_refusal`, with no setting that widens it | `test/claim.test.ts` |
 | The business's quiet hours | The same function | `test/claim.test.ts` |
 | Each reminder once | `for update skip locked` and the move to `sending` in `reminders_release`, and a unique attempt number | `test/claim.test.ts` |
-| Calls off until turned on | `voicePortOf` and `OUTBOUND_CALLS_ENABLED` | `test/units.test.ts` |
+| Calls off until turned on | `voicePortOf`, `OUTBOUND_CALLS_ENABLED`, and `CALL_BACK_NUMBER` | `test/units.test.ts` |
 | Identity before any detail | The greeting from `outboundOpening`, `identityStep` in code, and `reminder_visit` refusing before the yes is recorded | `test/call.test.ts`, `test/units.test.ts` |
 | Stop with no model | `isSpokenOptOut`, before anything else reads the message. `handleTextOptOut` does the same for a text, once you add an inbound text route that calls it. | `test/call.test.ts`, `test/claim.test.ts`, `test/units.test.ts` |
 | Rebook only to an open time | `appointment_reschedule` checking `open_times` | `test/call.test.ts` |

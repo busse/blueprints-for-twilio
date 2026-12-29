@@ -25,7 +25,7 @@ import { createCallSession, REFUSAL, type AnsweredEnvelope } from "./call-sessio
 import { databaseFrom, type Database } from "./database";
 import { outboundVoicemail } from "./identity-check";
 import { VOICE_ACTION_PATH, VOICE_SOCKET_PATH } from "./agent-connect";
-import { E164, REMINDER_PARAMETER, textPortOf, voicePortOf, VOICE_OUTBOUND_ANSWER_PATH, VOICE_OUTBOUND_STATUS_PATH } from "./ports";
+import { callBackNumberOf, E164, REMINDER_PARAMETER, textPortOf, voicePortOf, VOICE_OUTBOUND_ANSWER_PATH, VOICE_OUTBOUND_STATUS_PATH } from "./ports";
 import { runReminderJob } from "./reminder-job";
 import { ruleBasedIntentModel, type IntentModel } from "./rescheduling";
 import { logSignature, signatureHeadersOf, signingConfigurationFrom, verifyTwilioSignature, type SignatureCandidate } from "./signature";
@@ -104,7 +104,8 @@ const handleOutbound = async (request: Request, path: string, bindings: WorkerBi
   if (answeredBy.startsWith("machine_") || answeredBy === "fax") {
     await record("voicemail");
     const businessName = await database!.call<string>("business_name").catch(() => null);
-    return twiml(businessName ? `<Say>${outboundVoicemail(businessName)}</Say><Hangup/>` : "<Hangup/>");
+    const callBackNumber = callBackNumberOf(bindings);
+    return twiml(businessName && callBackNumber ? `<Say>${outboundVoicemail(businessName, callBackNumber)}</Say><Hangup/>` : "<Hangup/>");
   }
   return toObject(bindings.CALL_SESSIONS, callSid, "/answered", { fields: read.fields, publicHost: read.publicHost, reminderId } satisfies AnsweredEnvelope);
 };

@@ -12,7 +12,7 @@ Ottersby Boiler Service is a fictional business. All data in this repo is synthe
 
 ## Know before you use it
 
-- It only places calls and can't answer one. Three of its messages still ask for a call back at the same number: to a customer who wants to cancel, to someone else who picks up, and to voicemail. Point the number at a line that answers before you turn calls on.
+- It only places calls and can't answer one. Three of its messages ask for a call back: to a customer who wants to cancel, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Architecture
@@ -37,11 +37,11 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 144–201 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
+| 3 | `src/call-session.ts` | 146–203 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
 | 4 | `src/opt-out.ts` | 30–48 | The spoken phrases that opt a number out with no model |
-| 5 | `src/identity-check.ts` | 129–189 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
+| 5 | `src/identity-check.ts` | 133–193 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
-| 7 | `src/rescheduling.ts` | 142–171 | `rescheduleTurn`, one turn after the visit question, with tools bound to that visit |
+| 7 | `src/rescheduling.ts` | 144–173 | `rescheduleTurn`, one turn after the visit question, with tools bound to that visit |
 
 That's 310 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
@@ -56,7 +56,7 @@ What it does today:
 - Asks for the customer by name, and checks the answer in code, before any model runs or any visit detail is read
 - Opts a number out in code when the customer says "stop calling me" on a call. A text that's only STOP is handled by `handleTextOptOut`, which is tested against fakes. The blueprint has no inbound text route, and adding one is left to you, with your own carrier registration.
 - Checks the Twilio signature on every webhook, over the URL and its query, so a reminder id can't be swapped
-- Keeps real outbound calling off unless `OUTBOUND_CALLS_ENABLED` is exactly `true`
+- Keeps real outbound calling off unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and `CALL_BACK_NUMBER` holds a phone number
 - Refuses to start the Agent Connect SDK unless its usage telemetry is off
 
 A production deployment still needs a person's record of each consent, a time zone per customer, rate limits, and a review of what Twilio keeps about each call. [SECURITY.md](SECURITY.md) has the details.
@@ -180,7 +180,7 @@ Automated tests cover everything in "What the test proves," against a real local
 
 ## Turn on real calls
 
-Real outbound calling stays off until `OUTBOUND_CALLS_ENABLED` is exactly `true` on the Worker. It's a `[vars]` value in `wrangler.toml`, so you turn calls on by changing it there and deploying again. [Deploy it](WRITEUP.md#deploy-it) in the write-up lists the deploy steps and the secrets to set. With calls on, and with the account, API key, business number, and public host set, the cron places one real call per released reminder, every minute, to the customer's real number, from the business's Twilio number. Every rule above still applies, so only customers with consent on record are called, and only in the contact hours.
+Real outbound calling stays off until `OUTBOUND_CALLS_ENABLED` is exactly `true` on the Worker and `CALL_BACK_NUMBER` holds the number your customers can call back. The switch is a `[vars]` value in `wrangler.toml`, so you turn calls on by changing it there and deploying again. [Deploy it](WRITEUP.md#deploy-it) in the write-up lists the deploy steps and the secrets to set. With calls on, and with the account, API key, business number, call-back number, and public host set, the cron places one real call per released reminder, every minute, to the customer's real number, from the business's Twilio number. Every rule above still applies, so only customers with consent on record are called, and only in the contact hours.
 
 Each call costs money on your Twilio account. On Twilio's [US voice pricing page](https://www.twilio.com/en-us/voice/pricing/us), read December 11, 2026 (the page says its prices are current as of October 2026), these list prices apply:
 

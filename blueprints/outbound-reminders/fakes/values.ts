@@ -5,6 +5,8 @@
 
 export const FAKE_ACCOUNT_SID = `AC${"0".repeat(32)}`;
 export const BUSINESS_NUMBER = "+15555550107";
+/** The line the calls ask people to call back, which isn't the number they come from. */
+export const CALL_BACK_NUMBER = "+15555550108";
 export const PUBLIC_HOST = "ottersby-tunnel.example.com";
 export const SIGNING_KEY_ID = `webhooks_sharedkey_${"0".repeat(26)}`;
 export const SIGNING_SECRET = "fake-signing-secret-for-the-local-path";
@@ -26,6 +28,7 @@ export const localBindings = (): Record<string, string> => ({
   TWILIO_API_KEY: `SK${"0".repeat(32)}`,
   TWILIO_API_SECRET: "fake-api-secret-for-the-local-path",
   TWILIO_PHONE_NUMBER: BUSINESS_NUMBER,
+  CALL_BACK_NUMBER,
   TWILIO_CONVERSATION_CONFIGURATION_ID: `conv_configuration_${"0".repeat(26)}`,
   TWILIO_WEBHOOK_SIGNING_KEY_ID: SIGNING_KEY_ID,
   TWILIO_WEBHOOK_SIGNING_SECRET: SIGNING_SECRET,

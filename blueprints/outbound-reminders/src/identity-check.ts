@@ -24,11 +24,15 @@
 //    message with no visit details, and the call ends.
 // 6. "Stop calling me" at any point is an opt-out (opt-out.ts).
 
+import { spokenNumber } from "./call-back";
 import { isSpokenOptOut, spokenOptOutReply } from "./opt-out";
 
 export type IdentityGate = { unclearAnswers: number; whoAnswers: number };
 
 export const initialIdentityGate: IdentityGate = { unclearAnswers: 0, whoAnswers: 0 };
+
+/** What the identity check may say. It holds no visit. */
+export type IdentityContext = { businessName: string; customerName: string; callBackNumber: string };
 
 /** How many unclear answers to the identity question before the call ends. */
 export const MAX_UNCLEAR_IDENTITY_ANSWERS = 2;
@@ -52,8 +56,8 @@ export const outboundOpening = (businessName: string, customerName: string): str
   `Hello, this is ${businessName}'s automated assistant, calling for ${customerName} about a visit. Is this ${customerName}?`;
 
 /** Left on an answering machine. No name and no visit details, since anyone may hear it. */
-export const outboundVoicemail = (businessName: string): string =>
-  `Hello, this is the automated scheduling assistant for ${businessName}, with a message for the person we were trying to reach. Please call ${businessName} back at this number. Goodbye.`;
+export const outboundVoicemail = (businessName: string, callBackNumber: string): string =>
+  `Hello, this is the automated scheduling assistant for ${businessName}, with a message for the person we were trying to reach. Please call ${businessName} at ${spokenNumber(callBackNumber)}. Goodbye.`;
 
 /** Asked again after an unclear answer, with no apology and no second introduction. */
 const askAgain = (customerName: string): string => `I need to check who I'm speaking with before I go on. Is this ${customerName}? Please say yes or no.`;
@@ -73,8 +77,8 @@ export const FASTEST_MS_PER_CHARACTER = 55;
 export const openingMoment = (businessName: string, customerName: string, elapsedMs: number): "playing" | "finished" =>
   elapsedMs < [...outboundOpening(businessName, customerName)].length * FASTEST_MS_PER_CHARACTER ? "playing" : "finished";
 
-const wrongPerson = (businessName: string, customerName: string): string =>
-  `Thank you, and sorry to bother you. Please ask ${customerName} to call ${businessName} back at this number. Goodbye.`;
+const wrongPerson = ({ businessName, customerName, callBackNumber }: IdentityContext): string =>
+  `Thank you, and sorry to bother you. Please ask ${customerName} to call ${businessName} at ${spokenNumber(callBackNumber)}. Goodbye.`;
 
 const AFFIRMATIVES = new Set(["yes", "yeah", "yep", "yup", "yah", "speaking", "correct", "sure", "affirmative"]);
 
@@ -157,7 +161,7 @@ export const classifyIdentityAnswer = (text: string, customerName: string): Iden
 export const identityStep = (
   gate: IdentityGate,
   text: string,
-  context: { businessName: string; customerName: string },
+  context: IdentityContext,
   opening: "playing" | "finished" = "finished",
   questionCut = false,
 ): GateStep => {
@@ -180,10 +184,10 @@ export const identityStep = (
   if (answer === "yes" && !notAnAnswer) return { kind: "confirmed" };
   // A quick yes isn't counted against the customer, so it never ends the call.
   if (answer === "yes") return askedBefore ? { ...whoStep, gate } : whoStep;
-  if (answer === "no") return { kind: "reply", gate, reply: wrongPerson(context.businessName, context.customerName), outcome: "wrong_person" };
+  if (answer === "no") return { kind: "reply", gate, reply: wrongPerson(context), outcome: "wrong_person" };
   const unclearAnswers = gate.unclearAnswers + 1;
   if (unclearAnswers >= MAX_UNCLEAR_IDENTITY_ANSWERS) {
-    return { kind: "reply", gate: { ...gate, unclearAnswers }, reply: wrongPerson(context.businessName, context.customerName), outcome: "unconfirmed" };
+    return { kind: "reply", gate: { ...gate, unclearAnswers }, reply: wrongPerson(context), outcome: "unconfirmed" };
   }
   return { kind: "reply", gate: { ...gate, unclearAnswers }, reply: askAgain(context.customerName), outcome: null };
 };
