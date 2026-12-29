@@ -214,7 +214,7 @@ These are read back:
 
 - Words that can mean two things. "The second" can be a day of the month. "Two" on a call can be 2 PM. By text, "2" is the number on the list, and it's read back only when an offered time is also at 2.
 - "What about Thursday?", and a weekday the visit is already on.
-- Any offered time the model picks. A model never books one by itself.
+- An offered time the model picks, unless `requested-time.ts` finds that the message asks for it.
 
 "One second" and "Hold on" get "Of course. Take your time." The times stay on offer.
 

@@ -24,9 +24,9 @@
 // 9. A time listed in this turn is booked in this turn only when the
 //    policyholder was offered it before, or their message names its day and
 //    clock time in words code knows (requested-time.ts).
-// 10. The model never books an offered time by itself. When code didn't
-//    read a plain choice in the message, the turn reads the model's pick
-//    back, and only a plain yes books it. When the whole message says no,
+// 10. The model's pick of an offered time isn't enough to book it. When
+//    code found no plain choice of it, and no plain request for it, in the
+//    message, the turn reads it back, and only a plain yes books it. When the whole message says no,
 //    nothing is booked, confirmed, or proposed.
 
 import { localDateTime, zonedInstant } from "../domain/time";
