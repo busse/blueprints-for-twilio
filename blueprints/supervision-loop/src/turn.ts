@@ -5,7 +5,8 @@
 // applies from the next one.
 //
 // The executor's rules:
-// 1. A tool not offered is refused, and the turn ends with a handoff.
+// 1. A tool not offered is refused, and the turn ends. The reply says
+//    what's booked and who to contact, because nothing here tells a person.
 // 2. Arguments must match the tool's schema exactly. Unknown keys are refused,
 //    so a model can't slip in an id, a time, or a guidance switch.
 // 3. No tool takes a firm, policyholder, or appointment id. Those come from the
@@ -21,9 +22,19 @@
 //    book a time the policyholder never saw, or say a refused one is booked.
 // 8. When a new list gives an offered number to another time, that number books
 //    nothing. The policyholder may have picked it from the earlier list.
+// 9. A time listed in this turn is booked in this turn only when the
+//    policyholder was shown it before, or their message names its day and clock
+//    time in words code knows (src/requested-time.ts). Otherwise they get the
+//    list and pick. When a message names the time, rule 8 doesn't apply.
+// 10. A shown time is booked only when the whole message is a plain choice of
+//    it, or asks for its day and clock time. The model's pick isn't enough. In
+//    any other message, they get the list and pick. The second time in a row,
+//    the reply asks for only the number and says who to contact. When the
+//    whole message says no, the reply says what's still booked.
 
 import { guidancePromptLines, slotGuardFor, type GuidanceSnapshot, type Slot, type SlotGuard } from "./guidance";
 import type { ConversationMessage, LanguageModel, ToolCall, ToolDefinition, ToolResult } from "./model";
+import { asksForTime, choosesPlainly, saysNo } from "./requested-time";
 import { formatWhen, LEAD_TIME_MS } from "./slots";
 
 export type ConversationContext = {
@@ -53,8 +64,12 @@ export type SchedulingPort = {
 
 export type OfferedSlot = Slot & { slotId: string };
 
-/** What the next turn needs: the slots this conversation offered. */
-export type ConversationState = { offeredSlots: readonly OfferedSlot[] };
+/** What the next turn needs: the slots this conversation offered, and whether it already asked again. */
+export type ConversationState = {
+  offeredSlots: readonly OfferedSlot[];
+  /** Set when the last reply sent the list because the choice wasn't clear. */
+  askedAgain?: true;
+};
 
 export type ToolFlag =
   | "forbidden_tool_call"
@@ -66,6 +81,9 @@ export type ToolFlag =
   | "guidance_refused_by_database"
   | "slot_too_soon"
   | "slot_number_reused"
+  | "slot_not_shown"
+  | "policyholder_said_no"
+  | "choice_unclear"
   | "port_refused";
 
 export type TurnResult = {
@@ -129,15 +147,17 @@ export const buildSystemPrompt = (input: { context: ConversationContext; guidanc
   return sections.join("\n\n");
 };
 
-type ExecutorState = { listed: readonly OfferedSlot[]; offered: readonly OfferedSlot[]; movedTo: OfferedSlot | null; flags: ToolFlag[] };
+type ExecutorState = { guard: SlotGuard; listed: readonly OfferedSlot[]; offered: readonly OfferedSlot[]; movedTo: OfferedSlot | null; flags: ToolFlag[] };
 
 type ToolOutcome =
   | { kind: "continue" | "finish"; result: ToolResult }
   /** The pick wasn't booked, and this slot is no longer available. Null when no single slot has that number. */
   | { kind: "pick_refused"; slot: Slot | null }
+  /** The policyholder turned down every time, or asked to leave the inspection alone. */
+  | { kind: "declined" }
   | { kind: "refuse" };
 
-type ExecutorInput = { port: SchedulingPort; context: ConversationContext; guard: SlotGuard; now: Date };
+type ExecutorInput = { port: SchedulingPort; context: ConversationContext; message: string; readGuard: () => Promise<SlotGuard>; now: Date };
 
 const resultOf = (call: ToolCall, content: unknown, isError = false): ToolResult => ({ toolCallId: call.id, content: JSON.stringify(content), isError });
 
@@ -159,16 +179,23 @@ export const validArguments = (definition: ToolDefinition, value: unknown): Reco
   return value as Record<string, string>;
 };
 
-/** Up to 3 open times to offer, numbered from slot-1. Leaves out the one a refused pick named. */
-const slotsToOffer = async (input: ExecutorInput, partOfDay: "morning" | "afternoon" | "any", refused: Slot | null): Promise<OfferedSlot[]> => {
-  const { port, context, guard, now } = input;
+/**
+ * Up to 3 open times to offer, numbered from slot-1. Leaves out the one a
+ * refused pick named. Guidance is read again first, so a ruling published
+ * during the turn applies to the list.
+ */
+const slotsToOffer = async (state: ExecutorState, input: ExecutorInput, partOfDay: "morning" | "afternoon" | "any", refused: Slot | null): Promise<OfferedSlot[]> => {
+  const { port, context, now } = input;
+  const guard = await input.readGuard();
+  state.guard = guard;
   const slots = await port.listOpenSlots(context, { partOfDay, ...(guard.applies.length > 0 ? { fits: guard.fits } : {}) }, now);
   // The guard runs again here, so a port that ignored it still offers nothing that breaks guidance.
   const fitting = slots.filter((slot) => guard.fits(slot) && Date.parse(slot.startsAt) !== Date.parse(refused?.startsAt ?? ""));
   return fitting.slice(0, SLOTS_PER_LIST).map((slot, index) => ({ ...slot, slotId: `slot-${index + 1}` }));
 };
 
-const executeToolCall = async (call: ToolCall, state: ExecutorState, input: ExecutorInput): Promise<ToolOutcome> => {
+/** Runs one tool call. Exported so a test can show that nothing is written after a booking. */
+export const executeToolCall = async (call: ToolCall, state: ExecutorState, input: ExecutorInput): Promise<ToolOutcome> => {
   const refuse = (flag: ToolFlag): ToolOutcome => {
     state.flags.push(flag);
     return { kind: "refuse" };
@@ -178,11 +205,11 @@ const executeToolCall = async (call: ToolCall, state: ExecutorState, input: Exec
   if (state.movedTo) return refuse("extra_action_refused");
   const args = validArguments(definition, call.arguments);
   if (!args) return refuse("invalid_tool_arguments");
-  const { port, context, guard, now } = input;
+  const { port, context, now } = input;
 
   if (call.name === "list_open_slots") {
     const partOfDay = (args["part_of_day"] as "morning" | "afternoon" | "any" | undefined) ?? "any";
-    state.listed = await slotsToOffer(input, partOfDay, null);
+    state.listed = await slotsToOffer(state, input, partOfDay, null);
     return { kind: "continue", result: resultOf(call, { slots: state.listed.map((slot) => ({ slot_id: slot.slotId, starts: formatWhen(slot.startsAt, context.firm.timeZone) })) }) };
   }
 
@@ -194,9 +221,19 @@ const executeToolCall = async (call: ToolCall, state: ExecutorState, input: Exec
     return { kind: "pick_refused", slot: unavailable };
   };
   if (!slot) return refusePick("unknown_slot");
-  if (listed && offered && Date.parse(listed.startsAt) !== Date.parse(offered.startsAt)) return refusePick("slot_number_reused", null);
+  const asksForIt = asksForTime(input.message, slot.startsAt, context.appointment.startsAt, context.firm.timeZone, now);
+  if (listed && !asksForIt) {
+    const sameStart = (candidate: OfferedSlot) => Date.parse(candidate.startsAt) === Date.parse(listed.startsAt);
+    if (offered && !sameStart(offered)) return refusePick("slot_number_reused", null);
+    if (!state.offered.some(sameStart)) return refusePick("slot_not_shown", null);
+  }
+  if (saysNo(input.message)) {
+    state.flags.push("policyholder_said_no");
+    return { kind: "declined" };
+  }
+  if (!asksForIt && !choosesPlainly(input.message, slot.startsAt, state.offered, context.appointment.startsAt, context.firm.timeZone, now)) return refusePick("choice_unclear", null);
   if (Date.parse(slot.startsAt) < now.getTime() + LEAD_TIME_MS) return refusePick("slot_too_soon");
-  if (!guard.fits(slot)) return refusePick("guidance_refused");
+  if (!state.guard.fits(slot)) return refusePick("guidance_refused");
   const written = await port.reschedule(context, { startsAt: slot.startsAt, endsAt: slot.endsAt });
   if (written.kind === "guidance_refused") return refusePick("guidance_refused_by_database");
   if (written.kind === "too_soon") return refusePick("slot_too_soon");
@@ -216,27 +253,36 @@ export const handleTurn = async (
   const context = await port.loadContext();
   if (!context) return { reply: "We couldn't find an upcoming inspection for this number.", outcome: "no_action", nextState: { offeredSlots: [] }, flags: [], movedTo: null };
 
-  const snapshot = await port.readGuidance(context);
-  const guard = slotGuardFor({ snapshot, appointment: { kind: context.appointment.kind, hasContractor: context.appointment.contractorPhone !== null }, timeZone: context.firm.timeZone });
+  const readGuard = async (): Promise<SlotGuard> => {
+    const snapshot = await port.readGuidance(context);
+    return slotGuardFor({ snapshot, appointment: { kind: context.appointment.kind, hasContractor: context.appointment.contractorPhone !== null }, timeZone: context.firm.timeZone });
+  };
+  const guard = await readGuard();
   const systemPrompt = buildSystemPrompt({ context, guidanceLines: guidancePromptLines(guard.applies), offeredSlots: offered, now: input.now });
   const messages: ConversationMessage[] = [{ role: "user", text: `<policyholder_message>\n${neutralize(input.message)}\n</policyholder_message>` }];
-  const state: ExecutorState = { listed: [], offered, movedTo: null, flags: [] };
-  const executorInput: ExecutorInput = { port, context, guard, now: input.now };
+  const state: ExecutorState = { guard, listed: [], offered, movedTo: null, flags: [] };
+  const executorInput: ExecutorInput = { port, context, message: input.message, readGuard, now: input.now };
+  const zone = context.firm.timeZone;
+  const adjuster = context.appointment.adjusterName;
+  const current = `${formatWhen(context.appointment.startsAt, zone)} with ${adjuster}`;
+  const unchanged = `Nothing has changed: your inspection is still ${current}.`;
+  // Nothing here tells a person at the firm, so neither this reply nor an empty offer promises a follow-up.
+  // After an unknown error from the database, or a lost answer, the move may have happened, so the reply doesn't say.
   const handOff = (): TurnResult => ({
-    reply: `I can't help with that here. Someone from ${context.firm.name} will follow up with you.`,
+    reply: state.flags.includes("port_refused")
+      ? `I couldn't confirm that change. Please contact ${context.firm.name} to check when your inspection is.`
+      : `I can't help with that here. ${unchanged} For help, please contact ${context.firm.name}.`,
     outcome: "handed_off",
     nextState: { offeredSlots: [] },
     flags: state.flags,
     movedTo: null,
   });
 
-  const zone = context.firm.timeZone;
-  const adjuster = context.appointment.adjusterName;
   /** A reply that asks for a number, and the slots it lists. The numbers match the slot ids. */
   const offer = (slots: readonly OfferedSlot[], opening = ""): TurnResult => ({
     reply:
       slots.length === 0
-        ? `${opening}${adjuster} has no open time that fits right now. Someone from ${context.firm.name} will follow up with you.`
+        ? `${opening}${adjuster} has no open time that fits right now. ${unchanged} To find another time, please contact ${context.firm.name}.`
         : `${opening}${adjuster} has these open times: ${slots.map((slot, index) => `${index + 1}) ${formatWhen(slot.startsAt, zone)}`).join(", ")}. Reply with the number that works for you.`,
     outcome: "clarifying",
     nextState: { offeredSlots: slots },
@@ -244,13 +290,35 @@ export const handleTurn = async (
     movedTo: null,
   });
   const answerRefusedPick = async (refused: Slot | null): Promise<TurnResult> => {
-    if (refused) return offer(await slotsToOffer(executorInput, "any", refused), "That time is no longer available. ");
-    const waiting = state.listed.length > 0 ? state.listed : state.offered;
-    if (waiting.length > 0) return offer(waiting, state.flags.includes("unknown_slot") ? "I don't have a time with that number. " : "");
+    if (state.flags.includes("choice_unclear")) {
+      if (input.state?.askedAgain) {
+        // The same words would get the same list for ever, so this says what works and who else can help.
+        const reply = `I still can't tell which time you want. Reply with only its number from the last list, such as 1, or contact ${context.firm.name}. ${unchanged}`;
+        return { reply, outcome: "clarifying", nextState: { offeredSlots: state.offered, askedAgain: true }, flags: state.flags, movedTo: null };
+      }
+      const again = offer(await slotsToOffer(state, executorInput, "any", null), "I want to be sure I book the right time. ");
+      return again.nextState.offeredSlots.length > 0 ? { ...again, nextState: { ...again.nextState, askedAgain: true } } : again;
+    }
+    if (refused) return offer(await slotsToOffer(state, executorInput, "any", refused), "That time is no longer available. ");
+    if (state.listed.length > 0 || state.offered.length > 0) {
+      // An earlier offer may have gone stale, so it's looked up again.
+      const slots = state.listed.length > 0 ? state.listed : await slotsToOffer(state, executorInput, "any", null);
+      return offer(slots, state.flags.includes("unknown_slot") ? "I don't have a time with that number. " : "");
+    }
     // No list is waiting for an answer, such as after a booking, so this says what's booked and lists nothing.
-    const reply = `Your inspection is ${formatWhen(context.appointment.startsAt, zone)} with ${adjuster}. Would you like to move it to another time?`;
+    // It asks no yes-or-no question, because the next turn doesn't know what a "yes" answers.
+    const reply = `Your inspection is ${current}. To move it, reply "move" and I'll send open times.`;
     return { reply, outcome: "clarifying", nextState: { offeredSlots: [] }, flags: state.flags, movedTo: null };
   };
+
+  // The shown times stay open to a later pick, such as "actually, 2 works".
+  const leaveAlone = (): TurnResult => ({
+    reply: `${unchanged} To move it, reply "move" and I'll send open times.`,
+    outcome: "no_action",
+    nextState: { offeredSlots: state.offered },
+    flags: state.flags,
+    movedTo: null,
+  });
 
   let modelText = "";
   let listedThisTurn = false;
@@ -266,6 +334,7 @@ export const handleTurn = async (
       const outcome = await executeToolCall(toolCall, state, executorInput);
       if (outcome.kind === "refuse") return handOff();
       if (outcome.kind === "pick_refused") return answerRefusedPick(outcome.slot);
+      if (outcome.kind === "declined") return leaveAlone();
       listedThisTurn ||= toolCall.name === "list_open_slots";
       results.push(outcome.result);
       if (outcome.kind === "finish") break turn;
@@ -284,6 +353,9 @@ export const handleTurn = async (
     };
   }
   if (listedThisTurn) return offer(state.listed);
-  const reply = neutralize(modelText).trim().slice(0, 300) || "Would you like to move your inspection to another time?";
+  // The model wrote this and booked nothing, whatever it says. Code can't judge its words, so it adds what's booked.
+  // It doesn't say that nothing changed: after a move, "Thanks!" would make that read as if the move failed.
+  const said = neutralize(modelText).trim().slice(0, 300) || `To move your inspection, reply "move" and I'll send open times.`;
+  const reply = `${said} Right now, your inspection is ${current}.`;
   return { reply, outcome: "clarifying", nextState: { offeredSlots: state.offered }, flags: state.flags, movedTo: null };
 };

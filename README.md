@@ -324,7 +324,7 @@ Each blueprint has its own version, in its `package.json`. Its `CHANGELOG.md` sa
 | [per-conversation-receipts](blueprints/per-conversation-receipts/CHANGELOG.md) | 0.3.0 |
 | [human-approval-over-a2h](blueprints/human-approval-over-a2h/CHANGELOG.md) | 0.1.2 |
 | [multi-tenant-agent-connect](blueprints/multi-tenant-agent-connect/CHANGELOG.md) | 0.2.0 |
-| [supervision-loop](blueprints/supervision-loop/CHANGELOG.md) | 0.3.0 |
+| [supervision-loop](blueprints/supervision-loop/CHANGELOG.md) | 0.4.0 |
 | [agent-connect-on-workers](blueprints/agent-connect-on-workers/CHANGELOG.md) | 0.1.0 |
 
 [Versions and updates](https://blueprints.chrisbusse.com/versions/) says what the numbers mean and how to update a copy. [CONTRIBUTING.md](CONTRIBUTING.md) says how to release one.

@@ -55,6 +55,8 @@ sequenceDiagram
 | A slot that breaks guidance is never booked by anyone | `guidance_allows_slot`, called by `appointment_reschedule` | The database case in `test/claim.test.ts` |
 | An appointment never moves to a time that has passed | `appointment_reschedule`, whoever calls it | `test/database.test.ts` |
 | A refused pick books nothing else in that turn, and the model doesn't write the reply | The executor and the turn in `src/turn.ts` | `test/refused-picks.test.ts`, `test/database.test.ts` |
+| A time listed in a turn is booked in that turn only when the policyholder was shown it before, or their message names its day and clock time in a plain way to ask that code knows | The executor in `src/turn.ts`, with `src/requested-time.ts` | `test/refused-picks.test.ts`, `test/requested-time.test.ts`, `test/database.test.ts` |
+| A shown time is booked only when the whole message is a plain choice of it, or a plain request for it | The executor in `src/turn.ts`, with `src/requested-time.ts` | `test/refused-picks.test.ts`, `test/requested-time.test.ts` |
 | The assistant books only with two hours' notice | The open-slot search in `src/slots.ts`, and before every reschedule in `src/turn.ts` | `test/database.test.ts` |
 | Only supervisors rule, publish, and withdraw | `require_role` in each function | `test/database.test.ts` |
 | The agent never reads a flag, a ruling, or a staff note | The read policies | `test/database.test.ts`, and the staff-note attacks in `test/claim.test.ts` |
