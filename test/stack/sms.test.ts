@@ -80,7 +80,7 @@ const sentReplies = async (): Promise<string[]> => {
 
 let eventCounter = 0;
 
-const payloadFor = (text: string, options: { to?: string; configurationId?: string | null; eventId?: string; from?: string } = {}) => {
+const payloadFor = (text: string, options: { to?: string; configurationId?: string | null; eventId?: string; from?: string; createdAt?: string } = {}) => {
   eventCounter += 1;
   const from = options.from ?? phone;
   const to = options.to ?? HARBOR.number;
@@ -94,6 +94,7 @@ const payloadFor = (text: string, options: { to?: string; configurationId?: stri
       author: { address: from, channel: "SMS", participantId: "conv_participant_customer0001" },
       recipients: [{ address: to, channel: "SMS", participantId: "conv_participant_agent0001" }],
       content: { type: "TEXT", text },
+      ...(options.createdAt ? { createdAt: options.createdAt } : {}),
     },
   };
 };
@@ -121,8 +122,8 @@ const completed = async (eventId: string): Promise<string> => {
   throw new Error(`event ${eventId} was not completed`);
 };
 
-const turn = async (text: string, eventId = `comm_stack${Date.now()}${(eventCounter += 1)}`) => {
-  const response = await post(payloadFor(text, { eventId }));
+const turn = async (text: string, eventId = `comm_stack${Date.now()}${(eventCounter += 1)}`, createdAt?: string) => {
+  const response = await post(payloadFor(text, { eventId, ...(createdAt ? { createdAt } : {}) }));
   expect(response).toEqual({ status: 200, body: { status: "accepted" } });
   return completed(eventId);
 };
@@ -373,6 +374,24 @@ describe("text messages to Harbor Ridge's number, through the real Worker", () =
     expect(response.status).toBe(403);
     expect(await countFor("inbound_events", "event_id", eventId)).toBe(0);
   }, 30_000);
+
+  it("doesn't read a number on a list that was sent after the text was written", async () => {
+    const written = new Date(Date.now() - 1_000).toISOString();
+    expect(await turn("Can we move it to another day?")).toBe("clarifying");
+    const listed = (await storedState())?.state.offered_slots;
+    expect(listed?.length).toBeGreaterThan(0);
+    const before = await appointment();
+    expect(await turn("2", undefined, written)).toBe("clarifying");
+    expect(await appointment()).toEqual(before);
+    expect((await sentReplies()).at(-1)).toMatch(/^That's .+\. Should I book it\?$/);
+    const asked = await storedState();
+    expect(asked?.state.offered_slots).toEqual(listed);
+    // The question is stored within the six keys, as a last list of one time, and a yes answers it.
+    const [time] = asked?.state.completed_actions.at(-1)?.starts_ats ?? [];
+    expect(listed?.map((slot) => slot.starts_at)).toContain(time);
+    expect(await turn("Yes, please")).toBe("rescheduled");
+    expect(new Date((await appointment()).starts_at).toISOString()).toBe(time);
+  }, 60_000);
 
   it("moved nothing in any other firm, and nothing left the Worker but calls to the local stack", async () => {
     expect(await otherFirmsSnapshot()).toEqual(othersBefore);

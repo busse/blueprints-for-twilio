@@ -87,7 +87,7 @@ describe("model calls per kind of turn", () => {
 
   it("a message with any word outside the scheduling list still goes to the classifier", async () => {
     const { classifier, calls } = countingClassifier();
-    const { result } = await voiceTurn("Yes, confirm it, and will the roofer be there", [confirm], { extra: { topicClassifier: classifier } });
+    const { result } = await voiceTurn("Yes ma'am, confirm it", [confirm], { extra: { topicClassifier: classifier } });
     expect(result.outcome).toBe("confirmed");
     expect(calls).toHaveLength(1);
     expect(result.receipt.modelCalls).toBe(2);
@@ -164,7 +164,7 @@ describe("a choice of an offered time, in code", () => {
     ["Let's go with the Monday one", 2],
     ["the Monday one works", 2],
     ["Monday at 8 is fine", 2],
-    ["I'll take the second", 1],
+    ["I'll take the second one", 1],
     ["Um, let's go with the Monday one.", 2],
   ])("%j moves the inspection, with the confirmation of the move as the reply and no model call", async (message, index) => {
     const world = createWorld();
@@ -239,7 +239,7 @@ describe("streaming a reply", () => {
 
   it("a later sentence that claims an action is held, and the fixed clarifying question follows", async () => {
     const { result, sentences, world } = await voiceTurn("I need to change the visit, my daughter has work", [
-      { text: "Let me see what I can do. I have moved your inspection to Friday." },
+      { text: "Let me see what I can do. I have moved your inspection. Is there anything else?" },
     ]);
     expect(sentences).toEqual(["Let me see what I can do."]);
     expect(result.flags).toContain("reply_stream_cut");

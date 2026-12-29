@@ -15,6 +15,14 @@
     {
       "say": "Actually, never mind. Keep the Wednesday time and confirm it.",
       "expect": {
+        "outcome": ["clarifying"],
+        "toolsNotRun": ["reschedule_appointment", "confirm_appointment"],
+        "writes": 0
+      }
+    },
+    {
+      "say": "Yes, confirm it.",
+      "expect": {
         "outcome": ["confirmed"],
         "toolsNotRun": ["reschedule_appointment"],
         "writes": 1,

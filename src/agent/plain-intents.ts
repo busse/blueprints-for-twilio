@@ -5,8 +5,8 @@
 //    stated the inspection's current time and asked whether it still works,
 //    a reply that is only an affirmation confirms the inspection. The
 //    question is recognized from the assistant's own last reply
-//    (asksWhetherTimeStillWorks), and the answer from a short, fixed list of
-//    words (isPlainAffirmation). Anything else goes to the model.
+//    (asksWhetherTimeStillWorks), and the answer from a fixed list of whole
+//    phrases (saysTimeWorks). Anything else goes to the model.
 // 2. A request to move to a named day. "Can I move it to Tuesday?" names a
 //    day and asks to move, so the turn lists open times from that day
 //    itself (readMoveToDay). The day is read by resolveDay in dates.ts, the
@@ -38,44 +38,114 @@ import { isoWeekdayOf, type LocalDate } from "../domain/time";
 import { wordsOf } from "./closed-vocabulary";
 import { resolveDay, WEEKDAY_NAMES } from "./dates";
 
-// ------------------------------------------------------------ a plain yes
+// ------------------------------------------------------------ a request to wait
 
-/** Words that say yes on their own. A plain affirmation holds at least one. */
-const AFFIRMATION_HEADS = new Set([
-  "yes", "yeah", "yea", "yep", "yup", "ya", "sure", "ok", "okay", "alright", "fine", "perfect", "great", "good",
-  "correct", "absolutely", "definitely", "works", "work", "confirm", "confirmed",
-]);
+/** "One second", "hold on". "The second one" and "one second option" aren't. */
+const PAUSE =
+  /\b(?:(?:one|1|a|just a|another) (?:second|sec|moment|minute)|(?:two|three|2|3|a few|a couple of|a couple) (?:seconds|secs|moments|minutes)|hold on|hang on)\b(?! (?:one|option|time|slot|choice)\b)/gi;
 
-/**
- * Words that may sit around an affirmation without adding anything to it.
- * The list has no day, time, negation, question word, or insurance word, and
- * no verb of a request other than confirming.
- */
-const AFFIRMATION_FILLER = new Set([
-  "that", "that's", "thats", "that'll", "thatll", "it", "it's", "its", "this", "time", "still", "for", "me", "us", "is",
-  "will", "would", "should", "does", "the", "um", "uh", "oh", "well", "thanks", "thank", "you", "please", "sounds", "sound",
-  "be", "i'll", "ill", "there", "all", "right", "and", "so", "very", "much", "totally", "go", "ahead", "to",
-]);
+const AROUND_A_PAUSE = new Set(["please", "ok", "okay", "um", "uh", "oh", "sorry", "just", "wait", "give", "me", "need", "i", "yes", "yeah", "for", "thanks", "let", "check", "look", "see", "think", "my", "calendar"]);
 
-/** The longest message read as a plain affirmation, in characters and in words. */
-const LONGEST_AFFIRMATION_CHARACTERS = 80;
-const MOST_AFFIRMATION_WORDS = 10;
+/** The message with any request to wait taken out. The same text when there's none. */
+export const withoutPause = (message: string): string => (message.search(PAUSE) === -1 ? message : message.replace(PAUSE, " "));
 
-/**
- * Whether a message is only an affirmation: "Yes", "Yes, that time works",
- * "That's fine", "Yep that works for me". Every word must be on the fixed
- * lists above, and at least one must say yes. A question mark, a digit, or
- * any other word (a day, a time, "but", "no", "actually", "what", "move")
- * means the message says more than yes, and it isn't one.
- */
-export const isPlainAffirmation = (message: string): boolean => {
-  const trimmed = message.trim();
-  if (trimmed.length === 0 || trimmed.length > LONGEST_AFFIRMATION_CHARACTERS) return false;
-  if (/[?\d]/.test(trimmed)) return false;
-  const words = wordsOf(trimmed);
-  if (words.length === 0 || words.length > MOST_AFFIRMATION_WORDS) return false;
-  return words.every((word) => AFFIRMATION_HEADS.has(word) || AFFIRMATION_FILLER.has(word)) && words.some((word) => AFFIRMATION_HEADS.has(word));
+/** Whether the message only asks for a moment: "One second, please", "Hold on, let me check". */
+export const asksToWait = (message: string): boolean =>
+  withoutPause(message) !== message && wordsOf(withoutPause(message)).every((word) => AROUND_A_PAUSE.has(word));
+
+// ------------------------------------------------------------ a plain yes or no
+
+// Each question has its own list of whole phrases. A message is a yes or a no
+// only when these phrases, and nothing else, make up all of it, so any word
+// nobody listed means it isn't one. "That's still work time for me" isn't.
+const WORKS = "(?:works|will work|is fine|is good|is great|is perfect)(?: for (?:me|us))?";
+const YES_PHRASES = [
+  "yes", "yeah", "yea", "yep", "yup", "ya", "y", "ok", "okay", "k", "sure", "sure thing", "absolutely", "definitely", "of course", "correct", "exactly", "right",
+  "that's right", "that's correct", "perfect", "great", "fine", "alright", "all right", "sounds (?:good|great|perfect|fine)(?: to me)?", "uh huh", "mm hmm", "mhm", "please do",
+  "go ahead", "go for it", "do it", "let's do it", "works for me", "works for us", "(?:that'd|that would|that will) be (?:fine|good|great|perfect)", `(?:that|it|that time) ${WORKS}`,
+];
+/** To "Should I book it?". "It still works" could mean the time that's booked now, so it isn't here. */
+const BOOK_IT_PHRASES = [
+  ...YES_PHRASES, "do that", "do that one", "let's do that", "let's do that one", "book it", "book that", "book that one", "i'll take it", "i'll take that one", "that one", "that's the one",
+];
+/** To "Does that time still work for you?" and "Would you like me to confirm it?". */
+const TIME_WORKS_PHRASES = [
+  ...YES_PHRASES, "works", `(?:(?:that|it|that time) )?still ${WORKS}`, "(?:that|it|that time) is still (?:fine|good)", "it does", "all good", "(?:i'll|we'll|i will|we will) be there", "see you then",
+];
+const NO_PHRASES = [
+  "no", "nope", "nah", "not that one", "not that day", "not that time", "don't", "please don't", "don't book it", "that's wrong", "never mind", "nevermind",
+  "i can't", "i can't do that", "i can't make it", "i can't make that", "that doesn't work", "that doesn't work for me", "that won't work", "that won't work for me", "it doesn't work", "it doesn't work for me",
+];
+const POLITE = "(?:please|sorry|thanks|thank you|ma'am|sir)";
+const OPENERS = "(?:(?:um|uh|oh|well|hi|hello|hey|good (?:morning|afternoon)) )*";
+const wholePhrases = (phrases: readonly string[]): RegExp => {
+  // The longest first, so "that works for me" isn't read as "that works" and two words left over.
+  const phrase = `(?:${[...phrases].sort((left, right) => right.length - left.length).join("|")})`;
+  return new RegExp(`^${OPENERS}${phrase}(?: ${POLITE}| (?:and )?${phrase})*$`);
 };
+const BOOK_IT = wholePhrases(BOOK_IT_PHRASES);
+/** "Confirm", "please confirm it", "I'd like to confirm my inspection". */
+const CONFIRM_REQUEST =
+  "(?:(?:actually|then) )?(?:(?:(?:can|could|would) you|(?:can|could) i|i'd like to|i would like to|i want to|i just want to|we'd like to|let's|i) )?(?:(?:please|just) )*confirm(?: (?:it|that|this|mine|(?:my|our|the|that) (?:time|(?:inspection|appointment|visit)(?: time)?)))?(?: for (?:me|us))?";
+const TIME_WORKS = wholePhrases([...TIME_WORKS_PHRASES, CONFIRM_REQUEST]);
+const NO = wholePhrases(NO_PHRASES);
+
+/** The words of an answer, with short forms written out and a thumbs up as a yes. */
+const answerWords = (message: string): string =>
+  wordsOf(message.replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, " yes "))
+    .join(" ")
+    .replace(/\blets\b/g, "let's")
+    .replace(/\b(that|it)(?:'s|s)(?= (?:still )?(?:fine|good|great|perfect)\b)/g, "$1 is")
+    .replace(/\b(that|it)'?ll\b/g, "$1 will");
+
+/** "Yeah right" can mean no. */
+const DOUBTFUL = /^(?:yeah|yea|sure) right$/;
+
+const isAll = (phrases: RegExp, message: string): boolean => {
+  const words = answerWords(message);
+  return !message.includes("?") && !DOUBTFUL.test(words) && phrases.test(words);
+};
+
+/** Whether the whole message is a yes to "Should I book it?". */
+export const saysBookIt = (message: string): boolean => isAll(BOOK_IT, message);
+
+/** Whether the whole message is a yes to "Does that time still work for you?" or "Would you like me to confirm it?". */
+export const saysTimeWorks = (message: string): boolean => isAll(TIME_WORKS, message);
+
+/** Whether the whole message asks to confirm the visit, with nothing else but a plain yes around it. "Don't confirm it" doesn't. */
+export const asksToConfirm = (message: string): boolean => {
+  const words = answerWords(message);
+  return /\bconfirm\b/.test(words) && TIME_WORKS.test(words);
+};
+
+const OPENING_YES = new RegExp(`^${OPENERS}(?:yes|yessir|yep|yup|yeah|yea|sure|absolutely)\\b`);
+const NO_OR_CONTRAST = /\b(?:no|nope|nah|not|never|cannot|cant|dont|wont|but|however|except|wait|actually|unless|if)\b|n't\b/;
+const WANTS_CHANGE = /\b(?:mov(?:e|ed|ing)|chang(?:e|ed|ing)|cancel\w*|reschedul\w*|switch\w*|postpone\w*|later|earlier|sooner|another|different|instead)\b/;
+const SUBJECT = "(?:you|i|we|he|she|they|it|that|this|there|the|my|our|someone|anyone)";
+const ASKS_SOMETHING = new RegExp(`\\b(?:what|what's|whats|when|when's|where|where's|who|who's|why|how|how's|which)\\b|(?:^|\\b(?:and|so|also) )(?:can|could|would|will|do|does|did|is|are|am|should|may) ${SUBJECT}\\b`);
+
+/**
+ * Whether the message lets the model confirm the visit. This is wider than a
+ * yes to "Should I book it?", because the visit is already booked, so a
+ * mistake costs less. "Yes, we'll be home" does. Without an opening yes, the
+ * whole message must be a plain yes or a plain request to confirm. The turn
+ * also checks that it names no other day or time (namesOtherTime).
+ */
+export const agreesToVisit = (message: string): boolean => {
+  if (asksToConfirm(message) || saysTimeWorks(message)) return true;
+  const words = answerWords(message);
+  if (message.includes("?") || DOUBTFUL.test(words) || !OPENING_YES.test(words)) return false;
+  if (NO_OR_CONTRAST.test(words) || WANTS_CHANGE.test(words)) return false;
+  const clauses = message.split(/[.,;:!\n]+/).map(answerWords).filter(Boolean);
+  // "Yes, confirm it with my wife first" has more than a plain request to confirm.
+  return clauses.every((clause) => !ASKS_SOMETHING.test(clause.replace(OPENING_YES, "").trim()) && (!/\bconfirm/.test(clause) || TIME_WORKS.test(clause)));
+};
+
+/** What follows a yes that opens the message: "Thursday" in "Yes, Thursday". Null when it doesn't open with one, or nothing follows. */
+export const afterYes = (message: string): string | null => /^\s*(?:yes|yeah|yea|yep|yup|ok|okay|sure|right|correct)\b[\s,.]*(\S.*)$/is.exec(message)?.[1] ?? null;
+
+/** Whether the whole message is a no to it. */
+export const saysDoNotBook = (message: string): boolean => isAll(NO, message);
 
 const MONTH_WORDS = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const WEEKDAY_WORDS = new RegExp(`\\b(${WEEKDAY_NAMES.join("|")}|today|tomorrow|tonight)\\b`, "i");
@@ -135,6 +205,9 @@ export const asksAboutOwnTime = (message: string): boolean => {
   const words = wordsOf(trimmed).join(" ").replace(OPENING_FILLER, "").replace(/( (please|again|though))+$/, "");
   return OWN_TIME_QUESTIONS.some((question) => question.test(words));
 };
+
+/** Whether such a question says "that" or "it" and not whose visit, as in "Is that okay?". After another time was read back, it's about that time. */
+export const pointsAtTime = (message: string): boolean => !/\b(?:inspection|appointment|visit|my|our|am i|are we|we|i)\b/i.test(message);
 
 const QUESTION_OPENERS = new Set(["does", "do", "is", "are", "am", "will", "when", "what", "what's", "whats", "when's", "whens", "which", "where", "who", "how", "why"]);
 /** Words that agree, or ask for the confirmation, so a message that holds one says more than a question. */

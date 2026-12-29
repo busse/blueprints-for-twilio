@@ -291,6 +291,49 @@ describe("the reply path", () => {
   });
 });
 
+describe("two texts sent before the first one's reply", () => {
+  const text = (words: string, createdAt?: string) => inboundPayload({ text: words, from: FIRM_A.policyholderPhone, to: FIRM_A.number, ...(createdAt ? { createdAt } : {}) });
+
+  /** Offered times, the first of them taken, and then "1". The new list is in the state. */
+  const afterRefusedPick = async () => {
+    const harness = createHarness();
+    const world = harness.worlds[FIRM_A.slug]!;
+    await deliver(harness, text("Can we move it to another day?"));
+    const { reschedule } = world.port;
+    world.port.reschedule = async () => ({ kind: "slot_taken" });
+    await deliver(harness, text("1"));
+    world.port.reschedule = reschedule;
+    expect(harness.sent.at(-1)!.text).toMatch(/^That time is no longer open\. /);
+    const list = harness.records[FIRM_A.slug]!.states.get(FIRM_A.policyholderPhone)!.offered_slots;
+    return { harness, world, list };
+  };
+
+  it("doesn't read the second one's number on the new list", async () => {
+    const { harness, world, list } = await afterRefusedPick();
+    await deliver(harness, text("2", NOW.toISOString()));
+    expect(world.writes).toEqual([]);
+    expect(harness.sent.at(-1)!.text).toMatch(/^That's .+\. Should I book it\?$/);
+    // The same list is on offer, and the same number again says yes.
+    expect(harness.records[FIRM_A.slug]!.states.get(FIRM_A.policyholderPhone)!.offered_slots).toEqual(list);
+    await deliver(harness, text("2"));
+    expect(world.writes).toMatchObject([{ operation: "reschedule", startsAt: list[1]!.starts_at }]);
+  });
+
+  it("keeps the new list when the second one is about something else", async () => {
+    const { harness, world, list } = await afterRefusedPick();
+    await deliver(harness, text("Is parking a problem?", NOW.toISOString()));
+    expect(harness.records[FIRM_A.slug]!.states.get(FIRM_A.policyholderPhone)!.offered_slots).toEqual(list);
+    expect(world.writes).toEqual([]);
+  });
+
+  it.each([null, "not a time"])("reads the number as before when the payload has no readable time: %s", async (createdAt) => {
+    const { harness, world, list } = await afterRefusedPick();
+    const payload = text("2");
+    await deliver(harness, { ...payload, data: { ...payload.data, createdAt } });
+    expect(world.writes).toMatchObject([{ operation: "reschedule", startsAt: list[1]!.starts_at }]);
+  });
+});
+
 describe("idempotency", () => {
   it("a second delivery of the same event does no second write and sends no second reply", async () => {
     const harness = createHarness();

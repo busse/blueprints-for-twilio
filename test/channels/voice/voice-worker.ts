@@ -161,8 +161,8 @@ const streamScriptModel: LanguageModel = async (request) => {
     }
     return { ...base, output: { kind: "text" as const, text: reply } };
   };
-  if (/question/.test(said)) return stream("Which day works best for you? Your supervisor approved the Saturday visit. Anything else?");
-  if (/monday or tuesday/.test(said)) return stream("Corin can come on Monday or Tuesday. Mornings are open on both days. Which day works best for you?");
+  if (/question/.test(said)) return stream("Which day works best for you? Your supervisor approved that visit. Anything else?");
+  if (/monday or tuesday/.test(said)) return stream("Corin has openings early in the week. Mornings are open on both days. Which day works best for you?");
   if (/slowly/.test(said)) {
     await pauseFor(slowModelMs);
     return stream("Which day works best for you?");

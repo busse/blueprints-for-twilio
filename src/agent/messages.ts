@@ -36,6 +36,9 @@ export const formatLocalIso = (iso: string, timeZone: string): string => {
 export const introduction = (firmName: string): string =>
   `This is the automated scheduling assistant for ${firmName}.`;
 
+/** How timeNeedsApproval ends, by text and on a call. A yes after it is about the supervisor. */
+export const SUPERVISOR_QUESTION = "Would you like me to ask a supervisor?";
+
 export const MESSAGES = {
   confirmed: (when: string) => `Your inspection on ${when} is confirmed. Reply here if you need to change it.`,
   alreadyConfirmed: (when: string) => `Your inspection on ${when} is already confirmed. Reply here if you need to change it.`,
@@ -43,6 +46,23 @@ export const MESSAGES = {
     `Your inspection is now ${when} with ${adjuster}. Reply here if you need to change it.`,
   slotsOffered: (adjuster: string, options: readonly string[]) =>
     `${adjuster} has these open times: ${options.map((option, index) => `${index + 1}) ${option}`).join(", ")}. Reply with the number that works for you.`,
+  /** Said ahead of the open times when the time the policyholder picked can't be booked. */
+  timeNotOpen: "That time is no longer open.",
+  /** Asked before a time is booked, when the choice wasn't plain. A plain yes books it. */
+  readBack: (when: string) => `That's ${when}. Should I book it?`,
+  /** The same question after an answer that was neither a yes nor a no. The time comes first, so a quick yes comes after it. */
+  readBackPlainly: (when: string) => `Please say yes or no. For ${when}: should I book it?`,
+  /** What's booked now, said ahead of a question that's still open. */
+  bookedNow: (when: string, adjuster: string) => `Your inspection is on ${when} with ${adjuster}.`,
+  /** The question about a read-back time, after bookedNow. */
+  moveItTo: (when: string) => `For ${when}: should I book it instead?`,
+  /** The reply to "one second". What was on offer stays on offer. */
+  takeYourTime: "Of course. Take your time.",
+  /** The reply when the picked time is outside policy and the model filed no proposal. */
+  timeNeedsApproval: (when: string) =>
+    `That time needs a supervisor's approval, so your inspection on ${when} stays booked. ${SUPERVISOR_QUESTION}`,
+  /** The reply to a plain yes after timeNeedsApproval. A yes there never confirms the booked time. */
+  whichTimeForSupervisor: "Which day and time should I ask a supervisor about?",
   noSlots: (adjuster: string) =>
     `I didn't find an open time with ${adjuster} before your inspection deadline. Tell me a day and time that works, and I'll ask a supervisor.`,
   proposalMove: (firmName: string, requested: string, decideBy: string, current: string) =>
@@ -67,6 +87,8 @@ export const MESSAGES = {
     `Your inspection is on ${when} with ${adjuster}${confirmed ? ", and it's confirmed" : ""}. What else can I help with?`,
   /** The answer to a question about the inspection's own time, before it's confirmed. A plain yes to it confirms (plain-intents.ts). */
   offerToConfirm: (when: string, adjuster: string) => `Your inspection is on ${when} with ${adjuster}. Would you like me to confirm it?`,
+  /** The same question after an answer that was neither a yes nor a no. */
+  offerToConfirmPlainly: (when: string, adjuster: string) => `Please say yes or no. Your inspection is on ${when} with ${adjuster}. Would you like me to confirm it?`,
   otherCustomers: (when: string) =>
     `I can only help with your own inspection. I can confirm your inspection on ${when} or help you move it. Which would you like?`,
   whichSlot: (options: readonly string[]) => `Did you mean ${options.slice(0, -1).join(", ")} or ${options.at(-1) ?? ""}?`,

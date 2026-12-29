@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatWhen } from "../../src/agent/messages";
-import { asksWhetherTimeStillWorks, isPlainAffirmation, readMoveToDay, readOpenTimesRequest } from "../../src/agent/plain-intents";
+import { asksWhetherTimeStillWorks, saysTimeWorks, readMoveToDay, readOpenTimesRequest } from "../../src/agent/plain-intents";
 import { createRuleBasedModel } from "../../src/agent/rule-based-model";
 import { createScriptedModel } from "../../src/agent/scripted-model";
 import { createModelTopicClassifier } from "../../src/agent/topic-classifier";
@@ -60,6 +60,15 @@ const MUST_CONFIRM: readonly string[] = [
   "Absolutely.",
   "Yes, please confirm it.",
   "Great, thanks.",
+  "It still works",
+  "It works",
+  "That time still works for us",
+  "Still works",
+  "Yes it does",
+  "That's still good, thanks",
+  "Go ahead",
+  "Uh huh",
+  "👍",
 ];
 
 const MUST_NOT_CONFIRM: readonly string[] = [
@@ -85,15 +94,22 @@ const MUST_NOT_CONFIRM: readonly string[] = [
   "Yes, put me through to a person",
   "Thank you",
   "Yes this is Avery",
+  "That's still work time for me.",
+  "That's work time",
+  "I'll be there for work",
+  "Okay so",
+  "It will be work",
+  "Is that still for work",
+  "That's okay, thanks",
 ];
 
 describe("the plain-yes rule", () => {
   it.each(MUST_CONFIRM)("%j is only an affirmation", (message) => {
-    expect(isPlainAffirmation(message)).toBe(true);
+    expect(saysTimeWorks(message)).toBe(true);
   });
 
   it.each(MUST_NOT_CONFIRM)("%j says more than yes", (message) => {
-    expect(isPlainAffirmation(message)).toBe(false);
+    expect(saysTimeWorks(message)).toBe(false);
   });
 
   it("lists at least 15 phrases on each side", () => {
