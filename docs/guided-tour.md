@@ -51,7 +51,7 @@ The assistant moved another visit, for claim HR2612004, without checking that th
 
 1. Open **Supervision** and select the flag.
 2. Under **Ruling**, choose **A problem**.
-3. Under **Guidance kind**, choose **Check the contractor's availability before rebooking**.
+3. Under **Guidance kind**, choose **Offer only times in the contractor's hours**.
 4. Select **Record ruling**, then open **Supervision** and its **Guidance** tab.
 
 You see the new rule as active, with your name and the flag it came from. From its next turn, the assistant offers and books only times when the contractor is available, and the database refuses it any other time. **Withdraw guidance** takes the rule away again.

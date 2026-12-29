@@ -8,6 +8,7 @@ import { MINIMUM_NOTICE_HOURS } from "../../supervision/guidance";
 import {
   APPOINTMENT_KIND_OPTIONS,
   GUIDANCE_KIND_OPTIONS,
+  NO_RULING,
   type FlagDetailModel,
   type FlagListItem,
   type GuidanceItem,
@@ -119,10 +120,11 @@ const RecordList = (props: { lines: readonly RecordLine[]; empty: string }) =>
     </ul>
   );
 
-const RulingForm = (props: { flagId: string; values: RulingFormValues }) => {
+const RulingForm = (props: { flagId: string; seenRulingId: string | null; values: RulingFormValues }) => {
   const { values } = props;
   return (
     <form method="post" action={`/console/supervision/flags/${props.flagId}/rule`}>
+      <input type="hidden" name="seen_ruling" value={props.seenRulingId ?? NO_RULING} />
       <fieldset>
         <legend>Ruling</legend>
         <div class="check">
@@ -304,9 +306,9 @@ export const FlagDetailPage = (props: {
         {model.canRule && !model.ownFlag ? (
           <>
             {model.rulings.length > 0 ? (
-              <p class="small muted">A ruling is final. A new ruling supersedes the one in force, and withdraws any guidance that one published.</p>
+              <p class="small muted">A ruling is final. A new ruling supersedes the one in force. Guidance ends when no ruling in force asks for it.</p>
             ) : null}
-            <RulingForm flagId={model.id} values={props.form} />
+            <RulingForm flagId={model.id} seenRulingId={model.seenRulingId} values={props.form} />
           </>
         ) : null}
         {model.canRule ? null : <Notice tone="info">Your role can read this flag. A supervisor or an admin rules on it.</Notice>}
@@ -324,6 +326,7 @@ const GuidanceRowView = (props: { item: GuidanceItem; canPublish: boolean; idPre
         <br />
         <span class="small muted">{item.description}</span>
         {item.note ? <p class="small">Staff note: {item.note}</p> : null}
+        {item.shared ? <p class="small">{item.shared}</p> : null}
       </td>
       <td>{item.version}</td>
       <td>

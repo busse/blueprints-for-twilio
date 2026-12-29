@@ -16,8 +16,10 @@
 # Isolation and routes read only and assert exact counts from the seed plan.
 # Costs reads the seeded receipts first and records one agent receipt at
 # its end. Operator results stores its own events and moves their received
-# times to fixed days. Writes, agent, sms, voice, approvals, supervision, and reminders
-# mutate and assert deltas. Reminders puts Harbor Ridge's settings back.
+# times to fixed days. Writes, agent, sms, voice, approvals, supervision,
+# guidance, and reminders mutate and assert deltas. Guidance also puts the
+# released ruling functions back for a moment, to check how a migration
+# corrects old rulings. Reminders puts Harbor Ridge's settings back.
 # Public database turns the switch on and off, and ends with a reset.
 # Reset runs last, wipes and reseeds, and leaves the test stack at the
 # fresh baseline.
@@ -68,5 +70,6 @@ run_suite test/stack/alternative-time.test.ts
 run_suite test/stack/supervision.test.ts
 run_suite test/stack/reminders.test.ts
 run_suite test/stack/firm-records.test.ts
+run_suite test/stack/guidance.test.ts
 run_suite test/stack/public-database.test.ts
 run_suite test/stack/reset.test.ts

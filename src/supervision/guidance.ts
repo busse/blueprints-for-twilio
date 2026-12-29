@@ -167,14 +167,14 @@ export const guidancePromptLines = (applies: readonly ActiveGuidance[]): string[
 export const describeGuidance = (guidance: GuidanceParameters): string => {
   switch (guidance.kind) {
     case "contractor_availability":
-      return `Before rebooking ${guidance.parameters.appointment_kind === "inspection" ? "an inspection" : "a policy review"} that has a contractor, check the contractor's availability and offer only times that fit`;
+      return `Offer and book only times that fit the contractor's hours, for every ${guidance.parameters.appointment_kind === "inspection" ? "inspection" : "policy review"} that has a contractor`;
     case "minimum_notice":
       return `Offer and book only times at least ${guidance.parameters.hours} hours away`;
   }
 };
 
 export const GUIDANCE_KIND_LABEL: Record<GuidanceKind, string> = {
-  contractor_availability: "Check the contractor's availability before rebooking",
+  contractor_availability: "Offer only times in the contractor's hours",
   minimum_notice: "Give a minimum notice before a new time",
 };
 
