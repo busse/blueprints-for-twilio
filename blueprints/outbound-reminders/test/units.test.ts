@@ -18,6 +18,7 @@ import {
   type IdentityGate,
 } from "../src/identity-check";
 import type { Database } from "../src/database";
+import { heardInFull, isReportAbout, mayHaveCutOff, whatWasHeard, type SaidLine } from "../src/heard";
 import { isSpokenOptOut, isTextOptOut } from "../src/opt-out";
 import { callsWaitForCallBackNumber, createTwilioVoicePort, outboundCallForm, voicePortOf } from "../src/ports";
 import { runReminderJob, type ReleasedReminder } from "../src/reminder-job";
@@ -72,11 +73,35 @@ describe("the identity check", () => {
     expect(classifyIdentityAnswer(answer, CONTEXT.customerName)).toBe("yes");
   });
 
+  it.each([
+    ["yes", ["Yes, but I'm busy right now", "This is Becky, I'm out at the moment", "this is becky i'm out at the moment", "Yes, I'm driving", "Speaking, but I can't talk right now", "Yeah it's Becky, I'm at work, call me later", "This is Becky, my husband is out", "Yes this is she, now's not a good time", "It's me, Becky, what do you want", "Sorry, yes", "Yes, but it's not a good time", "Yes, but can you call back later", "Yes, this is Becky. My husband usually deals with this"]],
+    ["someone_else", ["No", "No, sorry", "Nope", "She's not here", "She's out", "No, she's at work", "Sorry, he's not available right now", "Becky's not here", "Becky isn't home", "I'm not Becky", "That's not me", "This isn't Becky", "There's no Becky here", "Nobody here by that name", "She doesn't live here anymore", "No, this is Tom", "No, this is her husband", "She just stepped out", "She can't come to the phone", "No, I'm not"]],
+    ["wrong_number", ["Wrong number", "No, wrong number", "Sorry, you have the wrong number", "I think you've got the wrong number", "Yeah, you've got the wrong number", "You have the wrong number. What visit?", "Wrong number, who's this?", "It's a wrong number, sorry"]],
+    ["unclear", ["I'm busy right now", "No, I'm busy", "No, this is Becky", "No thank you", "Not now, I'm driving", "Yes, my husband usually deals with this", "This is her husband", "Yes, this is her husband", "Yes, I'm Becky's assistant", "This is Becky Smith", "This is Becky's phone", "Yes, she's here", "This is Becky, wrong number", "Is this a wrong number?", "Wrong number?", "I'm at the wrong number of the house", "It's me, Becky. Not really, I'm the neighbor.", "Yes, tell me the visit"]],
+  ] as const)("reads as %s", (expected, answers) => {
+    for (const answer of answers) expect(classifyIdentityAnswer(answer, CONTEXT.customerName), answer).toBe(expected);
+  });
+
+  it.each(["Are you a real person?", "Is this a robot?", "Am I talking to a real person?", "Is this a recording?", "Are you human", "Are you an actual person"])("says it isn't a person after %j, and asks again", (text) => {
+    expect(identityStep(initialIdentityGate, text, CONTEXT)).toMatchObject({ outcome: null, reply: "I'm an automated assistant, not a person. Is this Becky Turner?" });
+  });
+
+  it("knows a person from a machine", () => {
+    expect(identityStep(initialIdentityGate, "She can't come to the phone.", CONTEXT)).toMatchObject({ outcome: "unconfirmed" });
+    expect(identityStep(initialIdentityGate, "Becky can't come to the phone right now, please leave a message.", CONTEXT)).toMatchObject({ outcome: "voicemail" });
+  });
+
+  it("ends the tries only after a plain wrong number", () => {
+    expect(identityStep(initialIdentityGate, "No, wrong number.", CONTEXT)).toMatchObject({ outcome: "wrong_person" });
+    for (const text of ["No.", "She's not here.", "No, this is her husband."]) expect(identityStep(initialIdentityGate, text, CONTEXT), text).toMatchObject({ outcome: "unconfirmed" });
+  });
+
   it("asks once more on an unclear answer, then ends as unconfirmed", () => {
     const first = identityStep(initialIdentityGate, "Hmm?", CONTEXT);
     expect(first).toMatchObject({ kind: "reply", outcome: null });
-    const second = identityStep(first.kind === "reply" ? first.gate : initialIdentityGate, "What?", CONTEXT);
-    expect(second).toMatchObject({ kind: "reply", outcome: "unconfirmed" });
+    const second = identityStep(first.kind === "reply" ? first.gate : initialIdentityGate, "Hmm.", CONTEXT);
+    // It may be the customer, so the goodbye doesn't take them for someone else.
+    expect(second).toMatchObject({ kind: "reply", outcome: "unconfirmed", reply: expect.stringMatching(/^Sorry, I couldn't tell who I'm speaking with\. If this is Becky Turner, please call .+ Goodbye\.$/) });
   });
 
   it("opens in one breath, and asks again with no apology and no second introduction", () => {
@@ -99,8 +124,9 @@ describe("the identity check", () => {
       outcome: null,
     });
     const opening = outboundOpening(CONTEXT.businessName, CONTEXT.customerName);
-    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, 1_000)).toBe("playing");
-    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, [...opening].length * 55)).toBe("finished");
+    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, 1_000)).toBe("before_question");
+    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, [...opening].length * 80)).toBe("playing");
+    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, [...opening].length * 90)).toBe("finished");
   });
 
   it.each(["Yes?", "Yes, hello?", "Um, yeah?"])("doesn't take %j as proof of who answered, until it answers the question asked again", (text) => {
@@ -116,11 +142,25 @@ describe("the identity check", () => {
 });
 
 describe("opt-outs read in code", () => {
-  it.each(["Stop calling me", "please don't call me again", "No more calls.", "take my number off your list", "put me on the do not call list", "opt out"])(
+  it.each([
+    "Stop calling me", "please don't call me again", "No more calls.", "take my number off your list", "put me on the do not call list", "opt out",
+    "Please don't call anymore", "I don't want these calls", "I don't want any more reminders", "I do not want to be called", "Don’t call", "do not call this number", "never call here again",
+    "You need to stop calling", "stop all these calls", "Stop with the calls", "quit bugging me", "stop contacting me", "I didn't ask for these calls", "I'd rather you didn't ring again",
+    "Take me off", "remove me from this", "Don't ever call me again", "Take us off your list", "Stop these calls", "lose my number", "leave me alone", "I want to opt out", "stop", "Please stop.", "No, stop it", "dont call me no more", "Can you not call me?", "Cancel these calls", "Take me off your calling list",
+    "Stop calling me and take me off the schedule",
+    "I'd rather you didn't call me", "I wish you wouldn't call me", "You can stop calling now", "End these calls", "Stop the calls", "Stop this call", "I told you not to call me", "Never call me again", "You didn't call me last time, so stop calling", "I'd prefer you did not call us", "You never call me again", "It would be better if you didn't contact me",
+    "Please remove me", "No calls please", "Don't you dare call me again", "I said stop", "I asked you to stop", "Can you stop", "Why do you keep calling me? Stop.", "I'd prefer not to be called", "Don't call back", "Please don't call me back", "Don't call me before nine",
+  ])(
     "hears an opt-out in: %s",
     (text) => expect(isSpokenOptOut(text)).toBe(true),
   );
-  it.each(["Can you stop by on Tuesday?", "No", "Don't call the engineer late", "stop"])("doesn't hear one in: %s", (text) => expect(isSpokenOptOut(text)).toBe(false));
+  it.each([
+    "Can you stop by on Tuesday?", "No", "Don't call the engineer late", "Cancel my visit", "I need to cancel", "No, I don't want to cancel", "Don't call it off", "I don't want that time",
+    "Take me off Wednesday", "take me off the schedule for tomorrow", "Take me off the 16th", "Take me off Dec 16", "Cancel my appointment", "Can you move it?", "I can't talk, call me later", "Can someone call me back?", "I'll call you", "No more visits, please",
+    "I don't need the visit anymore", "Stop by any time", "None of those times work", "Thanks for the call", "Thanks for the reminder", "No, the third one",
+    "Yes. You didn't call me last time", "Yes that's fine, you can end the call now", "You did not call me back", "You never call me back", "They wouldn't call me back", "You didn't even call us", "Why don't you call me later", "Let's end this call", "At the end of the call", "You can stop the call now",
+    "You didn't need to call me, but thanks", "I didn't need the reminder, but thanks", "Did you lose my number?", "Nobody called me", "Why didn't you call?", "I need to end this call soon", "Never mind, don't call back, I'll keep it", "I don't need the reminder but thanks, yes", "Can you cancel the call and text me?", "Yes, but tell him don't call me before nine", "No, remove the first one", "It will not be called off", "I had no calls last time",
+  ])("doesn't hear one in: %s", (text) => expect(isSpokenOptOut(text)).toBe(false));
   it("treats a text that is only one of Twilio's keywords as an opt-out", () => {
     expect(["STOP", "stop.", " Unsubscribe ", "CANCEL", "optout"].every(isTextOptOut)).toBe(true);
     expect(["cancel my visit", "stop by tomorrow", "yes"].some(isTextOptOut)).toBe(false);
@@ -218,21 +258,21 @@ describe("the rescheduling turn's readers", () => {
     });
     const list =
       "Rick Bell has three open times. The first option is Monday, December 14 at 9:00am. The second option is Monday, December 14 at 1:00pm. The third option is Tuesday, December 15 at 9:00am. Which one works for you?";
-    const moved = await rescheduleTurn("Can we move it?", state, toolsWith(offered), ruleBasedIntentModel);
+    const moved = await rescheduleTurn("Can we move it?", state, toolsWith(offered), ruleBasedIntentModel, heardInFull(""));
     expect(moved.reply).toBe(list);
-    expect((await rescheduleTurn("purple", moved.state, toolsWith(offered), ruleBasedIntentModel)).reply).toBe(`Sorry, I didn't catch that. ${list}`);
-    expect((await rescheduleTurn("The first one", moved.state, toolsWith(offered, "taken"), ruleBasedIntentModel)).reply).toBe(`Sorry, that time was just taken. ${list}`);
+    expect((await rescheduleTurn("purple", moved.state, toolsWith(offered), ruleBasedIntentModel, heardInFull(list))).reply).toBe(`Sorry, I didn't catch that. ${list}`);
+    expect((await rescheduleTurn("The first one", moved.state, toolsWith(offered, "taken"), ruleBasedIntentModel, heardInFull(list))).reply).toBe(`Sorry, that time was just taken. ${list}`);
     for (const message of ["The second one.", "the second option", "number two", "I'd like the second one", "1:00 PM", "one o'clock"]) {
       booked.length = 0;
-      expect((await rescheduleTurn(message, moved.state, toolsWith(offered), ruleBasedIntentModel)).ends, message).toBe("rebooked");
+      expect((await rescheduleTurn(message, moved.state, toolsWith(offered), ruleBasedIntentModel, heardInFull(list))).ends, message).toBe("rebooked");
       expect(booked, message).toEqual([offered[1]]);
     }
-    const two = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 2)), ruleBasedIntentModel);
+    const two = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 2)), ruleBasedIntentModel, heardInFull(""));
     expect(two.reply).toBe("Rick Bell has two open times. The first option is Monday, December 14 at 9:00am. The second option is Monday, December 14 at 1:00pm. Which one works for you?");
-    const one = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 1)), ruleBasedIntentModel);
+    const one = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 1)), ruleBasedIntentModel, heardInFull(""));
     expect(one.reply).toBe("Rick Bell has one open time: Monday, December 14 at 9:00am. Should I book it?");
     for (const message of ["Monday", "Yes", "that one works", "I'll take it"]) {
-      expect((await rescheduleTurn(message, one.state, toolsWith(offered), ruleBasedIntentModel)).ends, message).toBe("rebooked");
+      expect((await rescheduleTurn(message, one.state, toolsWith(offered), ruleBasedIntentModel, heardInFull(one.reply))).ends, message).toBe("rebooked");
     }
   });
 
@@ -246,7 +286,7 @@ describe("the rescheduling turn's readers", () => {
       let turn: Awaited<ReturnType<typeof rescheduleTurn>> = { reply: "", state: start, ends: null };
       for (const message of messages) {
         expect(turn.ends, `the call ended before ${message}`).toBeNull();
-        turn = await rescheduleTurn(message, turn.state, tools, ruleBasedIntentModel);
+        turn = await rescheduleTurn(message, turn.state, tools, ruleBasedIntentModel, heardInFull(turn.reply));
       }
       return { ...turn, did };
     };
@@ -277,7 +317,7 @@ describe("the rescheduling turn's readers", () => {
       expect((await play(["Can we move it?", "The first", message])).did).toEqual([]);
     });
 
-    it.each(["Yes, I need to push it back", "Yes, I'd like to postpone", "Yes, that's too early", "Yes, I'm busy then", "Yes, I don't need it anymore", "Thursday works better", "Good question", "I'm good, thanks", "Yes, how much is it?", "yeah i cant", "Okay", "Don't change it", "Yeah, go ahead", "Okay, is that right"])(
+    it.each(["Yes, I need to push it back", "Yes, I'd like to postpone", "Yes, that's too early", "Yes, I'm busy then", "Yes, I don't need it anymore", "Thursday works better", "Good question", "I'm good, thanks", "Yes, how much is it?", "yeah i cant", "Okay", "Don't change it", "Okay, is that right"])(
       "%j doesn't confirm the visit",
       async (message) => expect((await play([message])).did).toEqual([]),
     );
@@ -288,7 +328,7 @@ describe("the rescheduling turn's readers", () => {
 
     it("checks before it confirms when the model hears a yes and the words hold more", async () => {
       const checked = await play(["Yes, how much is it?"]);
-      expect(checked.reply).toBe("Just to check. Should I keep your visit on Friday, December 11 at 9:00am as it is?");
+      expect(checked.reply).toBe("Just to check. Please say yes or no. Should I keep your visit on Friday, December 11 at 9:00am as it is?");
       expect((await play(["Yes, how much is it?", "No"])).reply).toContain("has three open times");
       expect((await play(["Yes, how much is it?", "Okay"])).did).toEqual(["confirmed"]);
     });
@@ -353,10 +393,192 @@ describe("the rescheduling turn's readers", () => {
     });
   });
 
+  describe("an answer said over the list of open times", () => {
+    const visit = { appointmentId: "a", service: "boiler service", engineerName: "Rick Bell", startsAt: "2026-12-11T15:00:00Z", timeZone: zone };
+    const later = "2026-12-15T19:00:00Z";
+    const [mondayMorning, mondayAfternoon, tuesdayMorning] = offered as [string, string, string];
+    const readBackOf = { [mondayMorning]: "That's Monday, December 14 at 9:00am. Should I book it?", [mondayAfternoon]: "That's Monday, December 14 at 1:00pm. Should I book it?", [tuesdayMorning]: "That's Tuesday, December 15 at 9:00am. Should I book it?" };
+    const intro = "Rick Bell has three";
+    const second = "The second option is Monday, December 14 at 1:00pm.";
+    /** What an interrupt reports when the last line stopped at these words. Null is a line heard to its end. */
+    type Step = [stoppedAt: string | null, message: string];
+    /** Plays a call that asks to move the visit, then each step. A time in `taken` is gone when the call books it. */
+    const play = async (steps: Step[], { taken = [], times = offered }: { taken?: string[]; times?: string[] } = {}) => {
+      const booked: string[] = [];
+      const gone = new Set<string>();
+      const tools = {
+        confirm: async () => undefined,
+        openTimes: async () => [...times, later].filter((time) => !gone.has(time)).slice(0, times.length),
+        rebook: async (startsAt: string) => {
+          if (taken.includes(startsAt) && !gone.has(startsAt)) { gone.add(startsAt); return "taken" as const; }
+          booked.push(startsAt);
+          return "rebooked" as const;
+        },
+      };
+      let turn = await rescheduleTurn("Can we move it?", { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, tools, ruleBasedIntentModel, heardInFull(""));
+      for (const [stoppedAt, message] of steps) {
+        expect(turn.ends, `the call ended before ${message}`).toBeNull();
+        if (stoppedAt !== null) expect(turn.reply).toContain(stoppedAt);
+        const said: SaidLine = { text: turn.reply, saidAtMilliseconds: 0, reported: stoppedAt === null ? null : turn.reply.slice(0, turn.reply.indexOf(stoppedAt) + stoppedAt.length) };
+        turn = await rescheduleTurn(message, turn.state, tools, ruleBasedIntentModel, whatWasHeard(said, message, 60_000));
+      }
+      return { ...turn, booked };
+    };
+
+    it.each(["The second one.", "number two", "1pm", "Monday at 1", "Okay, the second one then."])("%j before any time was heard is read back, and a yes books it", async (message) => {
+      expect(await play([[intro, message]])).toMatchObject({ reply: readBackOf[mondayAfternoon], ends: null, booked: [] });
+      expect(await play([[intro, message], [null, "Yes"]])).toMatchObject({ ends: "rebooked", booked: [mondayAfternoon] });
+    });
+
+    it.each(["That one.", "That one works", "I'll take that one", "Yes, that one please", "The second one.", "1pm"])("%j books the time just heard", async (message) => {
+      expect(await play([[second, message]])).toMatchObject({ ends: "rebooked", booked: [mondayAfternoon] });
+      // The caller started talking as the next option began, or the last word was lost.
+      expect((await play([["The third option is", message]])).booked).toEqual([mondayAfternoon]);
+      expect((await play([["The second option is Monday, December 14 at 1", message]])).booked).toEqual([mondayAfternoon]);
+    });
+
+    it("books a time heard earlier in the list, and reads back one that hadn't come yet", async () => {
+      expect((await play([[second, "The first one."]])).booked).toEqual([mondayMorning]);
+      expect(await play([[second, "The third one."]])).toMatchObject({ reply: readBackOf[tuesdayMorning], booked: [] });
+      expect(await play([[second, "Tuesday"]])).toMatchObject({ reply: readBackOf[tuesdayMorning], booked: [] });
+      expect(await play([[second, "the last one"]])).toMatchObject({ reply: readBackOf[tuesdayMorning], booked: [] });
+    });
+
+    it("reads a time back when that one or a plain yes could mean another", async () => {
+      expect(await play([["The third option is Tuesday", "That one."]])).toMatchObject({ reply: readBackOf[tuesdayMorning], booked: [] });
+      expect(await play([[second, "Yes"]])).toMatchObject({ reply: readBackOf[mondayAfternoon], booked: [] });
+      // They heard one of the two Mondays.
+      expect(await play([["The first option is Monday, December 14 at 9:00am.", "Monday"]])).toMatchObject({ reply: readBackOf[mondayMorning], booked: [] });
+      expect((await play([[second, "Is that one good?"]])).booked).toEqual([]);
+      expect((await play([[second, "Not that one"]])).booked).toEqual([]);
+    });
+
+    it("offers the list again when they answered before any time, and names no option they haven't heard", async () => {
+      for (const message of ["Yes", "That one"]) expect((await play([[intro, message]])).reply, message).toMatch(/^Rick Bell has three open times\. The first option/);
+      expect((await play([[intro, "Monday"]])).reply).toMatch(/^Sorry, I didn't catch that\. Rick Bell has three open times\./);
+      expect((await play([[null, "Monday"]])).reply).toContain("Please say the first one, the second one, or the third one.");
+    });
+
+    it.each(["One second", "One second, please", "a second please", "I'll be at work Thursday", "I'll be at work Tuesday", "What about the 3rd?", "What about the 15th?"])("%j after the whole list books nothing", async (message) => {
+      expect((await play([[null, message]])).booked).toEqual([]);
+    });
+
+    it.each(["Let's do two", "Two works", "2 works", "Let's do 2 PM"])("%j books no second time when the times are at 2 and 3", async (message) => {
+      const times = ["2026-12-17T20:00:00Z", "2026-12-17T21:00:00Z"];
+      const turn = await play([[null, message]], { times });
+      expect(turn.booked.filter((time) => time !== times[0])).toEqual([]);
+      if (!message.includes("PM")) expect(turn).toMatchObject({ ends: null, booked: [] });
+    });
+
+    it("books a time from the list when they answer over a later line", async () => {
+      expect((await play([[null, "Hold on"], ["Of course.", "The second one."]])).booked).toEqual([mondayAfternoon]);
+      expect((await play([[intro, "Hold on"], ["Of course.", "The second one."]])).booked).toEqual([]);
+    });
+
+    it("books nothing from an answer to a list the call has lost", async () => {
+      const lost = { confirm: async () => undefined, openTimes: async () => offered, rebook: async () => { throw new Error("not expected"); } };
+      for (const message of ["The second one.", "That one", "1pm"]) {
+        const turn = await rescheduleTurn(message, { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, lost, ruleBasedIntentModel, heardInFull(""));
+        expect(turn.ends, message).toBeNull();
+      }
+      // A call object that restarted knows no call, so it refuses the socket.
+      const restarted = createCallSession(localBindings(), { database: null, model: ruleBasedIntentModel });
+      expect((await restarted.fetch(new Request("https://call-session/socket?callSid=CA1&callToken=x"))).status).toBe(403);
+    });
+
+    it("remembers a list it says again", async () => {
+      const again: Step[] = [[null, "purple"], ["Sorry, I didn't", "The second one."]];
+      expect((await play(again)).booked).toEqual([mondayAfternoon]);
+    });
+
+    describe("after a time was taken", () => {
+      const taken = [mondayMorning];
+      const pickFirst: Step = [null, "The first one."];
+
+      it("takes a number from the list they heard, and reads that time back", async () => {
+        for (const message of ["The second one.", "Okay, the second one then."]) {
+          expect(await play([pickFirst, ["Sorry, that time was just", message]], { taken }), message).toMatchObject({ reply: readBackOf[mondayAfternoon], booked: [] });
+          expect((await play([pickFirst, ["Sorry, that time was just", message], [null, "Yes"]], { taken })).booked, message).toEqual([mondayAfternoon]);
+        }
+        // Choosing it again by the same number, now that it was read back, is a yes.
+        expect((await play([pickFirst, ["Sorry, that time was just", "The second one."], [null, "The second one."]], { taken })).booked).toEqual([mondayAfternoon]);
+      });
+
+      it("offers the new list when they say no to the time read back and give the same number", async () => {
+        const steps: Step[] = [pickFirst, ["Sorry, that time was just", "The second one."], [null, "No, the second one."]];
+        expect((await play(steps, { taken })).reply).toMatch(/^All right\. Rick Bell has three open times\./);
+        expect((await play([...steps, [null, "The second one."]], { taken })).booked).toEqual([tuesdayMorning]);
+      });
+
+      it("offers the new list again when they repeat the time that was taken", async () => {
+        const turn = await play([pickFirst, ["Sorry, that time was just", "Yeah, the first one."]], { taken });
+        expect(turn).toMatchObject({ ends: null, booked: [] });
+        expect(turn.reply).toMatch(/^Sorry, that time isn't open anymore\. Rick Bell has three open times\. The first option is Monday, December 14 at 1:00pm\./);
+      });
+
+      it("takes a number from the new list once they've heard it there, and a day they heard before", async () => {
+        const first = "The first option is Monday, December 14 at 1:00pm.";
+        expect((await play([pickFirst, [first, "The first one."]], { taken })).booked).toEqual([mondayAfternoon]);
+        expect((await play([pickFirst, [null, "The second one."]], { taken })).booked).toEqual([tuesdayMorning]);
+        // It was second and is first now. They heard the first of the new list, so the second is the one after it.
+        expect(await play([pickFirst, [first, "The second one."]], { taken })).toMatchObject({ reply: readBackOf[tuesdayMorning], booked: [] });
+        expect((await play([pickFirst, ["Sorry, that time was just", "Tuesday at 9"]], { taken })).booked).toEqual([tuesdayMorning]);
+        expect((await play([pickFirst, ["Sorry, that time was just", "Tuesday at 1"]], { taken })).booked).toEqual([]);
+      });
+
+      it("doesn't take a yes for the one time left before it was heard", async () => {
+        const one = { taken, times: [mondayMorning] };
+        const cut = await play([[null, "Yes"], ["Sorry, that", "Yes"]], one);
+        expect(cut).toMatchObject({ reply: "Sorry, that time was just taken. Rick Bell has one open time: Tuesday, December 15 at 1:00pm. Should I book it?", booked: [] });
+        expect((await play([[null, "Yes"], ["Sorry, that", "Yes"], [null, "Yes"]], one)).booked).toEqual([later]);
+      });
+    });
+
+    it("asks for a yes or no after two answers that came before the time, and gives up only after that didn't help", async () => {
+      const early: Step[] = [[intro, "The second one."], ["That's", "Yes"], ["That's", "The second one."]];
+      expect(await play(early)).toMatchObject({ ends: null, booked: [], reply: `Please say yes or no. ${readBackOf[mondayAfternoon]}` });
+      expect((await play([...early, [null, "Yes"]])).booked).toEqual([mondayAfternoon]);
+      const lists: Step[] = [[intro, "Yes"], [intro, "Yes"], [intro, "Yes"]];
+      expect((await play(lists)).reply).toMatch(/^Please say yes or no\. Should I keep your visit on .+ as it is\?$/);
+      const again: Step = ["Please say", "Yes"];
+      expect(await play([...early, again, again])).toMatchObject({ ends: null, booked: [] });
+      expect(await play([...early, again, again, again])).toMatchObject({ ends: "not_understood", booked: [] });
+      // An answer to something they heard starts the count again.
+      expect((await play([[intro, "The second one."], ["That's", "Yes"], [null, "No"], [intro, "The third one."], [null, "Yes"]])).booked).toEqual([tuesdayMorning]);
+    });
+  });
+
+  describe("how much of a line was heard", () => {
+    const line = "The first option is Monday, December 14 at 9:00am. The second option is Monday, December 14 at 1:00pm. Which one works for you?";
+    const said = (reported: string | null): SaidLine => ({ text: line, saidAtMilliseconds: 0, reported });
+    const secondIsHeard = (reported: string | null, elapsedMilliseconds: number) =>
+      whatWasHeard(said(reported), "The second one.", elapsedMilliseconds).letters >= line.slice(0, line.indexOf("pm")).replace(/[^a-z0-9]/gi, "").length;
+
+    it("finds the words an interrupt reports anywhere in the line, whatever the spacing", () => {
+      expect(secondIsHeard("The first option is Monday, December 14 at 9:00am. The second option", 60_000)).toBe(false);
+      expect(secondIsHeard("the second option is monday december 14 at 1:00 PM", 0)).toBe(true);
+      expect(whatWasHeard(said(""), "Yes", 60_000).letters).toBe(0);
+      expect(isReportAbout(line, "The first option is")).toBe(true);
+      expect(isReportAbout(line, "Is this Becky Turner?")).toBe(false);
+    });
+
+    it("goes by the time since the line was sent when nothing is reported", () => {
+      expect(secondIsHeard(null, 3_000)).toBe(false);
+      expect(secondIsHeard(null, 7_500)).toBe(false);
+      // The words arrive after the caller began to talk, so the line had stopped by then.
+      expect(secondIsHeard(null, 9_500)).toBe(false);
+      expect(secondIsHeard(null, 12_000)).toBe(true);
+      // It waits for a report only when the line may still have been playing.
+      expect(mayHaveCutOff(said(null), "The second one.", 5_000)).toBe(true);
+      expect(mayHaveCutOff(said(null), "The second one.", 20_000)).toBe(false);
+      expect(mayHaveCutOff(said("The first"), "The second one.", 5_000)).toBe(false);
+    });
+  });
+
   it("asks the customer to call when there's no open time, and doesn't promise that a person will", async () => {
     const visit = { appointmentId: "a", service: "boiler service", engineerName: "Rick Bell", startsAt: "2026-12-14T15:00:00Z", timeZone: zone };
     const tools = { confirm: async () => undefined, openTimes: async () => [], rebook: async () => "taken" as const };
-    const none = await rescheduleTurn("Can we move it?", { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, tools, ruleBasedIntentModel);
+    const none = await rescheduleTurn("Can we move it?", { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, tools, ruleBasedIntentModel, heardInFull(""));
     expect(none).toMatchObject({
       reply: "I don't see another open time in the next two weeks. To find one, please call us at 5 5 5, 5 5 5, 0 1 0 8. Until then, your boiler service stays on Monday, December 14 at 9:00am. Goodbye.",
       ends: "no_open_times",
@@ -414,7 +636,7 @@ describe("the rescheduling turn's readers", () => {
     const calls: string[] = [];
     const tools = { confirm: async () => void calls.push("confirm"), openTimes: async () => [], rebook: async () => "rebooked" as const };
     for (const message of ["Yes, please cancel it", "I need to cancel", "No, cancel that"]) {
-      const result = await rescheduleTurn(message, { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, tools, ruleBasedIntentModel);
+      const result = await rescheduleTurn(message, { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, tools, ruleBasedIntentModel, heardInFull(""));
       expect(result.ends, message).toBe("cancel_requested");
       expect(result.reply).toContain("I can't cancel a visit on this call. To cancel it, please call us at 5 5 5, 5 5 5, 0 1 0 8.");
     }

@@ -8,6 +8,9 @@
 // business to a time zone where it's now the middle of the day, or the
 // evening, or the night, and set its quiet hours around now or away from it.
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Client } from "pg";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { CUSTOMERS } from "../fakes/values";
@@ -15,7 +18,7 @@ import type { Database } from "../src/database";
 import { handleTextOptOut, TEXT_OPT_OUT_REPLY } from "../src/opt-out";
 import type { OutboundCallRequest, TextPort, VoicePort } from "../src/ports";
 import { runReminderJob } from "../src/reminder-job";
-import { EVENING_HOURS, localStack, NIGHT_HOURS, resetToDaytime, serviceDatabase, table, zoneWhereHourIs, type LocalStack } from "./helpers";
+import { blueprintRoot, EVENING_HOURS, localStack, NIGHT_HOURS, resetToDaytime, serviceDatabase, table, zoneWhereHourIs, type LocalStack } from "./helpers";
 
 let stack: LocalStack;
 let database: Database;
@@ -165,6 +168,104 @@ describe("claim: no reminder is released without consent, after an opt-out, in q
     const text = recordingTextPort();
     await runReminderJob({ database, voice: null, text: text.port });
     expect(text.texts).toEqual([]);
+  });
+
+  const beckyVisit = "appointments?id=eq.b0000000-0000-4000-8000-000000000174";
+  /** Finishes Becky's latest call with this outcome, the way the Worker does. */
+  const finishCall = async (outcome: string) => {
+    const reminder = (await reminderFor(CUSTOMERS.becky.phone))!;
+    const [attempt] = await table(stack).select(`reminder_attempts?select=call_sid&reminder_id=eq.${reminder.id}&order=attempt.desc&limit=1`);
+    expect(await database.call("reminder_call_outcome", { p_reminder_id: reminder.id, p_call_sid: attempt?.["call_sid"], p_outcome: outcome })).toBe("recorded");
+    return reminder.id;
+  };
+  const makeDue = (id: string) => table(stack).update(`reminders?id=eq.${id}`, { due_at: new Date().toISOString() });
+
+  it("doesn't call about a visit that was canceled, done, or moved after the reminder was made", async () => {
+    for (const [change, reason] of [
+      [{ status: "cancelled" }, "appointment_cancelled"],
+      [{ status: "completed" }, "appointment_completed"],
+      [{ starts_at: new Date(Date.now() + 100 * 3_600_000).toISOString(), ends_at: new Date(Date.now() + 101 * 3_600_000).toISOString() }, "appointment_changed"],
+    ] as const) {
+      await resetToDaytime(stack);
+      await database.call("reminders_schedule");
+      await table(stack).update(beckyVisit, change);
+      expect((await runVoiceJob()).numbers(), reason).toEqual([CUSTOMERS.tara.phone]);
+      expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "skipped", reason, attempts: 0 });
+    }
+  });
+
+  it("waits the set time before it tries again, and stops at the set number of tries", async () => {
+    await setBusiness({ reminder_max_attempts: 2, reminder_retry_minutes: 90 });
+    expect((await runVoiceJob()).numbers()).toContain(CUSTOMERS.becky.phone);
+    const id = await finishCall("no_answer");
+    const [waiting] = await table(stack).select(`reminders?select=due_at,status&id=eq.${id}`);
+    const minutes = (Date.parse(String(waiting?.["due_at"])) - Date.now()) / 60_000;
+    expect(waiting?.["status"]).toBe("pending");
+    expect(minutes).toBeGreaterThan(85);
+    expect(minutes).toBeLessThan(95);
+    expect((await runVoiceJob()).calls).toEqual([]);
+
+    await makeDue(id);
+    expect((await runVoiceJob()).numbers()).toEqual([CUSTOMERS.becky.phone]);
+    await finishCall("no_answer");
+    expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "exhausted", reason: "no_answer", attempts: 2 });
+    // The release has its own limit, for a row that something else put back.
+    await table(stack).update(`reminders?id=eq.${id}`, { status: "pending", due_at: new Date().toISOString() });
+    expect((await runVoiceJob()).calls).toEqual([]);
+    expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "exhausted", attempts: 2 });
+  });
+
+  it("never tries again after a wrong number", async () => {
+    await runVoiceJob();
+    const id = await finishCall("wrong_person");
+    expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "skipped", reason: "wrong_person", attempts: 1 });
+    await makeDue(id);
+    expect((await runVoiceJob()).calls).toEqual([]);
+  });
+
+  it("tries again after someone else answered the customer's phone", async () => {
+    await runVoiceJob();
+    const id = await finishCall("unconfirmed");
+    expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "pending", reason: "unconfirmed", attempts: 1 });
+    await makeDue(id);
+    expect((await runVoiceJob()).numbers()).toEqual([CUSTOMERS.becky.phone]);
+  });
+
+  it("brings a database with older calls up to date: a wrong number that waited for another try is skipped, and nothing else changes", async () => {
+    const readMigration = (name: string) => readFileSync(join(blueprintRoot, "supabase/migrations", name), "utf8");
+    const latest = readMigration("20261229230001_wrong_number_is_final.sql");
+    const older = /create function public\.reminder_after_attempt\(.*?end \$\$;/s.exec(readMigration("20261211130001_outbound_reminders.sql"))?.[0];
+    const connection = new Client({ connectionString: "postgres://postgres:postgres@127.0.0.1:54482/postgres" });
+    await connection.connect();
+    const statusOf = async (id: string) => (await reminders()).find((row) => row.id === id);
+    try {
+      await connection.query(String(older).replace("create function", "create or replace function"));
+      await runVoiceJob();
+      const id = await finishCall("wrong_person");
+      expect(await statusOf(id)).toMatchObject({ status: "pending", reason: "wrong_person", attempts: 1 });
+      const tara = (await reminderFor(CUSTOMERS.tara.phone))!;
+      await table(stack).update(`reminders?id=eq.${tara.id}`, { status: "pending", reason: "no_answer", due_at: new Date().toISOString() });
+      await connection.query(latest);
+      expect(await statusOf(id)).toMatchObject({ status: "skipped", reason: "wrong_person", attempts: 1 });
+      await makeDue(id);
+      expect((await runVoiceJob()).numbers()).toEqual([CUSTOMERS.tara.phone]);
+      // Applied again, it changes nothing.
+      const before = await reminders();
+      await connection.query(latest);
+      expect(await reminders()).toEqual(before);
+    } finally {
+      await connection.query(latest);
+      await connection.end();
+    }
+  });
+
+  it("doesn't call again about a visit the customer has just moved, even to a time that's due for a reminder", async () => {
+    await runVoiceJob();
+    await finishCall("answered");
+    const soon = Date.now() + 20 * 3_600_000;
+    await table(stack).update(beckyVisit, { starts_at: new Date(soon).toISOString(), ends_at: new Date(soon + 3_600_000).toISOString() });
+    expect((await runVoiceJob()).calls).toEqual([]);
+    expect((await reminders()).filter((row) => row.customer_id === "a0000000-0000-4000-8000-000000000174")).toHaveLength(1);
   });
 
   it("lets only the service role release, read, or write anything", async () => {

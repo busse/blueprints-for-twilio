@@ -24,6 +24,7 @@ export const table = (stack: LocalStack) => {
   };
   return {
     select: (path: string) => send("GET", path),
+    rpc: (name: string, parameters: Record<string, unknown>) => send("POST", `rpc/${name}`, parameters),
     update: (path: string, values: Record<string, unknown>) => send("PATCH", path, values),
   };
 };

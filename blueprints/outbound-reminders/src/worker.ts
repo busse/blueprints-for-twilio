@@ -21,7 +21,7 @@
 //    name or visit, recorded as such. A person goes to the call's object,
 //    which checks the reminder with the database before it says anything.
 
-import { createCallSession, REFUSAL, type AnsweredEnvelope } from "./call-session";
+import { createCallSession, REFUSAL, type AnsweredEnvelope, type ClosingPace } from "./call-session";
 import { databaseFrom, type Database } from "./database";
 import { outboundVoicemail } from "./identity-check";
 import { VOICE_ACTION_PATH, VOICE_SOCKET_PATH } from "./agent-connect";
@@ -35,6 +35,9 @@ export type WorkerBindings = Record<string, unknown> & { CALL_SESSIONS: DurableO
 const CALL_SID_PATTERN = /^CA[0-9a-f]{32}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 16 * 1024;
+/** Where a call keeps a number whose request to stop isn't in the database yet. */
+const UNSAVED_OPT_OUT = "unsaved-opt-out";
+const OPT_OUT_RETRY_MILLISECONDS = 60_000;
 const OBJECT_ORIGIN = "https://call-session";
 
 const plain = (status: number, body: string): Response => new Response(body, { status, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
@@ -146,14 +149,36 @@ const handleActionCallback = async (request: Request, bindings: WorkerBindings):
 };
 
 /** Builds the Worker and its Durable Object class. Tests and the fake-backed Worker pass a model. */
-export const createWorker = (options: { model?: IntentModel } = {}) => {
+export const createWorker = (options: { model?: IntentModel; closing?: ClosingPace; isOpeningHeard?: boolean; optOutRetryMilliseconds?: number } = {}) => {
   const model = options.model ?? ruleBasedIntentModel;
+  const retryMilliseconds = options.optOutRetryMilliseconds ?? OPT_OUT_RETRY_MILLISECONDS;
 
   /** One phone call. The Workers runtime needs a class here, so it's a shell around createCallSession. */
   const CallSessionObject = class {
     private readonly session: ReturnType<typeof createCallSession>;
-    constructor(_state: DurableObjectState, bindings: WorkerBindings) {
-      this.session = createCallSession(bindings, { database: databaseFrom(bindings), model });
+    private readonly state: DurableObjectState;
+    private readonly bindings: WorkerBindings;
+    constructor(state: DurableObjectState, bindings: WorkerBindings) {
+      this.state = state;
+      this.bindings = bindings;
+      const keepOptOut = async (phone: string): Promise<void> => {
+        await state.storage.put(UNSAVED_OPT_OUT, phone);
+        await state.storage.setAlarm(Date.now() + retryMilliseconds);
+      };
+      this.session = createCallSession(bindings, { database: databaseFrom(bindings), model, keepOptOut, ...(options.closing ? { closing: options.closing } : {}), isOpeningHeard: options.isOpeningHeard ?? false });
+    }
+    /** Saves a request to stop that the database couldn't take during the call. It tries every minute until it's saved, so no later reminder goes out first. */
+    async alarm(): Promise<void> {
+      const phone = await this.state.storage.get<string>(UNSAVED_OPT_OUT);
+      if (phone === undefined) return;
+      try {
+        await databaseFrom(this.bindings)!.call("contact_opt_out_by_phone", { p_phone: phone, p_channel: "voice" });
+        await this.state.storage.delete(UNSAVED_OPT_OUT);
+        log({ event: "voice.opted_out_later" });
+      } catch {
+        log({ event: "voice.opt_out_failed" });
+        await this.state.storage.setAlarm(Date.now() + retryMilliseconds);
+      }
     }
     fetch(request: Request): Promise<Response> {
       return this.session.fetch(request);
