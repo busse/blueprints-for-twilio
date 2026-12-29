@@ -2,6 +2,17 @@
 
 This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
 
+## 0.3.0, December 29, 2026
+
+**What to do:** nothing in your own project. If you use this folder's `make` commands, run `make setup` again, because `pg` is a new development dependency.
+
+- `make db-start-direct` starts the local database without Docker, on a Mac with Apple silicon. Every other command works the same with it. Docker still works, and it's still what the automated tests on GitHub use.
+
+If you copied the scripts or tests, these also changed:
+
+- `localStack` moved from `test/helpers.ts` to `scripts/local.ts`. `test/helpers.ts` still exports it.
+- `make test` and `make check` stop with one sentence when no database is running.
+
 ## 0.2.0, December 29, 2026
 
 **What to do:** set `CALL_BACK_NUMBER` as a Worker secret, in a form such as `+15555550108`. Calls stay off until you do. Pick a number that a person or an answering service picks up.

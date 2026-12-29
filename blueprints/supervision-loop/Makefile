@@ -28,16 +28,18 @@ DRY_RUN_FLAG := $(if $(filter 1 true yes,$(DRY_RUN)),--dry-run,)
 
 REQUIRE_DEPENDENCIES = if [ ! -x $(TSX) ]; then echo "Error: dependencies are not installed. Run make setup first."; exit 1; fi
 REFUSE_IN_CI = if [ -n "$$CI" ] && [ "$$CI" != "false" ]; then echo "Error: make $@ needs a Cloudflare account and does not run in CI."; exit 1; fi
-ANON_KEY = $$(supabase status -o env 2>/dev/null | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')
+# True when the database runs without Docker, or did last and Docker isn't running now.
+RUNS_DIRECT = [ -f .direct-database/status.json ] || { [ -d .direct-database ] && ! docker info >/dev/null 2>&1; }
+REQUIRE_DATABASE = $(TSX) scripts/stack-env.ts >/dev/null
 
-.PHONY: help setup db-start db-reset db-stop dev conversation operator-results flags rule withdraw setup-operators test check bundle-check deploy
+.PHONY: help setup db-start db-start-direct db-reset db-stop dev conversation operator-results flags rule withdraw setup-operators test check bundle-check deploy
 
 ##@ Setup (run once, in this order)
 
 setup: ## Check Node.js, npm, Docker, and the Supabase CLI, then install dependencies
 	@command -v node >/dev/null 2>&1 || { echo "Error: Node.js is not installed. Install Node.js 24 or later from https://nodejs.org."; exit 1; }
 	@node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' || { echo "Error: Node.js 24 or later is required. This machine has $$(node --version)."; exit 1; }
-	@command -v docker >/dev/null 2>&1 || echo "Note: Docker is not installed. make db-start needs it. Get it from https://docs.docker.com/get-docker/."
+	@command -v docker >/dev/null 2>&1 || echo "Note: Docker is not installed. make db-start needs it. Get it from https://docs.docker.com/get-docker/, or use make db-start-direct on a Mac with Apple silicon."
 	@command -v supabase >/dev/null 2>&1 || echo "Note: the Supabase CLI is not installed. make db-start needs it. Get it from https://supabase.com/docs/guides/cli."
 	npm ci
 
@@ -45,21 +47,25 @@ db-start: ## Start this blueprint's local Supabase stack on ports 54500-54509, w
 	@command -v supabase >/dev/null 2>&1 || { echo "Error: the Supabase CLI is not installed. Get it from https://supabase.com/docs/guides/cli."; exit 1; }
 	supabase start -x $(SUPABASE_EXCLUDE)
 
+db-start-direct: ## Start the same database without Docker (a Mac with Apple silicon). The first start downloads about 160 MB
+	@$(REQUIRE_DEPENDENCIES)
+	@$(TSX) scripts/direct-database.ts start
+
 db-reset: ## Rebuild the local database from the migrations and the seed, which removes every flag, ruling, and guidance
-	supabase db reset
+	@if $(RUNS_DIRECT); then $(TSX) scripts/direct-database.ts reset; else supabase db reset; fi
 	rm -rf .local
 
 # --no-backup removes the stack's data volume, so the next db-start runs the
 # migrations and the seed again.
 db-stop: ## Stop this blueprint's local Supabase stack and delete its data. Other stacks keep running
-	supabase stop --no-backup
+	@if $(RUNS_DIRECT); then $(TSX) scripts/direct-database.ts stop; else supabase stop --no-backup; fi
 	rm -rf .local
 
 ##@ Run the loop (no Twilio account needed)
 
 dev: ## Start the Worker on PORT (8794) against the local stack. Leave it running
 	@$(REQUIRE_DEPENDENCIES)
-	@KEY="$(ANON_KEY)"; if [ -z "$$KEY" ]; then echo "Error: the local Supabase stack isn't running. Run make db-start first."; exit 1; fi; \
+	@KEY="$$($(TSX) scripts/stack-env.ts)" || exit 1; \
 		$(WRANGLER) dev --config fakes/wrangler.toml --port $(PORT) --var "SUPABASE_ANON_KEY:$$KEY"
 
 conversation: ## Text FIRM (quarrystone) as its policyholder: ask to move the inspection, then pick the first time. HOSTILE=1 sends an attack
@@ -91,9 +97,13 @@ setup-operators: ## Create the two operators and their end-of-conversation rule 
 ##@ Test
 
 test: ## Run the claim, database, unit, and setup tests. Needs make db-start first
+	@$(REQUIRE_DEPENDENCIES)
+	@$(REQUIRE_DATABASE)
 	npm test
 
 check: ## Run everything CI runs after make db-start: the type check, the tests, and the Worker bundle
+	@$(REQUIRE_DEPENDENCIES)
+	@$(REQUIRE_DATABASE)
 	npm run typecheck
 	npm test
 	@$(MAKE) --no-print-directory bundle-check

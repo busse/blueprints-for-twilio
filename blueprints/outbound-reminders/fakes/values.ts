@@ -1,7 +1,7 @@
 // The fictional values the fake-backed Worker runs with, for make dev and
 // the tests. None is a credential. The Supabase URL is this blueprint's own
 // local stack, and its service role key is passed in by make dev and the
-// tests from `supabase status`: it's the stack's fixed local default.
+// tests from the running stack (scripts/local.ts).
 
 export const FAKE_ACCOUNT_SID = `AC${"0".repeat(32)}`;
 export const BUSINESS_NUMBER = "+15555550107";

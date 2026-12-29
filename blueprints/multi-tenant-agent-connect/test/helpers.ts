@@ -1,30 +1,12 @@
-// Shared by the tests: the local stack's address and keys, read from the
-// Supabase CLI, and a webhook signer that plays Twilio's side with
-// node:crypto, independently of the Worker's own check.
+// Shared by the tests: the local stack's address and keys, and a webhook
+// signer that plays Twilio's side with node:crypto, independently of the
+// Worker's own check.
 
-import { execFileSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { FAKE_ACCOUNT_SID, FAKE_SIGNING_KEY_ID, FAKE_SIGNING_SECRET, LOCAL_PUBLIC_HOST } from "../fakes/values";
 
-export const blueprintRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-export type LocalStack = { apiUrl: string; anonKey: string; serviceRoleKey: string };
-
-/** The blueprint's own stack (ports 54470-54479). Throws with the fix when it isn't running. */
-export const localStack = (): LocalStack => {
-  let status: Record<string, string>;
-  try {
-    status = JSON.parse(execFileSync("supabase", ["status", "-o", "json"], { cwd: blueprintRoot, stdio: ["ignore", "pipe", "ignore"] }).toString()) as Record<string, string>;
-  } catch {
-    throw new Error("The local Supabase stack isn't running. Run make db-start, then run the tests again.");
-  }
-  const apiUrl = status["API_URL"] ?? "";
-  if (!apiUrl.endsWith(":54471")) throw new Error(`Expected this blueprint's stack on port 54471, found ${apiUrl}.`);
-  return { apiUrl, anonKey: status["ANON_KEY"] ?? "", serviceRoleKey: status["SERVICE_ROLE_KEY"] ?? "" };
-};
+export { blueprintRoot, localStack, type LocalStack } from "../scripts/local";
 
 export type SmsOptions = {
   eventId: string;

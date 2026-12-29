@@ -112,7 +112,7 @@ The tradeoff is that the assistant can only ever act for one firm and one sender
 
 The isolation rests on Supabase Auth: the agent signs in, gets a JWT, and the policies read `auth.uid()` from it through PostgREST. A plain Postgres service in CI has neither, so a test there would have to fake the JWT claims with `set_config`, and would prove something a little different from what the Worker does. With the Supabase CLI, the tests sign in exactly as the Worker does and go through the same API.
 
-The blueprint's stack has its own project id and its own ports, 54470 to 54479, so it runs next to any other local stack. The tradeoff is weight. The stack needs Docker, its first start pulls several images, and every later start takes about 20 seconds. CI pins the same Supabase CLI version as Visitline's CI.
+The blueprint's stack has its own project id and its own ports, 54470 to 54479, so it runs next to any other local stack. The tradeoff is weight. In CI the stack needs Docker, its first start pulls several images, and every later start takes about 20 seconds. On a Mac with Apple silicon, `make db-start-direct` runs the same three parts without Docker. CI pins the same Supabase CLI version as Visitline's CI.
 
 ### The fake memory service follows the SDK's own requests
 

@@ -1,7 +1,7 @@
 {
   "name": "multi-tenant-agent-connect",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "MIT",
   "description": "One Twilio Agent Connect deployment serving two firms, with each firm's data and Conversation Memory kept apart",
   "type": "module",
@@ -21,7 +21,9 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261209.1",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "miniflare": "5.20261208.1",
+    "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
     "vitest": "^5.1.2",

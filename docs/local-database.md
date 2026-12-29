@@ -39,7 +39,7 @@ Visitline uses three parts of Supabase: Postgres, PostgREST, and Supabase Auth. 
 - Everything it writes is in `.direct-stack/`, which git ignores. The data stays there between starts. To start over with an empty database, stop it and delete `.direct-stack/database` and `.direct-stack/prepared`.
 - It's a separate database from the Docker one. Neither sees the other's data, and only one can run at a time, since they share ports.
 - It listens on this computer only. Like the Docker stack, it lets any program on your computer connect to the database, so keep real data out of it.
-- The Supabase dashboard isn't part of it, and the programs' versions can differ from the ones Docker runs. The test stack, the blueprints' own databases, and CI use Docker.
+- The Supabase dashboard isn't part of it, and the programs' versions can differ from the ones Docker runs. The test stack and CI use Docker. Each blueprint that uses a database server has its own `make db-start-direct`, with its own ports and folder.
 
 If it doesn't start, the logs are in `.direct-stack/logs/`.
 

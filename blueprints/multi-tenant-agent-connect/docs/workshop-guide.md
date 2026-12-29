@@ -14,10 +14,9 @@ You need:
 
 - Node.js 24 or later, which includes npm
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
-- Docker, running
-- The Supabase CLI, version 2.109.0 or later
+- For the database, either Docker, running, with the Supabase CLI, version 2.109.0 or later, or a Mac with Apple silicon
 
-The first stack start downloads the Supabase images. On a slow connection that can take longer than this step's estimate, so start Docker early.
+The first start downloads the Supabase images, or about 160 MB without Docker. On a slow connection that can take longer than this step's estimate, so start early.
 
 ## 2. Install (3 minutes)
 
@@ -36,6 +35,14 @@ make db-start
 ```
 
 This starts a Supabase stack named `multi-tenant-agent-connect` on ports 54470 to 54479, runs the two migrations, and loads `supabase/seed.sql`. It prints the stack's local address and keys when it's ready. Those keys are Supabase's fixed local defaults, never real credentials. Other local stacks keep running.
+
+On a Mac with Apple silicon and no Docker, run this in its place:
+
+```sh
+make db-start-direct
+```
+
+It starts Postgres, PostgREST, and Supabase Auth as ordinary programs, on the same address, with the same migrations and seed. Every later step is the same.
 
 ## 4. Start the Worker (2 minutes)
 
@@ -84,9 +91,10 @@ It stops this blueprint's stack and deletes its data, so the next `make db-start
 
 | Problem | Fix |
 |---|---|
-| `make db-start` says it can't connect to the Docker daemon | Start Docker, then run `make db-start` again. |
-| `make db-start` says a port is already allocated | Another program uses a port from 54470 to 54479. Stop it, or change the ports in `supabase/config.toml`, `fakes/values.ts`, `test/helpers.ts`, and `test/claim.test.ts`. |
-| `make dev` says the local Supabase stack isn't running | Run `make db-start` first. |
+| `make db-start` says it can't connect to the Docker daemon | Start Docker, then run `make db-start` again. On a Mac with Apple silicon, you can run `make db-start-direct` in its place. |
+| `make db-start` says a port is already allocated | Another program uses a port from 54470 to 54479. Stop it, or change the ports in `supabase/config.toml`, `fakes/values.ts`, `scripts/local.ts`, `scripts/direct-database.ts`, and `test/claim.test.ts`. |
+| `make dev` says the local Supabase stack isn't running | Run `make db-start` first, or `make db-start-direct` without Docker. |
+| `make db-start-direct` says the database did not start | Read the logs in `.direct-database/logs/`, then run it again. |
 | `make conversation` says nothing answered on port 8791 | Start `make dev` in another terminal and wait for `Ready on`. |
 | A reply says no upcoming appointment was found | The seed's appointments have passed. Run `make db-reset`. |
-| The tests say the stack isn't running | Run `make db-start`, then `make check`. |
+| The tests say the stack isn't running | Run `make db-start`, or `make db-start-direct` without Docker, then `make check`. |

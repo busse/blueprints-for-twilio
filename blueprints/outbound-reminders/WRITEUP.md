@@ -120,7 +120,7 @@ The alternative was to call whenever credentials are present. We didn't choose i
 
 `test/call.test.ts` bundles the fake-backed Worker the way `wrangler deploy` would and runs it in Miniflare, with the real Agent Connect SDK and the real database functions. The fake Twilio answers the Call resource and Conversation Orchestrator inside the Worker, and Miniflare refuses anything else, so the test can show nothing left the machine.
 
-The alternative was unit tests of the call object with a fake database. We didn't choose it because the claim depends on the order of database calls, such as recording the yes before reading the visit, and a fake database would accept any order. The tradeoff is weight: the suite needs Docker and the Supabase stack.
+The alternative was unit tests of the call object with a fake database. We didn't choose it because the claim depends on the order of database calls, such as recording the yes before reading the visit, and a fake database would accept any order. The tradeoff is weight: the suite needs a local database, which runs in Docker or, on a Mac with Apple silicon, without it.
 
 ## What has run against real Twilio
 

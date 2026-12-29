@@ -11,6 +11,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 | Rule-based stand-in (`fakes/rule-based-model.ts`) | Code in this repo, the only model | MIT, the repo's license |
 | Twilio Conversation Intelligence, with two custom language operators | Twilio service, used only when you deploy | Twilio Terms of Service and the AI/ML Features Addendum |
 | Supabase (Postgres and Supabase Auth) | Local Docker stack, or a hosted project when you deploy | Each container's own open source license for the local stack, listed in the Supabase CLI's repository, and Supabase's terms for a hosted project |
+| Postgres, PostgREST, and Supabase Auth, as programs | Downloaded and run on your machine by `make db-start-direct` only | The PostgreSQL License, MIT, and MIT. The Postgres build comes from the `@embedded-postgres/darwin-arm64` package. |
 | Cloudflare Workers | Cloudflare service, used only when you deploy | Cloudflare's terms for your plan |
 
 The operators run a language model inside Twilio over each conversation's transcript. Twilio's AI/ML Features Addendum covers that, and the account owner accepts it in the Twilio Console.
@@ -25,7 +26,8 @@ The operators run a language model inside Twilio over each conversation's transc
 | `typescript` | Type checking | Apache-2.0 |
 | `vitest` | Tests | MIT |
 | `tsx` | Runs the TypeScript scripts | MIT |
-| `@types/node` | Node.js type definitions | MIT |
+| `pg` | Runs the migrations and the seed for `make db-start-direct` | MIT |
+| `@types/node`, `@types/pg` | Type definitions | MIT |
 
 Check every license in `package-lock.json` before you publish.
 

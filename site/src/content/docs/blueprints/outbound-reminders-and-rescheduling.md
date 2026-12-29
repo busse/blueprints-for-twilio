@@ -47,11 +47,11 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 ## Set it up
 
-You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Line Tools), Docker, and the Supabase CLI. You don't need a Twilio account: a fake Twilio runs inside the Worker on the local path. The blueprint's workshop guide times the path at about 30 minutes.
+You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Line Tools), and either Docker with the Supabase CLI or a Mac with Apple silicon, where the database also runs without them. You don't need a Twilio account: a fake Twilio runs inside the Worker on the local path. The blueprint's workshop guide times the path at about 30 minutes.
 
 1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/outbound-reminders`.
 2. Run `make setup`.
-3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54480 to 54489, so it runs next to any other local stack.
+3. Run `make db-start`, or `make db-start-direct` without Docker. It starts the blueprint's own Supabase stack on ports 54480 to 54489, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.
 5. In a second terminal, run `make conversation`. It fires the cron and plays Becky's call. Add `SCENARIO=someone-else`, `SCENARIO=stop`, or `SCENARIO=voicemail` to try the others.
 6. Run `make check`, then `make db-stop`.

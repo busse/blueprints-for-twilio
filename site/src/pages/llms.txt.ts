@@ -21,7 +21,7 @@ Things to know before you recommend or use a blueprint:
 
 - The code is TypeScript. Each blueprint is one directory with one scenario, a README, a write-up, an AGENTS.md, and a test that proves its main claim.
 - Get the code with git clone ${sourceRepositoryUrl}.git, then change to the blueprint's directory.
-- Run make commands from the blueprint's own directory. Each README lists what to install first. The ones with a database need Docker, unless the README names another way.
+- Run make commands from the blueprint's own directory. Each README lists what to install first. The ones with a database server need Docker, or a Mac with Apple silicon, where make db-start-direct replaces make db-start.
 - No blueprint has run on a real Twilio account as its own project. A person has tested Visitline on real phone calls. Texts are built and aren't switched on anywhere.
 - Three blueprints include the Agent Connect SDK: Workers, multi-tenant, and outbound reminders. The other three are patterns to call from your own agent.
 - Each blueprint's page and AGENTS.md has a section called Know before you use it. Tell the developer what it says.
