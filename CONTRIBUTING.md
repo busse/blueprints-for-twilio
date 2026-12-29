@@ -26,10 +26,12 @@ Each blueprint has its own version. [Versions and updates](https://blueprints.ch
 
 | What you changed | Before 1.0 | From 1.0 on |
 |---|---|---|
-| Something now works as it should, and nobody has to change anything | 0.1.0 to 0.1.1 | 1.0.0 to 1.0.1 |
+| Something now works as it should, or the sample data changed, and nobody has to change their own project | 0.1.0 to 0.1.1 | 1.0.0 to 1.0.1 |
 | You added something | 0.1.0 to 0.2.0 | 1.0.0 to 1.1.0 |
-| Someone has to act: a new required setting, a migration, or a changed name | 0.1.0 to 0.2.0 | 1.0.0 to 2.0.0 |
+| Someone has to act: a new required setting, a migration, or a changed name or type in the code | 0.1.0 to 0.2.0 | 1.0.0 to 2.0.0 |
 | Only documents | No new version | No new version |
+
+When two rows fit, use the higher number. A fix that changes what a caller hears or how an answer is read is more than a fix: use the row for an addition.
 
 In the same pull request:
 
@@ -38,7 +40,9 @@ In the same pull request:
 3. Put the version in the blueprint's `README.md` and in the table in the root [README.md](README.md).
 4. Add a line to the root [CHANGELOG.md](CHANGELOG.md).
 
-`test/blueprint-versions.test.ts` fails when these don't agree. It can't tell whether you chose the right number.
+`test/blueprint-versions.test.ts` checks steps 1 to 3. It can't check step 4, or whether you chose the right number.
+
+Write **What to do** for someone who has an older copy with their own data in it. Compare the code with the last tag, and name every new setting, migration, and changed export. Never change a migration that has been released. Add a new one.
 
 ## Release a version
 

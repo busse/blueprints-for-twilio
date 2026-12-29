@@ -9,7 +9,7 @@ Each blueprint has its own version. You copy a blueprint into your own project a
 
 | Change | Example | What it asks of you |
 |---|---|---|
-| A fix | 0.1.0 to 0.1.1 | Nothing. Something now works as it should. |
+| A fix | 0.1.0 to 0.1.1 | Nothing in your own project. Something now works as it should, or the sample data changed. |
 | An addition or a breaking change | 0.1.0 to 0.2.0 | Read the changelog. It says what's new and what you have to change. |
 | Version 1.0.0 | 0.9.0 to 1.0.0 | From here on, a breaking change raises the first number. |
 
@@ -24,7 +24,7 @@ A change to the documents alone doesn't get a new version. Visitline, the workin
 | In your copy | `version` in `package.json`, and the top of `CHANGELOG.md` |
 | On GitHub | A tag that names the blueprint, such as `outbound-reminders-v0.2.0`, and [a release](https://github.com/busse/blueprints-for-twilio/releases) with the same notes as the changelog |
 
-If you copied a blueprint before December 29, 2026, your copy says 0.1.0 even if it holds later changes. Go by the date you copied it.
+If you copied a blueprint before December 29, 2026, your copy says 0.1.0 even if it holds later changes. Compare your files with the `v0.1.0` tag first. If they already hold some of the changes, your copy is from between the two versions.
 
 ## When you copy a blueprint
 
@@ -45,7 +45,7 @@ https://github.com/busse/blueprints-for-twilio
    git diff outbound-reminders-v0.1.0 outbound-reminders-v0.2.0 -- blueprints/outbound-reminders
    ```
 
-3. Bring over the changes you want, with their tests. Keep your own changes.
+3. Bring over the changes you want, with their tests, and keep your own. If your copy keeps the same folders, you can save the diff to a file and try it with `git apply --check` before you apply it.
 4. Add any new migration as a new file. Don't edit one that has already run on your database.
 5. Run your tests, and try it with made-up data before it reaches a customer.
 
