@@ -8,7 +8,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/outbound-reminders` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-outbound-reminders` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
-This is version 0.2.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+This is version 0.3.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
 
 Ottersby Boiler Service is a fictional business. All data in this repo is synthetic.
 
@@ -90,14 +90,15 @@ Pattern blueprint. It extends the [Twilio Agent Connect on Cloudflare Workers](.
 
 ## What it runs on
 
-Cloudflare Workers with a cron trigger and Durable Objects, Supabase Postgres through its REST API, and the `twilio-agent-connect` 2.8.0 SDK, used as published with no local patches. The local path runs the Worker with `wrangler dev` and a local Supabase stack in Docker. The stack has its own project id, `outbound-reminders`, and its own ports, 54480 to 54489, so it runs next to any other local stack without touching it.
+Cloudflare Workers with a cron trigger and Durable Objects, Supabase Postgres through its REST API, and the `twilio-agent-connect` 2.8.0 SDK, used as published with no local patches. The local path runs the Worker with `wrangler dev` and a local Supabase stack, in Docker or, on a Mac with Apple silicon, without it. The Docker stack has its own project id, `outbound-reminders`, and its own ports, 54480 to 54489, so it runs next to any other local stack without touching it.
 
 ## Prerequisites
 
 - [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
-- [Docker](https://docs.docker.com/get-docker/), running
-- The [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
+- For the database, one of these:
+  - [Docker](https://docs.docker.com/get-docker/), running, and the [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
+  - A Mac with Apple silicon, and `make db-start-direct` wherever this page says `make db-start`
 
 The local path needs no Twilio account, no Cloudflare account, and no model key.
 
@@ -109,6 +110,7 @@ Run these in this directory, whether it's a copy or the repo's `blueprints/outbo
 make help            # List every target in workflow order
 make setup           # Check prerequisites and install dependencies
 make db-start        # Start this blueprint's own Supabase stack, with the schema and seed
+                     # Without Docker, on a Mac with Apple silicon: make db-start-direct
 make dev             # Terminal 1: the fake-backed Worker on port 8792
 make conversation    # Terminal 2: fire the cron, then play Becky's reminder call
 make check           # Type check, then every test, the claim test included
@@ -121,7 +123,9 @@ The [workshop guide](docs/workshop-guide.md) walks through each step with a time
 
 1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/outbound-reminders`. If you already have a copy, change to its directory.
 2. Run `make setup`.
-3. Start Docker, then run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
+3. Start the database. Every other target works the same with either one.
+   - With Docker running, run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
+   - On a Mac with Apple silicon and no Docker, run `make db-start-direct`. The first start downloads Postgres, PostgREST, and Supabase Auth, about 160 MB in all, and refuses a file whose hash differs from the one in `scripts/direct-database.ts`. It keeps everything in `.direct-database/`, which git ignores.
 4. Run `make dev` and leave it running.
 
 ## Try it
@@ -204,6 +208,8 @@ fakes/                    The fake-backed Worker for make dev and the tests: a f
 supabase/                 Local stack config, the migration with every rule, and the seed
 test/                     The claim test, the call test, and the unit tests
 scripts/conversation.ts   Fires the cron and plays one reminder call against make dev
+scripts/direct-database.ts  Runs the database without Docker (make db-start-direct)
+scripts/local.ts          The local stack's address and keys, which scripts/stack-env.ts prints for make dev
 docs/architecture.md      Components, the call's sequence, and where each rule is enforced
 docs/workshop-guide.md    Timed path from a fresh copy to a working conversation
 .github/workflows/ci.yml  CI for this blueprint's own repository

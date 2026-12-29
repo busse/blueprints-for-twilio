@@ -77,7 +77,9 @@ The tradeoff is setup and cold starts. Every firm needs its own memory store and
 
 Agent Connect 2.8.0 added a multi-tenant `TACServer`. It serves several Twilio accounts from one server, finds each request's tenant from its Account SID, and checks the signature with that account's auth token. `createTACInstanceCache` builds one instance per account and evicts the idle ones.
 
-This blueprint solves a different case. Its firms share one Twilio account, so the Account SID can't tell them apart, and the called number does. It also runs on Workers, where `TACServer` doesn't, and it keeps each firm's database rows apart, which the SDK leaves to you.
+Twilio recommends subaccounts when a software vendor has to keep customers' data apart. Its [memory stores page](https://www.twilio.com/docs/conversations/memory/memory-stores), read December 29, 2026, names "Multi-tenant ISV scenarios where customer data must be isolated by customer" and says "Twilio recommends using subaccounts for this use case". For multi-tenancy, the same page also says to "create one store per client so their customer data stays isolated".
+
+This blueprint is for businesses that share one Twilio account, with one memory store each. The Account SID can't tell them apart, so the called number does. It also runs on Workers, where `TACServer` doesn't, and it keeps each firm's database rows apart, which the SDK leaves to you.
 
 | Your firms | Start with |
 |---|---|
@@ -112,7 +114,7 @@ The tradeoff is that the assistant can only ever act for one firm and one sender
 
 The isolation rests on Supabase Auth: the agent signs in, gets a JWT, and the policies read `auth.uid()` from it through PostgREST. A plain Postgres service in CI has neither, so a test there would have to fake the JWT claims with `set_config`, and would prove something a little different from what the Worker does. With the Supabase CLI, the tests sign in exactly as the Worker does and go through the same API.
 
-The blueprint's stack has its own project id and its own ports, 54470 to 54479, so it runs next to any other local stack. The tradeoff is weight. The stack needs Docker, its first start pulls several images, and every later start takes about 20 seconds. CI pins the same Supabase CLI version as Visitline's CI.
+The blueprint's stack has its own project id and its own ports, 54470 to 54479, so it runs next to any other local stack. The tradeoff is weight. In CI the stack needs Docker, its first start pulls several images, and every later start takes about 20 seconds. On a Mac with Apple silicon, `make db-start-direct` runs the same three parts without Docker. CI pins the same Supabase CLI version as Visitline's CI.
 
 ### The fake memory service follows the SDK's own requests
 

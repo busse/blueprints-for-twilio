@@ -1,34 +1,16 @@
 // Shared by the tests and scripts/conversation.ts: the local stack's address
-// and service role key, read from the Supabase CLI, a way to put the
-// fictional business somewhere it's daytime or night now, and a webhook
-// signer that plays Twilio's side with node:crypto, independently of the
-// Worker's own check.
+// and service role key, a way to put the fictional business somewhere it's
+// daytime or night now, and a webhook signer that plays Twilio's side with
+// node:crypto, independently of the Worker's own check.
 
-import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { FAKE_ACCOUNT_SID, BUSINESS_NUMBER, PUBLIC_HOST, SIGNING_KEY_ID, SIGNING_SECRET } from "../fakes/values";
+import type { LocalStack } from "../scripts/local";
 import { createDatabase, type Database } from "../src/database";
 import { localDateTime } from "../src/local-time";
 
-export const blueprintRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-export type LocalStack = { apiUrl: string; serviceRoleKey: string; anonKey: string };
-
-/** The blueprint's own stack (ports 54480-54489). Throws with the fix when it isn't running. */
-export const localStack = (): LocalStack => {
-  let status: Record<string, string>;
-  try {
-    status = JSON.parse(execFileSync("supabase", ["status", "-o", "json"], { cwd: blueprintRoot, stdio: ["ignore", "pipe", "ignore"] }).toString()) as Record<string, string>;
-  } catch {
-    throw new Error("The local Supabase stack isn't running. Run make db-start, then try again.");
-  }
-  const apiUrl = status["API_URL"] ?? "";
-  if (!apiUrl.endsWith(":54481")) throw new Error(`Expected this blueprint's stack on port 54481, found ${apiUrl}.`);
-  return { apiUrl, serviceRoleKey: status["SERVICE_ROLE_KEY"] ?? "", anonKey: status["ANON_KEY"] ?? "" };
-};
+export { blueprintRoot, localStack, type LocalStack } from "../scripts/local";
 
 export const serviceDatabase = (stack: LocalStack): Database => createDatabase({ url: stack.apiUrl, serviceRoleKey: stack.serviceRoleKey });
 

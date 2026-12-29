@@ -46,10 +46,10 @@ Read the loop clockwise from the top. Only step 4 is a person, and nothing a per
 
 ## Set it up
 
-You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Line Tools), Docker, and the Supabase CLI. You don't need a Twilio account: you play the policyholder, Conversation Intelligence, and the supervisor with `make` targets. The blueprint's workshop guide times the path at about 35 minutes.
+You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Line Tools), and either Docker with the Supabase CLI or a Mac with Apple silicon, where the database also runs without them. You don't need a Twilio account: you play the policyholder, Conversation Intelligence, and the supervisor with `make` targets. The blueprint's workshop guide times the path at about 35 minutes.
 
 1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/supervision-loop`.
-2. Run `make setup`, then `make db-start`. The stack uses ports 54500 to 54509, so it runs next to any other local stack.
+2. Run `make setup`, then `make db-start`, or `make db-start-direct` without Docker. The stack uses ports 54500 to 54509, so it runs next to any other local stack.
 3. Run `make dev` and leave it running.
 4. In a second terminal, run `make conversation`, `make operator-results`, `make flags`, and `make rule`.
 5. Run `make conversation` again, and compare the open times.

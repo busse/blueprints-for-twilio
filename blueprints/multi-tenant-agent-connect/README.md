@@ -6,13 +6,13 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/multi-tenant-agent-connect` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-multi-tenant-agent-connect` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
-This is version 0.1.1. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+This is version 0.2.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
 
 Juniper Row Dental and Ashgrove Animal Clinic are fictional businesses. All data in this repo is synthetic. The code was cut from Visitline, the working demo, which serves four fictional claims inspection firms from one deployment.
 
 ## Know before you use it
 
-- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](WRITEUP.md) compares them.
+- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. [Twilio recommends subaccounts](https://www.twilio.com/docs/conversations/memory/memory-stores) when a software vendor has to keep customers' data apart. This blueprint is for businesses that share one Twilio account, with one memory store each, or for running on Workers. [The write-up](WRITEUP.md) compares them.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
 
@@ -88,14 +88,15 @@ Pattern blueprint. It extends the [Twilio Agent Connect on Cloudflare Workers](.
 
 ## What it runs on
 
-Cloudflare Workers, Supabase (Postgres and Supabase Auth), and the `twilio-agent-connect` 2.8.0 SDK, used as published with no local patches. The local path runs the Worker with `wrangler dev` and a local Supabase stack in Docker. The stack has its own project id, `multi-tenant-agent-connect`, and its own ports, 54470 to 54479, so it runs next to any other local stack without touching it. To deploy it, follow "Deploy it" in [WRITEUP.md](WRITEUP.md#deploy-it).
+Cloudflare Workers, Supabase (Postgres and Supabase Auth), and the `twilio-agent-connect` 2.8.0 SDK, used as published with no local patches. The local path runs the Worker with `wrangler dev` and a local Supabase stack, in Docker or, on a Mac with Apple silicon, without it. The Docker stack has its own project id, `multi-tenant-agent-connect`, and its own ports, 54470 to 54479, so it runs next to any other local stack without touching it. To deploy it, follow "Deploy it" in [WRITEUP.md](WRITEUP.md#deploy-it).
 
 ## Prerequisites
 
 - [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
-- [Docker](https://docs.docker.com/get-docker/), running. `make setup` only warns when it's missing, and `make db-start` fails without it.
-- The [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
+- For the database, one of these:
+  - [Docker](https://docs.docker.com/get-docker/), running, and the [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later. `make setup` only warns when one is missing, and `make db-start` fails without it.
+  - A Mac with Apple silicon, and `make db-start-direct` wherever this page says `make db-start`
 
 The local path needs no Twilio account, no Cloudflare account, and no model key.
 
@@ -107,6 +108,7 @@ Run these in this directory, whether it's a copy or the repo's `blueprints/multi
 make help            # List every target in workflow order
 make setup           # Check prerequisites and install dependencies
 make db-start        # Start this blueprint's own Supabase stack, with the schema and seed
+                     # Without Docker, on a Mac with Apple silicon: make db-start-direct
 make dev             # Terminal 1: the fake-backed Worker on port 8791
 make conversation    # Terminal 2: text both firms as the same client, then try a hostile prompt
 make check           # Type check, then every test, the claim test included
@@ -119,7 +121,9 @@ The [workshop guide](docs/workshop-guide.md) walks through each step with a time
 
 1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/multi-tenant-agent-connect`. If you already have a copy, change to its directory.
 2. Run `make setup`.
-3. Start Docker, then run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
+3. Start the database. Every other target works the same with either one.
+   - With Docker running, run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
+   - On a Mac with Apple silicon and no Docker, run `make db-start-direct`. The first start downloads Postgres, PostgREST, and Supabase Auth, about 160 MB in all, and refuses a file whose hash differs from the one in `scripts/direct-database.ts`. It keeps everything in `.direct-database/`, which git ignores.
 4. Run `make dev` and leave it running.
 
 ## Try it
@@ -202,6 +206,8 @@ test/                     The claim test, the database test, and the routing uni
 scripts/converse.ts       Plays Twilio's side of one text against make dev
 scripts/prove-tenant-memory.ts  Proves the two firms' memory stores apart on your own Twilio account (make prove-tenant-memory)
 scripts/memory-isolation-proof.ts  The proof's calls, checks, and cleanup, with the Twilio pages it follows
+scripts/direct-database.ts  Runs the database without Docker (make db-start-direct)
+scripts/local.ts          The local stack's address and keys, which scripts/stack-env.ts prints for make dev
 docs/architecture.md      Components, the message flow, and the tenant boundaries
 docs/workshop-guide.md    Timed path from a fresh copy to a working conversation
 .github/workflows/ci.yml  CI for this blueprint's own repository

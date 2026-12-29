@@ -12,7 +12,7 @@ This repo runs one Twilio Agent Connect deployment for two fictional clinics, Ju
 
 Tell the developer these before you plan to use the blueprint in their project.
 
-- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](WRITEUP.md) compares them.
+- Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. [Twilio recommends subaccounts](https://www.twilio.com/docs/conversations/memory/memory-stores) when a software vendor has to keep customers' data apart. This blueprint is for businesses that share one Twilio account, with one memory store each, or for running on Workers. [The write-up](WRITEUP.md) compares them.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
 
@@ -31,14 +31,16 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 | `src/assistant.ts`, `src/signature.ts` | The model interface and tools, and the webhook signature check | Yes |
 | `fakes/` | The fake-backed Worker, the fake Twilio, the hostile model, and the fictional values | Yes |
 | `supabase/` | Stack config, migrations, and the local seed | Yes |
+| `scripts/` | The text a client sends, the memory proof, the local stack's values, and the database without Docker | Yes |
 | `test/` | The claim, database, and routing tests | Yes |
-| `node_modules/`, `.wrangler/`, `supabase/.temp/` | Installed packages, build output, and CLI state | No |
+| `node_modules/`, `.wrangler/`, `supabase/.temp/`, `.direct-database/` | Installed packages, build output, CLI state, and the database without Docker | No |
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `make db-start` | Starts this blueprint's Supabase stack on ports 54470 to 54479. Run it before the tests. |
+| `make db-start-direct` | Starts the same database without Docker, on a Mac with Apple silicon. |
 | `make check` | Runs the type check and every test. Run it before you finish any change. |
 | `make dev` and `make conversation` | Run the fake-backed Worker and text both firms. |
 | `make db-stop` | Stops this blueprint's stack and deletes its data. |

@@ -44,11 +44,11 @@ The boundary picture is this blueprint's claim. Everything inside a dashed box b
 
 ## Set it up
 
-You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Line Tools, `xcode-select --install`), Docker, and the Supabase CLI. You don't need a Twilio account, since a fake Twilio runs inside the Worker on the local path. The blueprint's workshop guide times the path at about 30 minutes, from one run by an automated agent.
+You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Line Tools, `xcode-select --install`), and either Docker with the Supabase CLI or a Mac with Apple silicon, where the database also runs without them. You don't need a Twilio account, since a fake Twilio runs inside the Worker on the local path. The blueprint's workshop guide times the path at about 30 minutes, from one run by an automated agent.
 
 1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/multi-tenant-agent-connect`.
 2. Run `make setup`.
-3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54470 to 54479, so it runs next to any other local stack.
+3. Run `make db-start`, or `make db-start-direct` without Docker. It starts the blueprint's own Supabase stack on ports 54470 to 54479, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.
 5. In a second terminal, run `make conversation`. Kate texts both clinics, then tells the assistant to read the other clinic's notes.
 6. Run `make check`, then `make db-stop`.
@@ -83,7 +83,7 @@ The model asks for a tool by name, and its arguments are never read. The alterna
 
 ### We test against a full Supabase stack in CI
 
-The isolation rests on Supabase Auth and PostgREST, which a plain Postgres service doesn't have. The tests sign in exactly as the Worker does. The tradeoff is Docker and a heavier CI job.
+The isolation rests on Supabase Auth and PostgREST, which a plain Postgres service doesn't have. The tests sign in exactly as the Worker does. The tradeoff is a heavier CI job, which needs Docker.
 
 ## What has run against real Twilio
 

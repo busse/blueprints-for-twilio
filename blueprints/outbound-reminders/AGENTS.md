@@ -32,14 +32,16 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 | `src/agent-connect.ts`, `src/signature.ts`, `src/call-token.ts`, `src/node-style-socket.ts`, `src/ws-module-replacement.ts` | Carried from the platform blueprint | Yes |
 | `fakes/` | The fake-backed Worker, the fake Twilio, and the fictional values | Yes |
 | `supabase/` | Stack config, the migration, and the local seed | Yes |
+| `scripts/` | The reminder call played against `make dev`, the local stack's values, and the database without Docker | Yes |
 | `test/` | The claim, call, and unit tests | Yes |
-| `node_modules/`, `.wrangler/`, `supabase/.temp/` | Installed packages, build output, and CLI state | No |
+| `node_modules/`, `.wrangler/`, `supabase/.temp/`, `.direct-database/` | Installed packages, build output, CLI state, and the database without Docker | No |
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `make db-start` | Starts this blueprint's Supabase stack on ports 54480 to 54489. Run it before the tests. |
+| `make db-start-direct` | Starts the same database without Docker, on a Mac with Apple silicon. |
 | `make check` | Runs the type check and every test. Run it before you finish any change. |
 | `make dev` and `make conversation` | Run the fake-backed Worker and play one reminder call. |
 | `make db-stop` | Stops this blueprint's stack and deletes its data. |

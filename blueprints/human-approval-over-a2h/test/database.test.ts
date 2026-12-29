@@ -169,7 +169,9 @@ describe("the database's own rules", () => {
     const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
     // Twelve hours long, so it always breaks the opening hours, whatever time the test runs.
     const soon = inMinutes(30);
-    const filed = await assistant.client.rpc("proposal_create", { p_visit: LOCAL.visit, p_starts: soon, p_ends: inMinutes(30 + 12 * 60), p_recommendation: "approve", p_evidence: {} });
+    // Counted from the start, because reading the clock again could make it a millisecond too long.
+    const end = new Date(Date.parse(soon) + 12 * 3_600_000).toISOString();
+    const filed = await assistant.client.rpc("proposal_create", { p_visit: LOCAL.visit, p_starts: soon, p_ends: end, p_recommendation: "approve", p_evidence: {} });
     expect(filed.error).toBeNull();
     const { data } = await service.from("proposals").select("expires_at").eq("id", filed.data as string).single();
     expect(Date.parse(data?.expires_at as string)).toBe(Date.parse(soon));

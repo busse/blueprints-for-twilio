@@ -114,7 +114,7 @@ The Worker answers 200 as soon as the signature checks out, and reads and record
 
 ### We test against a full Supabase stack
 
-The claim rests on Supabase Auth and row-level security: the agent and the supervisor sign in, and the policies read `auth.uid()` from their tokens. The tests sign in exactly as the Worker and the scripts do. The blueprint's stack has its own project id and ports 54500 to 54509, so it runs next to any other local stack. The tradeoff is Docker and a heavier CI job.
+The claim rests on Supabase Auth and row-level security: the agent and the supervisor sign in, and the policies read `auth.uid()` from their tokens. The tests sign in exactly as the Worker and the scripts do. The blueprint's stack has its own project id and ports 54500 to 54509, so it runs next to any other local stack. The tradeoff is a heavier CI job, which needs Docker. On your own machine, a Mac with Apple silicon can run the same database without it.
 
 ## What's assumed about Twilio's payload
 

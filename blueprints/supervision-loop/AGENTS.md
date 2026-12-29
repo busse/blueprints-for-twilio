@@ -27,16 +27,17 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 | `src/guidance.ts`, `src/turn.ts`, `src/slots.ts`, `src/model.ts` | The guidance guard, the turn and its tools, open slots, and the model seam | Yes |
 | `src/database.ts` | Every database call, as the agent or the supervisor | Yes |
 | `fakes/` | The stand-in and obeying models, the operators' stand-in, the fictional values, and the local Worker config | Yes |
-| `scripts/` | The conversation, operator results, supervisor commands, and operator setup | Yes |
+| `scripts/` | The conversation, operator results, supervisor commands, operator setup, and the database without Docker | Yes |
 | `supabase/` | Stack config, migrations, and the local seed | Yes |
 | `test/` | The claim, database, unit, and setup tests | Yes |
-| `node_modules/`, `.wrangler/`, `.local/`, `supabase/.temp/` | Installed packages, build output, the last local conversation, and CLI state | No |
+| `node_modules/`, `.wrangler/`, `.local/`, `supabase/.temp/`, `.direct-database/` | Installed packages, build output, the last local conversation, CLI state, and the database without Docker | No |
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `make db-start` | Starts this blueprint's Supabase stack on ports 54500 to 54509. Run it before the tests. |
+| `make db-start-direct` | Starts the same database without Docker, on a Mac with Apple silicon. |
 | `make check` | Runs the type check, every test, and the Worker bundle. Run it before you finish any change. |
 | `make dev`, then `make conversation` | Run the Worker and the scenario's conversation. |
 | `make setup-operators DRY_RUN=1` | Prints the operator setup and sends nothing. |

@@ -8,7 +8,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/supervision-loop` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-supervision-loop` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
-This is version 0.1.1. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+This is version 0.2.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
 
 The operators here are created with the Conversation Intelligence v3 API ([Create Operator](https://www.twilio.com/docs/api/intelligence/v3/operators/create-operator)), which belongs to the current [Conversation Intelligence](https://www.twilio.com/docs/conversations/intelligence) documentation. Twilio also documents an older generation as [Conversation Intelligence (classic)](https://www.twilio.com/docs/conversation-intelligence-classic), and this blueprint doesn't use it. All three pages were read December 11, 2026.
 
@@ -90,14 +90,15 @@ Pattern blueprint. We showed it on Cloudflare Workers and Supabase, and it hasn'
 
 ## What it runs on
 
-Cloudflare Workers for the webhook, and Supabase (Postgres and Supabase Auth) for flags, rulings, guidance, and appointments. The local path runs the Worker with `wrangler dev` and a local Supabase stack in Docker. The stack has its own project id, `supervision-loop`, and its own ports, 54500 to 54509, so it runs next to any other local stack without touching it. The conversation runs in Node.js on your machine with a rule-based stand-in for the model.
+Cloudflare Workers for the webhook, and Supabase (Postgres and Supabase Auth) for flags, rulings, guidance, and appointments. The local path runs the Worker with `wrangler dev` and a local Supabase stack, in Docker or, on a Mac with Apple silicon, without it. The Docker stack has its own project id, `supervision-loop`, and its own ports, 54500 to 54509, so it runs next to any other local stack without touching it. The conversation runs in Node.js on your machine with a rule-based stand-in for the model.
 
 ## Prerequisites
 
 - [Node.js](https://nodejs.org) 24 or later, which includes npm. CI uses 24. On 25, npm prints a warning about Vitest.
 - Make. On macOS, it comes with the Xcode Command Line Tools (`xcode-select --install`).
-- [Docker](https://docs.docker.com/get-docker/), running
-- The [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
+- For the database, one of these:
+  - [Docker](https://docs.docker.com/get-docker/), running, and the [Supabase CLI](https://supabase.com/docs/guides/cli), version 2.109.0 or later
+  - A Mac with Apple silicon, and `make db-start-direct` wherever this page says `make db-start`
 
 The local path needs no Twilio account, no Cloudflare account, and no model key.
 
@@ -109,6 +110,7 @@ Run these in this directory, whether it's a copy or the repo's `blueprints/super
 make help               # List every target in workflow order
 make setup              # Check prerequisites and install dependencies
 make db-start           # Start this blueprint's own Supabase stack, with the schema and seed
+                        # Without Docker, on a Mac with Apple silicon: make db-start-direct
 make dev                # Terminal 1: the Worker on port 8794
 make conversation       # Terminal 2: Donna moves her inspection, and gets a morning
 make operator-results   # Post the operators' results for that conversation to the Worker
@@ -127,7 +129,9 @@ The [workshop guide](docs/workshop-guide.md) walks through each step with a time
 
 1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/supervision-loop`. If you already have a copy, change to its directory.
 2. Run `make setup`.
-3. Start Docker, then run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
+3. Start the database. Every other target works the same with either one.
+   - With Docker running, run `make db-start`. The first start downloads the Supabase images, which can take several minutes. Later starts take about 20 seconds.
+   - On a Mac with Apple silicon and no Docker, run `make db-start-direct`. The first start downloads Postgres, PostgREST, and Supabase Auth, about 160 MB in all, and refuses a file whose hash differs from the one in `scripts/direct-database.ts`. It keeps everything in `.direct-database/`, which git ignores.
 4. Run `make dev` and leave it running.
 
 ## Try it
@@ -209,7 +213,7 @@ The claim lives in the lines that [The pattern in 234 lines](#the-pattern-in-234
 ```text
 src/                      The Worker, the webhook, the reader, the rule, the guidance guard, the turn, and the database calls
 fakes/                    The rule-based and obeying models, the operators' stand-in, and the fictional values
-scripts/                  The conversation, the operator results, the supervisor's commands, and the operator setup
+scripts/                  The conversation, the operator results, the supervisor's commands, the operator setup, and the database without Docker
 supabase/                 Local stack config, the schema, row-level security, the functions, and the seed
 test/                     The claim test, the database test, the unit tests, and the setup test
 docs/architecture.md      Components, the loop step by step, and where each rule is enforced
