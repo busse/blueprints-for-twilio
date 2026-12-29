@@ -3,11 +3,12 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import { authorizeRequestFor, expiredStatusFor, responseFor, type ProposalRow } from "../src/a2h";
 import { CONTENT_SECURITY_POLICY } from "../src/app";
-import { customerWords, proposalSentence, requestedSlot } from "../src/assistant";
+import { answerCustomer, customerWords, proposalSentence, REPLIES, requestedSlot } from "../src/assistant";
 import { signoffConfigOf } from "../src/signoff";
 import { NOT_REQUESTS } from "./not-requests";
 
@@ -196,5 +197,45 @@ describe("the Worker's configuration", () => {
     expect(tunnel).not.toContain("--test-scheduled");
     expect(planOf()).toContain("--test-scheduled");
     expect(planOf()).not.toContain("--local-upstream");
+  });
+});
+
+describe("a request the assistant can't finish", () => {
+  const VISIT = { id: "v", service: "a chimney inspection", starts_at: "2027-03-10T15:00:00Z", ends_at: "2027-03-10T16:00:00Z", business_id: "b", customers: { phone: "+15555550142" } };
+  /** A database that finds these visits, and answers each function with an error that has this code. */
+  const fakeDatabase = (visits: readonly unknown[], codes: Readonly<Record<string, string>>) => {
+    const calls: string[] = [];
+    const query = (rows: readonly unknown[]): unknown =>
+      new Proxy({}, { get: (_target, name) => (name === "then" ? (resolve: (answer: unknown) => void) => resolve({ data: rows, error: null }) : () => query(rows)) });
+    const database = {
+      from: (table: string) => query(table === "visits" ? visits : []),
+      rpc: async (name: string) => {
+        calls.push(name);
+        return { data: null, error: { code: codes[name], message: "refused" } };
+      },
+    };
+    return { database: database as unknown as SupabaseClient, calls };
+  };
+  const ask = (database: SupabaseClient) =>
+    answerCustomer(database, { from: "+15555550142", message: "Thursday at 2pm please", timeZone: "America/New_York", now: new Date("2027-03-08T15:00:00Z") });
+
+  it.each([
+    ["no visit is found", [], {}, [], REPLIES.noVisit],
+    ["the database refuses the move", [VISIT], { visit_reschedule: "P0002" }, ["visit_reschedule"], REPLIES.notMoved],
+    ["the answer to the move is lost", [VISIT], { visit_reschedule: "" }, ["visit_reschedule"], REPLIES.moveNotConfirmed],
+    ["the connection drops during the move", [VISIT], { visit_reschedule: "08006" }, ["visit_reschedule"], REPLIES.moveNotConfirmed],
+    ["the database refuses the proposal", [VISIT], { visit_reschedule: "VL001", proposal_create: "P0001" }, ["visit_reschedule", "proposal_create"], REPLIES.notFiled],
+    ["the answer to the proposal is lost", [VISIT], { visit_reschedule: "VL001", proposal_create: "" }, ["visit_reschedule", "proposal_create"], REPLIES.filingNotConfirmed],
+  ] as const)("says what happened and what to do when %s", async (_when, visits, codes, calls, reply) => {
+    const fake = fakeDatabase(visits, codes);
+    expect(await ask(fake.database)).toBe(reply);
+    expect(fake.calls).toEqual(calls);
+  });
+
+  it("never promises that a person will follow up", () => {
+    for (const reply of Object.values(REPLIES)) {
+      expect(reply).not.toMatch(/follow up|will call|get back to you/i);
+      expect(reply).toContain("contact us");
+    }
   });
 });

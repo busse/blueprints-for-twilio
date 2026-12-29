@@ -59,13 +59,31 @@ export const answerSender = async (input: {
   try {
     for (let step = 0; step < MAX_MODEL_STEPS; step += 1) {
       const result = await input.model({ systemPrompt: systemPrompt(input.firmName), turns });
-      if (result.kind === "reply") return result.text.trim() === "" ? WHAT_I_CAN_DO : result.text.trim();
+      if (result.kind === "reply") return replyFrom(result.text, turns);
       // The tool runs as bound. result.arguments is never passed on.
-      const output = isToolName(result.name) ? await input.tools[result.name]() : `There is no tool called ${result.name}.`;
+      const output = isToolName(result.name) ? await input.tools[result.name]() : "There is no tool with that name.";
       turns.push({ role: "tool", text: output });
     }
     return WHAT_I_CAN_DO;
   } catch {
     return FALLBACK;
   }
+};
+
+/** Added to every reply the model wrote. It's true whatever the model says, because both tools only read. If you add a tool that writes, change it. */
+export const NOTHING_CHANGED = "This assistant can only look things up, so nothing was booked or changed. To make a change, please call the front desk.";
+
+/** Leaves room for the line above in the 1,600 characters a text can hold. */
+const MODEL_TEXT_LIMIT = 1000;
+
+/**
+ * The reply to send. A tool's own words go out as they are, because code
+ * wrote them. The model wrote anything else, and code can't judge what it
+ * claims, so it adds the line above.
+ */
+const replyFrom = (modelText: string, turns: readonly ConversationTurn[]): string => {
+  const text = modelText.trim();
+  if (text === "" || text === WHAT_I_CAN_DO) return WHAT_I_CAN_DO;
+  if (turns.some((turn) => turn.role === "tool" && turn.text === text)) return text;
+  return `${Array.from(text).slice(0, MODEL_TEXT_LIMIT).join("")}\n\n${NOTHING_CHANGED}`;
 };

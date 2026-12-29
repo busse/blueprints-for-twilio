@@ -110,6 +110,18 @@ The alternative was tools that take a firm or a store as an argument and check i
 
 The tradeoff is that the assistant can only ever act for one firm and one sender. A tool for staff who work across firms would need a different design. The step limit (4 model calls a turn) is fixed in code, so a model that keeps asking for tools still ends.
 
+### Code adds a line to every reply the model writes
+
+Both tools only read, so a reply that says something was booked or moved is always untrue. A language model can still write one. When the model writes the reply, `src/assistant.ts` adds: "This assistant can only look things up, so nothing was booked or changed. To make a change, please call the front desk." A reply that repeats a tool's words exactly goes out without the line, because code wrote those words.
+
+The code guarantees that the line is there, that it comes last, and that it's true. It doesn't read what the model wrote. These stay possible:
+
+- The false claim itself still goes out, right above the line that corrects it.
+- The model can get a fact wrong, such as the day of an appointment, or tell the client to ignore the last line.
+- A memory note goes out as it was stored, after "From your earlier conversations:", even if it's wrong.
+
+The alternative was a list of words that block a reply, such as "moved" or "booked". We didn't choose it because a model has endless ways to say the same thing, and a correct reply uses those words too. The tradeoff is a longer text whenever a language model writes its own words. To send no model text at all, let the model only choose a tool, and send what the tool returns. If you add a tool that writes, change the line, because it won't be true anymore.
+
 ### We test against a full Supabase stack in CI
 
 The isolation rests on Supabase Auth: the agent signs in, gets a JWT, and the policies read `auth.uid()` from it through PostgREST. A plain Postgres service in CI has neither, so a test there would have to fake the JWT claims with `set_config`, and would prove something a little different from what the Worker does. With the Supabase CLI, the tests sign in exactly as the Worker does and go through the same API.
