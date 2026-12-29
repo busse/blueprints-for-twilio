@@ -13,7 +13,7 @@ export const GET: APIRoute = async () => {
   const others = (await allPages()).filter(({ id }) => !id.startsWith("blueprints/"));
   const text = `# ${siteName}
 
-> Six open-source reference projects for developers who build voice and text agents with Twilio Agent Connect, and Visitline, a working demo that puts all six patterns together. By the ${studioName}, led by ${leadName}. MIT license.
+> Six open-source reference projects for developers who build voice and text agents with Twilio Agent Connect, and Visitline, the working demo they were cut from. By the ${studioName}, led by ${leadName}. MIT license.
 
 ${independenceNotice} Twilio didn't publish or review it.
 

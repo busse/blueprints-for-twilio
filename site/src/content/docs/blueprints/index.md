@@ -29,7 +29,7 @@ New blueprints start from a template in the repository, `blueprints/template/`. 
 
 It answers where your agent runs. Twilio's [Agent Connect documentation](https://www.twilio.com/docs/conversations/agent-connect/overview) (read December 29, 2026) has packages for AWS Bedrock, Microsoft Foundry, and Google Cloud, and an adapter for OpenAI. This blueprint adds one more place to run it, for teams who build on Cloudflare.
 
-The same page says that Agent Connect keeps track of open conversations in one server's memory. With several servers, a message can reach a different one from the one that holds the conversation, so Twilio recommends a shared store or routing by conversation. On Workers, this blueprint gives each call its own Durable Object, where the call's voice webhooks and its live connection meet. It covers calls only. Texts have no history yet, and nothing has been deployed to Cloudflare.
+The same page says that Agent Connect keeps track of open conversations in one server's memory. With several servers, a message can reach a different one from the one that holds the conversation, so Twilio recommends a shared store or routing by conversation. On Workers, this blueprint gives each call its own Durable Object, where the call's voice webhooks and its live connection meet. Texts are answered one at a time, without a history yet. Nothing has been deployed to Cloudflare.
 
 | Blueprint | Release | What its test proves | State today |
 |---|---|---|---|

@@ -551,6 +551,12 @@
   border-radius: 0.5rem;
 }
 
+/* The copy button stays in view, because the prompt is there to be copied */
+
+.sl-markdown-content .expressive-code .copy button {
+  opacity: 0.85;
+}
+
 /*
  * On a narrow screen: say that a wide diagram or table scrolls, and wrap
  * code so that the copy button never covers it.
