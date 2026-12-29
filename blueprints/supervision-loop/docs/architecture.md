@@ -58,7 +58,7 @@ sequenceDiagram
 | An appointment never moves to a time that has passed | `appointment_reschedule`, whoever calls it | `test/database.test.ts` |
 | A refused pick books nothing else in that turn, and the model doesn't write the reply | The executor and the turn in `src/turn.ts` | `test/refused-picks.test.ts`, `test/database.test.ts` |
 | A time listed in a turn is booked in that turn only when the policyholder was shown it before, or their message names its day and clock time in a plain way to ask that code knows | The executor in `src/turn.ts`, with `src/requested-time.ts` | `test/refused-picks.test.ts`, `test/requested-time.test.ts`, `test/database.test.ts` |
-| A shown time isn't booked when the message says no, or plainly names another number, day, or time | The executor in `src/turn.ts`, with `src/requested-time.ts` | `test/refused-picks.test.ts`, `test/requested-time.test.ts` |
+| A shown time is booked only when the whole message is a plain choice of it, or a plain request for it | The executor in `src/turn.ts`, with `src/requested-time.ts` | `test/refused-picks.test.ts`, `test/requested-time.test.ts` |
 | The assistant books only with two hours' notice | The open-slot search in `src/slots.ts`, and before every reschedule in `src/turn.ts` | `test/database.test.ts` |
 | Only supervisors rule, publish, and withdraw | `require_role` in each function | `test/database.test.ts` |
 | Only a firm's own supervisor sees its flags and guidance on the pages | The read policies, with the supervisor's own token, and `src/session.ts` | `test/pages.test.ts` |

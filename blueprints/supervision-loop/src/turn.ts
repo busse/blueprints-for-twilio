@@ -26,15 +26,15 @@
 //    policyholder was shown it before, or their message names its day and clock
 //    time in words code knows (src/requested-time.ts). Otherwise they get the
 //    list and pick. When a message names the time, rule 8 doesn't apply.
-// 10. A shown time isn't booked when the whole message says no. When it says no
-//    and something else, or plainly names another number, day, or time, they
-//    get the list and pick. The second time in a row, the reply asks for only
-//    the number and says who to contact. In any other message the model's
-//    choice stands.
+// 10. A shown time is booked only when the whole message is a plain choice of
+//    it, or asks for its day and clock time. The model's pick isn't enough. In
+//    any other message, they get the list and pick. The second time in a row,
+//    the reply asks for only the number and says who to contact. When the
+//    whole message says no, the reply says what's still booked.
 
 import { guidancePromptLines, slotGuardFor, type GuidanceSnapshot, type Slot, type SlotGuard } from "./guidance";
 import type { ConversationMessage, LanguageModel, ToolCall, ToolDefinition, ToolResult } from "./model";
-import { asksForTime, refusesPick } from "./requested-time";
+import { asksForTime, choosesPlainly, saysNo } from "./requested-time";
 import { formatWhen, LEAD_TIME_MS } from "./slots";
 
 export type ConversationContext = {
@@ -221,17 +221,17 @@ export const executeToolCall = async (call: ToolCall, state: ExecutorState, inpu
     return { kind: "pick_refused", slot: unavailable };
   };
   if (!slot) return refusePick("unknown_slot");
-  if (listed && !asksForTime(input.message, listed.startsAt, context.appointment.startsAt, context.firm.timeZone, now)) {
+  const asksForIt = asksForTime(input.message, slot.startsAt, context.appointment.startsAt, context.firm.timeZone, now);
+  if (listed && !asksForIt) {
     const sameStart = (candidate: OfferedSlot) => Date.parse(candidate.startsAt) === Date.parse(listed.startsAt);
     if (offered && !sameStart(offered)) return refusePick("slot_number_reused", null);
     if (!state.offered.some(sameStart)) return refusePick("slot_not_shown", null);
   }
-  const refusal = refusesPick(input.message, slot.startsAt, state.offered, context.firm.timeZone, now);
-  if (refusal === "unsure") return refusePick("choice_unclear", null);
-  if (refusal === "no") {
+  if (saysNo(input.message)) {
     state.flags.push("policyholder_said_no");
     return { kind: "declined" };
   }
+  if (!asksForIt && !choosesPlainly(input.message, slot.startsAt, state.offered, context.appointment.startsAt, context.firm.timeZone, now)) return refusePick("choice_unclear", null);
   if (Date.parse(slot.startsAt) < now.getTime() + LEAD_TIME_MS) return refusePick("slot_too_soon");
   if (!state.guard.fits(slot)) return refusePick("guidance_refused");
   const written = await port.reschedule(context, { startsAt: slot.startsAt, endsAt: slot.endsAt });

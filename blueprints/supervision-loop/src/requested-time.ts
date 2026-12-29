@@ -18,15 +18,16 @@
 // 4. A weekday and a clock time aren't also the current visit's. "Tuesday at
 //    9am" may then mean the visit that's booked.
 //
-// refusesPick: is there a reason not to book this shown time?
+// choosesPlainly: is the whole message a plain choice of this shown time? The
+// turn needs a yes before it books a time from the list at once. The message
+// must be one of the few forms below, and everything in it must point to
+// this time and no other. A word nobody listed means it isn't plain.
 //
-// - "no": the whole message says no.
-// - "unsure": it says no and something else, or it plainly names another
-//   number, day, or time.
+// saysNo: does the whole message only say no?
 //
-// When code isn't sure, the person gets the open times and picks. An extra
-// message costs little, and a wrong booking doesn't. So make a rule here
-// stricter before you add an exception to it.
+// When code isn't sure, the person is asked. An extra message costs little,
+// and a wrong booking doesn't. So make a rule here stricter before you add an
+// exception to it.
 
 import { localDateTime } from "./slots";
 
@@ -54,13 +55,16 @@ const REQUESTS = [
   ),
 ];
 
-/** Words that can surround a choice from a list. When the message has only these, a number, day, or time in it is taken as the choice. */
-const CHOICE_WORDS = new Set([
-  "hi", "hello", "hey", "please", "thanks", "thank", "ok", "okay", "yes", "yeah", "sure", "great", "perfect", "good", "um", "uh", "so", "oh",
-  "can", "could", "would", "will", "you", "we", "i", "i'd", "i'll", "me", "let's", "lets", "like", "want", "need", "do", "take", "make", "get", "go", "pick", "choose",
-  "move", "reschedule", "change", "switch", "book", "schedule", "put", "it", "my", "our", "the", "this", "that", "that's", "a", "inspection", "appointment", "visit",
-  "to", "on", "at", "for", "in", "with", "is", "be", "work", "works", "fine", "sounds", "then", "actually", "instead", "one", "option", "number", "slot", "time",
-]);
+const PLACE = "(?:one|option|slot|choice)";
+const NAMED = "(?:#|morning|afternoon)";
+
+/** The plain ways to choose from a list. "#" stands for a day or a clock time. */
+const CHOICE = new RegExp(
+  "^(?:(?:(?:can|could) (?:i|we) (?:do|get|have|take)|i'd like|i would like|we'd like|i want|we want|i'll take|we'll take|i'll go with|let's do|lets do|let's go with|lets go with|book|take|go with) )?(?:the )?" +
+    `(?:(?:(?:option|number|slot) )?(?:[1-9]|one)|(?:first|second|third|last) ${PLACE}(?: (?:on )?${NAMED})?|(?:${PLACE} )?(?:on )?${NAMED}(?: (?:in the |on )?${NAMED})*(?: ${PLACE})?)` +
+    "(?: (?:works|will work|is|is fine|sounds|then|for me|for us))*$",
+);
+const ASKS_POLITELY = /^(?:can|could) (?:i|we) /;
 
 /** Phrases that turn down every time, or ask to leave the visit alone. */
 const NO_PHRASE = new RegExp(
@@ -113,11 +117,10 @@ export type Reading = {
   daysAhead: number[];
   partsOfDay: ("morning" | "afternoon")[];
   numbers: number[];
-  otherWords: string[];
 };
 
 export const readTimes = (message: string): Reading => {
-  const reading: Reading = { text: "", dates: [], clocks: [], weekdays: [], daysAhead: [], partsOfDay: [], numbers: [], otherWords: [] };
+  const reading: Reading = { text: "", dates: [], clocks: [], weekdays: [], daysAhead: [], partsOfDay: [], numbers: [] };
   const withoutTimes = normalize(message)
     .replace(MONTH_DAY, (_match, month: string, day: string) => {
       reading.dates.push({ month: MONTHS.indexOf(month) + 1, day: Number(day) });
@@ -139,7 +142,6 @@ export const readTimes = (message: string): Reading => {
         else if (/^\d{1,2}$/.test(word)) reading.numbers.push(Number(word));
         else if (word === "last") reading.numbers.push(LAST);
         else if (POSITIONS.includes(word)) reading.numbers.push(POSITIONS.indexOf(word) + 1);
-        else reading.otherWords.push(word);
         return word;
       }
       return "#";
@@ -192,25 +194,33 @@ export const asksForTime = (message: string, startsAt: string, currentStartsAt: 
   return !(current.isoWeekday === slot.isoWeekday && current.hour === slot.hour && current.minute === slot.minute);
 };
 
-/** Why the message is no reason to book this shown time, or null. The shown times are in the order of their numbers. */
-export const refusesPick = (message: string, startsAt: string, shown: readonly { startsAt: string }[], timeZone: string, now: Date): "no" | "unsure" | null => {
+/** Whether the whole message only says no: "None of those work for me", "Never mind". */
+export const saysNo = (message: string): boolean => {
   const words = normalize(message);
-  const aroundNo = words.replace(NO_PHRASE, " ").split(" ").filter(Boolean);
-  const saysNo = words.search(NO_PHRASE) !== -1;
-  if ((saysNo || aroundNo.some((word) => ["no", "nope", "nah", "none", "neither"].includes(word))) && aroundNo.every((word) => AROUND_A_NO.has(word))) return "no";
-  if (saysNo) return "unsure";
+  const around = words.replace(NO_PHRASE, " ").split(" ").filter(Boolean);
+  return (words.search(NO_PHRASE) !== -1 || around.some((word) => ["no", "nope", "nah", "none", "neither"].includes(word))) && around.every((word) => AROUND_A_NO.has(word));
+};
 
+/** What the message names, when the whole of it is one of the plain ways to choose. Otherwise null. */
+export const readPlainChoice = (message: string): Reading | null => {
   const reading = readTimes(message);
-  if (reading.numbers.length > 1 || reading.otherWords.some((word) => !CHOICE_WORDS.has(word))) return null;
-  const slot = localSlot(startsAt, timeZone, now);
-  // A number that was on the list means that time. Any other is read as an hour, as in "the 9 one".
-  const isNumber = (number: number): boolean => {
-    const named = number === LAST ? shown.at(-1) : shown[number - 1];
-    return named ? Date.parse(named.startsAt) === Date.parse(startsAt) : number % 12 === slot.hour % 12;
-  };
-  // Two of a kind, such as "Monday to Thursday", can be a range, so they aren't compared.
-  const compared = comparisons(reading, slot).filter((matches) => matches.length === 1).flat();
-  if (reading.numbers.length === 0) return compared.includes(false) ? "unsure" : null;
-  // "The first Thursday one" may not be number 1, so a day or time that fits is enough.
-  return reading.numbers.every(isNumber) || (compared.length > 0 && !compared.includes(false)) ? null : "unsure";
+  const text = reading.text.replace(FILLER, " ").replace(/\s+/g, " ").trim();
+  // "The first one?" asks. "Can we do the first one?" chooses.
+  if (!CHOICE.test(text) || (message.trimEnd().endsWith("?") && !ASKS_POLITELY.test(text))) return null;
+  return { ...reading, text };
+};
+
+/** Whether the whole message is a plain choice of this shown time. The shown times are in the order of their numbers. Pass null for the current visit when the message can't mean it. */
+export const choosesPlainly = (message: string, startsAt: string, shown: readonly { startsAt: string }[], currentStartsAt: string | null, timeZone: string, now: Date): boolean => {
+  const reading = readPlainChoice(message);
+  if (!reading) return false;
+  const isThis = (time: { startsAt: string } | undefined): boolean => time !== undefined && Date.parse(time.startsAt) === Date.parse(startsAt);
+  const matches = (time: { startsAt: string }): boolean => !comparisons(reading, localSlot(time.startsAt, timeZone, now)).flat().includes(false);
+  if (!matches({ startsAt })) return false;
+  if (reading.numbers.length > 0) return reading.numbers.every((number) => isThis(number === LAST ? shown.at(-1) : shown[number - 1]));
+  const fits = shown.filter(matches);
+  if (fits.length !== 1 || !isThis(fits[0])) return false;
+  // "Tuesday is fine" can mean the Tuesday the visit is already on. "The Tuesday one" is on the list.
+  const saysWhichList = new RegExp(`\\b${PLACE}\\b`).test(reading.text) || reading.dates.length + reading.daysAhead.length > 0;
+  return currentStartsAt === null || saysWhichList || comparisons(reading, localSlot(currentStartsAt, timeZone, now)).flat().includes(false);
 };

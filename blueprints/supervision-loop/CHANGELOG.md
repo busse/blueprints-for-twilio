@@ -17,13 +17,13 @@ This file lists the versions of this blueprint, newest first, and what each one 
 - A time listed in a turn is booked in that turn only when the policyholder was shown it before, or their message names its day and clock time, as in "Can you move it to Tuesday at 9am?" Until now, a model could list times and book one the policyholder had never seen or asked for. They were told which time was booked.
 - Code decides whether a message names a time, from a few plain ways to ask. With any other wording, the policyholder gets the open times and picks. [WRITEUP.md](WRITEUP.md#we-book-a-time-nobody-was-shown-only-when-the-message-names-it) says what stays possible.
 - A message that describes the booked inspection, such as "Can you move my inspection on Tuesday at 9am?", isn't read as asking for that time.
-- A shown time isn't booked when the whole message says no, such as "None of those work for me". When it says no and something else, or plainly names another number, day, or time, the policyholder gets the list again. If that happens twice in a row, the reply asks for only the number and says who to contact. The model could book the time anyway. In other messages the model's choice stands.
+- A shown time is booked only when the whole message is a plain choice of it, such as "2" or "The first one, please", or asks for its day and clock time. With any other message, the policyholder gets the list again. If that happens twice in a row, the reply asks for only the number and says who to contact. When the whole message says no, the reply says what's still booked. The model's pick used to be enough, so "Not the first one" could book the first time.
 - A number that isn't in the offer gets open times that were looked up again. The old offer was repeated, and could include a time that had passed.
 - Guidance is read again before every list of times, so a ruling published during a turn applies to the times that turn offers.
 - When the model calls no tool, its reply ends with the time that's booked. The model could claim a booking that didn't happen.
 - A number with no list behind it gets the time that's booked and how to move it. The reply used to ask a question that "Yes, please" didn't answer.
 - When no time fits, or the assistant can't help, the reply says that nothing has changed, when the inspection is, and to contact the firm. It used to promise that someone would follow up, but nothing told anyone. After a database error it doesn't know, it says it couldn't confirm the change. If your channel records a handoff, you can say so in the reply.
-- The sample model takes "One second" and "Hold on" as a request to wait. It used to book the second time on "One second".
+- The sample model takes "One second" and "Hold on" as a request to wait. It used to book the second time on "One second". It picks a number only from a plain choice, and lists the times again for any other message with a number in it.
 
 ## 0.3.0, December 29, 2026
 

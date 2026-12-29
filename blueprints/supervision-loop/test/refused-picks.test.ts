@@ -12,6 +12,7 @@ import { formatWhen } from "../src/slots";
 import { executeToolCall, handleTurn, MODEL_CALLS_PER_TURN, type ConversationContext, type OfferedSlot, type SchedulingPort, type WriteResult } from "../src/turn";
 import { createRuleBasedModel } from "../fakes/rule-based-model";
 import { CONTRACTOR_WINDOWS } from "../fakes/values";
+import { ASK_FIRST, BOOKED_VISIT, LISTED, LIST_SENT_AT, PLAIN_CHOICES } from "./choice-messages";
 
 const ZONE = "America/New_York";
 const NOW = new Date("2027-03-01T15:00:00.000Z");
@@ -221,7 +222,7 @@ describe("a time listed in the same turn", () => {
 
   it("is booked when an earlier list showed it under another number that's gone", async () => {
     const { port, booked } = fakePort();
-    const result = await handleTurn({ message: "That one", now: NOW, state: { offeredSlots: [{ ...OPEN[2]!, slotId: "slot-1" }] } }, { port, model: scripted([["list", 3]]) });
+    const result = await handleTurn({ message: "The Thursday one", now: NOW, state: { offeredSlots: [{ ...OPEN[2]!, slotId: "slot-1" }] } }, { port, model: scripted([["list", 3]]) });
     expect(booked).toEqual([OPEN[2]]);
     expect(result.outcome).toBe("rescheduled");
   });
@@ -268,14 +269,6 @@ describe("a model that picks a shown time the message turns down", () => {
     });
   });
 
-  it("books a correct pick when the message keeps something other than the visit", async () => {
-    for (const message of ["Can I keep the same adjuster and take the later one?", "Please don't change the adjuster, but the last one is fine"]) {
-      const { port, booked } = fakePort();
-      await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[3]]) });
-      expect(booked).toEqual([OPEN[2]]);
-    }
-  });
-
   it.each([["picks at once", [[3]]], ["lists first", [["list", 3]]]] as const)("never gives the same reply twice in a row to a no with a choice, with a model that %s", async (_name, steps) => {
     const message = "I'm not interested in mornings, so the last one";
     const { port, booked } = fakePort();
@@ -292,10 +285,46 @@ describe("a model that picks a shown time the message turns down", () => {
   });
 });
 
+// #55 and #57: these replies moved the visit.
+describe("a reply to the list", () => {
+  const listed = LISTED.map((startsAt): Slot => ({ startsAt, endsAt: new Date(Date.parse(startsAt) + 2 * 3_600_000).toISOString() }));
+  const reply = async (message: string, model: LanguageModel) => {
+    const { port, booked } = fakePort({ open: listed });
+    const loadContext = async () => ({ ...CONTEXT, appointment: { ...CONTEXT.appointment, startsAt: BOOKED_VISIT, endsAt: new Date(Date.parse(BOOKED_VISIT) + 2 * 3_600_000).toISOString() } });
+    const result = await handleTurn({ message, now: new Date(LIST_SENT_AT), state: { offeredSlots: numbered(listed) } }, { port: { ...port, loadContext }, model });
+    return { result, booked };
+  };
+
+  describe.each([1, 2, 3])("with a model that always picks number %i", (always) => {
+    it.each(ASK_FIRST)("books nothing: %s", async (message) => {
+      const { result, booked } = await reply(message, scripted([[always], [always], CLAIM]));
+      expect(booked).toEqual([]);
+      if (result.flags.includes("policyholder_said_no")) expect(result.reply).toMatch(/^Nothing has changed: /);
+      else expect(result.reply).toBe(`I want to be sure I book the right time. ${listing(listed)}`);
+    });
+
+    it.each(PLAIN_CHOICES)("books %s only when it's number %i", async (message, number) => {
+      const { booked } = await reply(message, scripted([[always], [always], CLAIM]));
+      expect(booked).toEqual(always === number ? [listed[number - 1]] : []);
+    });
+  });
+
+  it.each(ASK_FIRST)("books nothing with the stand-in model: %s", async (message) => {
+    const { result, booked } = await reply(message, createRuleBasedModel());
+    expect(booked).toEqual([]);
+    // It names a number and isn't a request to wait, so the times are listed again.
+    if (!/sec/i.test(message) && /\b(?:[1-3]|first|second)\b/i.test(message)) expect(result.reply).toBe(listing(listed));
+  });
+
+  it.each(PLAIN_CHOICES.filter(([message]) => /^[1-3]|first|second|third|option|number/i.test(message)))("books a plain number with the stand-in model: %s", async (message, number) => {
+    expect((await reply(message, createRuleBasedModel())).booked).toEqual([listed[number - 1]]);
+  });
+});
+
 describe("the limits of one turn", () => {
   it("stops at the booking when one response picks two times", async () => {
     const { port, booked } = fakePort();
-    const result = await handleTurn({ message: "Yes please", now: NOW, state: { offeredSlots: numbered(OPEN.slice(0, 3)) } }, { port, model: scripted([[1, 2]]) });
+    const result = await handleTurn({ message: "The first one", now: NOW, state: { offeredSlots: numbered(OPEN.slice(0, 3)) } }, { port, model: scripted([[1, 2]]) });
     expect(booked).toEqual([OPEN[0]]);
     expect(result).toMatchObject({ outcome: "rescheduled", flags: [], movedTo: OPEN[0] });
   });
@@ -366,7 +395,7 @@ describe("the stand-in model, when the policyholder asks for a moment", () => {
     expect(booked).toEqual([OPEN[1]]);
   });
 
-  it.each(["the second one", "Second, please", "Hold on, the second one", "2"])("still picks the second time: %s", async (message) => {
+  it.each(["the second one", "Um, the second one, please", "option 2", "2"])("still picks the second time: %s", async (message) => {
     const { port, booked } = fakePort();
     await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: createRuleBasedModel() });
     expect(booked).toEqual([OPEN[1]]);

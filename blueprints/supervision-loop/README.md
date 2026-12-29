@@ -65,7 +65,7 @@ What it does today:
 - Refuses to move an appointment to a time that has passed, for the agent and the supervisor
 - Books nothing more in a turn once a policyholder's pick is refused, and says so in a reply that code writes, with new times. A pick is refused when the time has passed, starts in under two hours, was taken, or breaks the guidance
 - Books a time in the turn that listed it only when the policyholder was shown it before, or their message asks for its day and clock time in a plain way the code knows. Otherwise they get the list and pick. A message that describes the booked inspection doesn't count
-- Doesn't book a shown time when the message says no, or plainly names another number, day, or time
+- Books a shown time only when the whole message is a plain choice of it, such as "2", "The first one, please", or "Thursday works", or a plain request for its day and clock time. The model's pick isn't enough. With any other message, nothing is booked
 - Keeps a supervisor's note for staff in a table the agent account can't read
 - Signs in as each firm's agent or supervisor with the public anon key, and never holds the service role key
 - Shows flags and guidance to a signed-in supervisor of that firm only, with the session in an httpOnly cookie, and refuses a form posted from another site
