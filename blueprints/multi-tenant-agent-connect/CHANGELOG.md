@@ -7,6 +7,7 @@ This file lists the versions of this blueprint, newest first, and what each one 
 **What to do:** nothing in your own project. If you use this folder's `make` commands, run `make setup` again, because `pg` is a new development dependency.
 
 - `make db-start-direct` starts the local database without Docker, on a Mac with Apple silicon. Every other command works the same with it. Docker still works, and it's still what the automated tests on GitHub use.
+- The README, `AGENTS.md`, and write-up say that Twilio recommends subaccounts when a software vendor has to keep customers' data apart. This blueprint is for businesses that share one account.
 
 If you copied the scripts or tests, these also changed:
 

@@ -12,6 +12,7 @@ This repo runs one Twilio Agent Connect deployment for two fictional clinics, Ju
 
 Tell the developer these before you plan to use the blueprint in their project.
 
+- If you're a software vendor who has to keep your customers' data apart, [Twilio recommends](https://www.twilio.com/docs/conversations/memory/memory-stores) subaccounts. This blueprint is for businesses that share one Twilio account, with one memory store each.
 - Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](WRITEUP.md) compares them.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
