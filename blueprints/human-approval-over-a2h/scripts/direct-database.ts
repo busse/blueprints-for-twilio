@@ -199,7 +199,7 @@ const serve = async (): Promise<void> => {
   const run = (name: string, command: string, commandArguments: string[], settings: NodeJS.ProcessEnv = {}): void => {
     if (stopping) return;
     const log = openSync(join(LOGS, `${name}.log`), "w");
-    // Started outside the blueprint's folder, because Supabase Auth also reads a .env file from where it starts.
+    // Started in .direct-database, because Supabase Auth also reads a .env file from where it starts, and the blueprint's own folder can have one.
     const child = spawn(command, commandArguments, { cwd: DIRECT_FOLDER, stdio: ["ignore", log, log], env: programEnvironment(settings) });
     closeSync(log);
     running.push(child);
@@ -314,14 +314,15 @@ const portIsTaken = (port: number): Promise<boolean> =>
   });
 
 /** Ends programs left running when the process that started them was killed. They're found by the folder they were started from. */
-const endLeftovers = async (): Promise<void> => {
+const endLeftovers = async (): Promise<number> => {
   const leftovers = (): number[] =>
     execFileSync("ps", ["-axo", "pid=,command="], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
       .split("\n")
       .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
       .filter((match) => match?.[2]?.startsWith(`${PROGRAMS}/`))
       .map((match) => Number(match?.[1]));
-  for (const processId of leftovers()) {
+  const found = leftovers();
+  for (const processId of found) {
     try {
       process.kill(processId, "SIGINT");
     } catch {
@@ -333,6 +334,7 @@ const endLeftovers = async (): Promise<void> => {
     if (Date.now() > deadline) throw new Error(`These programs did not stop: ${leftovers().join(", ")}.`);
     await pause(200);
   }
+  return found.length;
 };
 
 const refuseTakenPorts = async (): Promise<void> => {
@@ -398,9 +400,14 @@ const stop = async (): Promise<void> => {
       await pause(200);
     }
   }
-  await endLeftovers();
+  const wasRunning = (await endLeftovers()) > 0 || status !== null;
+  const hadData = existsSync(DATA);
   rmSync(DATA, { recursive: true, force: true });
   rmSync(DIRECT_STATUS, { force: true });
+  if (!wasRunning) {
+    console.log(hadData ? "The database wasn't running. The data it left behind is deleted." : "Nothing to stop. The database that runs without Docker isn't running.");
+    return;
+  }
   console.log("The database stopped, and its data is deleted. The downloaded programs stay for the next start.");
 };
 

@@ -56,6 +56,12 @@ describe.each(blueprints)("the database without Docker in %s", (blueprint) => {
     for (const line of starts) expect(line).toContain("env: programEnvironment(");
   });
 
+  it("starts the programs away from the blueprint's own folder, because Supabase Auth reads a .env file from where it starts", () => {
+    const starts = read(blueprint, SCRIPT).split("\n").filter((line) => /\b(spawn|execFileSync)\(command\b/.test(line));
+    expect(starts).toHaveLength(2);
+    for (const line of starts) expect(line).toContain("cwd: DIRECT_FOLDER,");
+  });
+
   it("has its make target, and keeps its files out of git", () => {
     expect(read(blueprint, "Makefile")).toMatch(/^db-start-direct: ## /m);
     expect(read(blueprint, ".gitignore")).toMatch(/^\.direct-database\/$/m);
