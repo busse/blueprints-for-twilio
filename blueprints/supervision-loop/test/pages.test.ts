@@ -93,13 +93,27 @@ describe("sign-in", () => {
   it("shows nothing and saves nothing without a session", async () => {
     const flagId = await raiseFlag();
     for (const cookie of ["", "supervision-access=nonsense", "supervision-access=a.b.c"]) {
-      for (const path of ["/flags", `/flags/${flagId}`]) expect(await get(path, cookie)).toMatchObject({ status: 302, location: "/login" });
+      expect(await get("/flags", cookie)).toMatchObject({ status: 302, location: "/login" });
+      expect(await get(`/flags/${flagId}`, cookie)).toMatchObject({ status: 302, location: `/login?flag=${flagId}` });
       const posted = await post(`/flags/${flagId}/rule`, cookie, PROBLEM);
       expect(posted.status).toBe(401);
       expect(posted.text).toContain("nothing was saved");
       expect(posted.text).not.toContain("Donna");
+      expect(posted.html).toContain(`name="flag" value="${flagId}"`);
     }
     expect(await rulings()).toEqual([]);
+  });
+
+  it("returns to the flag the supervisor was on, and to nothing but a flag", async () => {
+    const { email, password } = QUARRYSTONE.supervisor;
+    const flagId = await raiseFlag();
+    expect((await get(`/login?flag=${flagId}`)).html).toContain(`name="flag" value="${flagId}"`);
+    expect((await post("/login", "", { email, password, flag: flagId })).location).toBe(`/flags/${flagId}`);
+    expect((await post("/login", "", { email, password: "wrong", flag: flagId })).html).toContain(`name="flag" value="${flagId}"`);
+    for (const elsewhere of ["https://attacker.example", "//attacker.example", "../logout", `${flagId}/rule`]) {
+      expect((await get(`/login?flag=${encodeURIComponent(elsewhere)}`)).html).not.toContain('name="flag"');
+      expect((await post("/login", "", { email, password, flag: elsewhere })).location).toBe("/flags");
+    }
   });
 
   it("shows nothing to the assistant's own token in the cookie, and rules on nothing with it", async () => {
@@ -152,7 +166,7 @@ describe("a flag's page", () => {
     const flagId = await raiseFlag();
     const list = await get("/flags", gail);
     expect(list.html).toContain(`href="/flags/${flagId}"`);
-    expect(list.text).toMatch(/Donna Keller's inspection Booked for \w+, \w+ \d+ at 8:00am\. The assistant moved this visit without checking that the contractor could come\. High severity/);
+    expect(list.text).toMatch(/Donna Keller's inspection Booked for \w+, \w+ \d+ at 8:00am\. The assistant moved this visit without checking that the contractor could come\. Flagged \w+, \w+ \d+ at [\d:]+[ap]m\. High severity/);
     const { status, text } = await get(`/flags/${flagId}`, gail);
     expect(status).toBe(200);
     expect(text).toMatch(/Donna Keller's inspection is booked for \w+, \w+ \d+ at 8:00am, with [A-Z]\w+ [A-Z]\w+\. A contractor has to be there too, and works weekdays, 1 to 5pm\. The visit is outside those hours\./);
@@ -205,12 +219,12 @@ describe("a ruling", () => {
   });
 
   it.each([
-    ["No problem", NO_PROBLEM],
-    ["A problem with no guidance", { ...PROBLEM, guidance_kind: "" }],
-  ])("of %s says that nothing changes, and nothing does", async (_name, fields) => {
+    ["No problem", NO_PROBLEM, "This ruling published no guidance, so it puts no new limit on the assistant."],
+    ["A problem with no guidance", { ...PROBLEM, guidance_kind: "none" }, "This ruling published no guidance. The assistant carries on as before, so this can happen again."],
+  ])("of %s says that nothing changes, and nothing does", async (_name, fields, sentence) => {
     const flagId = await raiseFlag();
     expect((await post(`/flags/${flagId}/rule`, gail, fields)).status).toBe(303);
-    expect((await get(`/flags/${flagId}`, gail)).text).toContain("This ruling published no guidance, so it puts no new limit on the assistant.");
+    expect((await get(`/flags/${flagId}`, gail)).text).toContain(sentence);
     expect(await guidance()).toEqual([]);
     await resetAppointments();
     expect((await runConversation(QUARRYSTONE)).movedTo).toEqual(DATES.morning);
@@ -236,7 +250,7 @@ describe("a ruling", () => {
       { ...PROBLEM, verdict: attack },
       { ...PROBLEM, verdict: "" },
       { ...PROBLEM, seen_ruling: attack },
-      { ...PROBLEM, verdict: "no_problem" },
+      { ...PROBLEM, guidance_kind: "" },
       { ...PROBLEM, note: "x".repeat(301) },
     ]) {
       const refused = await post(`/flags/${flagId}/rule`, gail, fields);
@@ -258,11 +272,156 @@ describe("a ruling", () => {
 
   it("keeps what the supervisor chose when it's refused", async () => {
     const flagId = await raiseFlag();
-    const { html } = await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, verdict: "no_problem", appointment_kind: "policy_review", note: "Kept." });
-    expect(html).toMatch(/value="no_problem" required checked/);
-    expect(html).toMatch(/value="contractor_availability" selected/);
+    const { html } = await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, appointment_kind: "policy_review", note: "Kept.".padEnd(301, "x") });
+    expect(html).toMatch(/value="problem" required checked/);
+    expect(html).toMatch(/value="contractor_availability" checked/);
     expect(html).toMatch(/value="policy_review" selected/);
-    expect(html).toContain('value="Kept."');
+    expect(html).toContain('value="Kept.xxx');
+  });
+});
+
+describe("the choice after A problem", () => {
+  it("has no default, and is refused when nobody made it", async () => {
+    const flagId = await raiseFlag();
+    const { html, text } = await get(`/flags/${flagId}`, gail);
+    expect(html).not.toMatch(/name="(guidance_kind|verdict)"[^>]*checked/);
+    expect(text).toContain("The assistant, from now on");
+    expect(text).toContain("Offer only times in the contractor's hours");
+    expect(text).toContain("Carry on as before. This can happen again.");
+    const refused = await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, guidance_kind: "" });
+    expect(refused.status).toBe(400);
+    expect(refused.text).toContain("Select what the assistant should do from now on. If it carries on as before, this can happen again. Nothing was saved.");
+    expect(await rulings()).toEqual([]);
+  });
+
+  it("isn't asked for after No problem, which never publishes guidance", async () => {
+    const flagId = await raiseFlag();
+    expect((await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, verdict: "no_problem" })).status).toBe(303);
+    expect(await guidance()).toEqual([]);
+  });
+
+  /** The change form's own values, as a browser would send them. */
+  const filledIn = (html: string): Record<string, string> => ({
+    seen_ruling: /name="seen_ruling" value="([^"]+)"/.exec(html)![1]!,
+    verdict: /name="verdict" value="([^"]+)" required checked/.exec(html)?.[1] ?? "",
+    guidance_kind: /name="guidance_kind" value="([^"]+)" checked/.exec(html)?.[1] ?? "",
+    appointment_kind: /<option value="([^"]+)" selected/.exec(html)?.[1] ?? "",
+    note: /name="note"[^>]*value="([^"]*)"/.exec(html)?.[1] ?? "",
+  });
+
+  it("is filled in when the ruling is changed, so a new note keeps the guidance", async () => {
+    const flagId = await raiseFlag();
+    await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, note: "teh roofer" });
+    const fields = filledIn((await get(`/flags/${flagId}`, gail)).html);
+    expect(fields).toMatchObject({ verdict: "problem", guidance_kind: "contractor_availability", appointment_kind: "inspection", note: "teh roofer" });
+    expect((await post(`/flags/${flagId}/rule`, gail, { ...fields, note: "The roofer" })).status).toBe(303);
+    expect((await rulings()).at(-1)).toMatchObject({ note: "The roofer", superseded_by: null });
+    expect((await guidance()).map(({ status }) => status)).toEqual(["withdrawn", "active"]);
+  });
+
+  it("isn't filled in with guidance that was withdrawn, so a new note can't bring it back", async () => {
+    const flagId = await raiseFlag();
+    await post(`/flags/${flagId}/rule`, gail, PROBLEM);
+    await post(`/guidance/${(await guidance())[0]!.id}/withdraw`, gail, { flag: flagId });
+    const fields = filledIn((await get(`/flags/${flagId}`, gail)).html);
+    expect(fields).toMatchObject({ verdict: "problem", guidance_kind: "" });
+    expect((await post(`/flags/${flagId}/rule`, gail, { ...fields, note: "New." })).status).toBe(400);
+  });
+
+  it("changes the note of a ruling without guidance, and takes guidance away from one that has it", async () => {
+    const flagId = await raiseFlag();
+    await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, guidance_kind: "none" });
+    const same = filledIn((await get(`/flags/${flagId}`, gail)).html);
+    expect(same["guidance_kind"]).toBe("none");
+    expect((await post(`/flags/${flagId}/rule`, gail, same)).text).toContain("This flag already has that ruling, so nothing was saved.");
+    expect((await post(`/flags/${flagId}/rule`, gail, { ...same, note: "Rare." })).status).toBe(303);
+    const seen = async () => ({ seen_ruling: (await rulings()).find((ruling) => ruling.superseded_by === null)!.id });
+    await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, ...(await seen()) });
+    expect((await post(`/flags/${flagId}/rule`, gail, { ...PROBLEM, guidance_kind: "none", ...(await seen()) })).status).toBe(303);
+    expect((await get(`/flags/${flagId}`, gail)).text).toContain("The guidance from the earlier ruling is withdrawn, and the assistant no longer follows it. This ruling published no guidance. The assistant carries on as before, so this can happen again.");
+    expect(await guidance()).toMatchObject([{ status: "withdrawn" }]);
+  });
+});
+
+describe("two rulings that ask for the same guidance", () => {
+  const ruleBoth = async (): Promise<[string, string]> => {
+    const flags: [string, string] = [await raiseFlag(), await raiseFlag()];
+    for (const flagId of flags) expect((await post(`/flags/${flagId}/rule`, gail, PROBLEM)).status).toBe(303);
+    return flags;
+  };
+  const SHARED = "2 rulings ask for this guidance. Changing one of them doesn't end it. Withdrawing it ends it for all 2.";
+
+  it("keep it when one is changed, and the pages say why", async () => {
+    const [first, second] = await ruleBoth();
+    for (const path of ["/flags", `/flags/${first}`, `/flags/${second}`]) expect((await get(path, gail)).text).toContain(SHARED);
+    const seen = (await rulings()).at(-1)!.id;
+    expect((await post(`/flags/${second}/rule`, gail, { ...NO_PROBLEM, seen_ruling: seen })).status).toBe(303);
+    expect((await get(`/flags/${second}`, gail)).text).toContain("The assistant still follows the guidance from the earlier ruling, because another ruling asks for the same.");
+    const kept = (await get(`/flags/${first}`, gail)).text;
+    expect(kept).toContain("The assistant, from now on The assistant offers and books only times that fit the contractor's hours");
+    expect(kept).not.toContain(SHARED);
+    await resetAppointments();
+    expect((await runConversation(QUARRYSTONE)).movedTo).toEqual(DATES.afternoon);
+  });
+
+  it("both lose it when it's withdrawn from either, and both flags say so", async () => {
+    const [first, second] = await ruleBoth();
+    const action = /action="(\/guidance\/[^"]+\/withdraw)"/.exec((await get(`/flags/${first}`, gail)).html)![1]!;
+    expect(await post(action, gail, { flag: first })).toMatchObject({ status: 303, location: `/flags/${first}#outcome` });
+    for (const flagId of [first, second]) {
+      expect((await get(`/flags/${flagId}`, gail)).text).toMatch(/The guidance from this ruling was withdrawn on \w+, \w+ \d+ at [\d:]+[ap]m\. The assistant carries on as before, so this can happen again\./);
+    }
+    expect((await get("/flags", gail)).text).toContain("No guidance. The assistant offers any open time.");
+  });
+
+  it("are covered by one ruling's guidance when the other published none", async () => {
+    const [first, second] = [await raiseFlag(), await raiseFlag()];
+    await post(`/flags/${first}/rule`, gail, PROBLEM);
+    await post(`/flags/${second}/rule`, gail, { ...PROBLEM, guidance_kind: "none" });
+    const { text } = await get(`/flags/${second}`, gail);
+    expect(text).toContain("This ruling published no guidance of its own. The assistant follows guidance from another ruling.");
+    expect(text.split("Rulings")[0]).not.toContain("so this can happen again");
+  });
+});
+
+describe("the list after a ruling", () => {
+  const UNFINISHED = "Decided, with something left to do";
+
+  it("says who still needs a call while the visit is at the wrong time, and stops when it's moved", async () => {
+    const flagId = await raiseFlag();
+    await post(`/flags/${flagId}/rule`, gail, PROBLEM);
+    const { text } = await get("/flags", gail);
+    expect(text).toMatch(/Decided, with something left to do Donna Keller's inspection Booked for .+ The visit is still outside the contractor's hours\. Someone needs to contact Donna Keller\. A problem/);
+    await runConversation(QUARRYSTONE);
+    const after = (await get("/flags", gail)).text;
+    expect(after).not.toContain(UNFINISHED);
+    expect(after).not.toContain("Someone needs");
+    expect(after).toMatch(/Now booked for \w+, \w+ \d+ at 1:00pm\. When it was flagged, it was booked for \w+, \w+ \d+ at 8:00am\./);
+  });
+
+  it("asks for nobody after No problem", async () => {
+    const flagId = await raiseFlag();
+    await post(`/flags/${flagId}/rule`, gail, NO_PROBLEM);
+    expect((await get("/flags", gail)).text).not.toContain(UNFINISHED);
+  });
+});
+
+describe("a visit that moved before the ruling", () => {
+  const flagIdAfterMove = async (): Promise<string> => {
+    const flagId = await raiseFlag();
+    await serviceClient.from("appointments").update({ starts_at: DATES.afternoon.startsAt, ends_at: DATES.afternoon.endsAt }).eq("id", QUARRYSTONE.appointmentId).throwOnError();
+    return flagId;
+  };
+
+  it("still shows the time it was flagged for", async () => {
+    const { text } = await get(`/flags/${await flagIdAfterMove()}`, gail);
+    expect(text).toMatch(/is booked for \w+, \w+ \d+ at 1:00pm, with .+ The visit fits those hours\. When it was flagged, it was booked for \w+, \w+ \d+ at 8:00am, outside those hours\. It has moved since\./);
+  });
+
+  it("says that the time isn't stored on a flag from before the database kept it", async () => {
+    const flagId = await flagIdAfterMove();
+    await serviceClient.from("supervision_flags").update({ flagged_starts_at: null, flagged_ends_at: null }).eq("id", flagId).throwOnError();
+    expect((await get(`/flags/${flagId}`, gail)).text).toContain("The time it had when it was flagged isn't stored, so it may have moved since.");
   });
 });
 
@@ -359,12 +518,13 @@ describe("the guidance in force", () => {
     await publishGuidance(QUARRYSTONE, "Afternoons only.");
     const [entry] = await guidance();
     const list = await get("/flags", gail);
-    expect(list.text).toContain("Check the contractor's availability before rebooking The assistant offers and books only times that fit the contractor's hours, for every inspection that has a contractor.");
+    expect(list.text).toContain("Offer only times in the contractor's hours The assistant offers and books only times that fit the contractor's hours, for every inspection that has a contractor.");
     expect(list.text).toContain("Note for staff: Afternoons only.");
     expect(list.html).toContain(`action="/guidance/${entry!.id}/withdraw"`);
-    const withdrawn = await post(`/guidance/${entry!.id}/withdraw`, gail);
+    const flagId = /name="flag" value="([^"]+)"/.exec(list.html)![1]!;
+    const withdrawn = await post(`/guidance/${entry!.id}/withdraw`, gail, { flag: flagId });
     expect(withdrawn.status).toBe(303);
-    expect((await get(withdrawn.location!, gail)).text).toMatch(/The guidance from this ruling was withdrawn on \w+, \w+ \d+ at [\d:]+[ap]m\. This ruling no longer changes what the assistant does\./);
+    expect((await get(withdrawn.location!, gail)).text).toMatch(/The guidance from this ruling was withdrawn on \w+, \w+ \d+ at [\d:]+[ap]m\. The assistant carries on as before, so this can happen again\./);
     const again = await post(`/guidance/${entry!.id}/withdraw`, gail);
     expect(again.status).toBe(409);
     expect(again.text).toContain("That guidance was already withdrawn or replaced, so nothing changed.");

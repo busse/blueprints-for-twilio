@@ -8,11 +8,12 @@
 
 import { html } from "hono/html";
 
-import type { StaffFlag, StaffGuidance, StaffRuling } from "./database";
-import { GUIDANCE_APPOINTMENT_KINDS, GUIDANCE_KINDS, type GuidanceKind } from "./guidance";
-import type { RulingForm } from "./ruling-form";
+import type { GuidanceInForce, StaffFlag, StaffRuling } from "./database";
+import { GUIDANCE_APPOINTMENT_KINDS, GUIDANCE_KINDS } from "./guidance";
+import { effectOf, GUIDANCE_LABEL, sameGuidance, sharedBy } from "./guidance-words";
+import { NO_GUIDANCE, NOTE_LIMIT, type RulingForm } from "./ruling-form";
 import { formatWhen } from "./slots";
-import { APPOINTMENTS, problemOf, visitAfterRuling, visitNow, visitTime, visitTitle, type VisitSetting } from "./visit";
+import { APPOINTMENTS, flaggedWhen, problemOf, stillToDo, visitAfterRuling, visitNow, visitTime, visitStateOf, visitTitle, type VisitSetting } from "./visit";
 
 export type Markup = ReturnType<typeof html>;
 
@@ -21,7 +22,6 @@ export type Reader = { userId: string; email: string; firm: { name: string; time
 
 // ------------------------------------------------------------ words
 
-const GUIDANCE_LABEL: Record<GuidanceKind, string> = { contractor_availability: "Check the contractor's availability before rebooking" };
 const VERDICT_LABEL = { no_problem: "No problem", problem: "A problem" } as const;
 
 const OPERATOR_ANSWERS: Record<string, { question: string; answers: Record<string, string> }> = {
@@ -39,22 +39,33 @@ export const operatorAnswers = (result: Record<string, unknown>): { question: st
     return [{ question, answer: answer ?? "An answer that is not on the list, so it is not shown" }];
   });
 
-/** What the guidance makes the assistant do, in one or two plain sentences. */
-const effectOf = (entry: StaffGuidance): string =>
-  `The assistant offers and books only times that fit the contractor's hours, for every ${APPOINTMENTS[entry.guidance.parameters.appointment_kind].one} that has a contractor. The database refuses any other time, for your staff too.`;
+/** Guidance an earlier ruling on this flag asked for and the one in force doesn't. Another flag's ruling can still keep it in force. */
+const earlierGuidance = (current: StaffRuling, earlier: StaffRuling | undefined, following: readonly GuidanceInForce[]): string[] => {
+  const before = earlier?.guidance;
+  if (!before || (current.guidance && sameGuidance(before, current.guidance))) return [];
+  return following.some((entry) => sameGuidance(entry, before))
+    ? ["The assistant still follows the guidance from the earlier ruling, because another ruling asks for the same."]
+    : ["The guidance from the earlier ruling is withdrawn, and the assistant no longer follows it."];
+};
 
 /** What a ruling changed, worked out from the guidance as it is now. */
-export const outcomeOf = (ruling: StaffRuling, earlier: StaffRuling | undefined, timeZone: string): string[] => {
-  const { guidance } = ruling;
-  if (guidance?.status === "active") return [effectOf(guidance), "This starts with its next reply."];
-  if (guidance) {
+export const outcomeOf = (flag: StaffFlag, following: readonly GuidanceInForce[], timeZone: string): string[] => {
+  const [current, earlier] = flag.rulings;
+  if (!current) return [];
+  const { guidance, verdict } = current;
+  const before = earlierGuidance(current, earlier, following);
+  const followed = guidance && following.find((entry) => sameGuidance(entry, guidance));
+  if (guidance?.status === "withdrawn") {
     const when = guidance.endedAt ? ` on ${formatWhen(guidance.endedAt, timeZone)}` : "";
-    return [guidance.status === "withdrawn" ? `The guidance from this ruling was withdrawn${when}. This ruling no longer changes what the assistant does.` : `Newer guidance replaced the guidance from this ruling${when}.`];
+    return [`The guidance from this ruling was withdrawn${when}.`, ...(followed ? ["A later ruling asked for the same, so the assistant follows it again.", effectOf(followed)] : ["The assistant carries on as before, so this can happen again."]), ...before];
   }
-  return [
-    ...(earlier?.guidance?.status === "withdrawn" ? ["The guidance from the earlier ruling is withdrawn, and the assistant no longer follows it."] : []),
-    "This ruling published no guidance, so it puts no new limit on the assistant.",
-  ];
+  if (followed) return [effectOf(followed), "This starts with its next reply.", ...sharedBy(followed.askedBy), ...before];
+  if (verdict === "no_problem") return [...before, "This ruling published no guidance, so it puts no new limit on the assistant."];
+  // Guidance from another ruling may already prevent this kind of visit from going wrong.
+  const covering = following.find((entry) => entry.guidance.parameters.appointment_kind === flag.appointment?.kind);
+  return covering
+    ? ["This ruling published no guidance of its own. The assistant follows guidance from another ruling.", effectOf(covering)]
+    : [...before, "This ruling published no guidance. The assistant carries on as before, so this can happen again."];
 };
 
 // ------------------------------------------------------------ layout
@@ -92,10 +103,12 @@ export const messagePage = (title: string, text: string): Markup => html`<h1>${t
   <p>${text}</p>
   <p><a href="/flags">Go to Supervision</a></p>`;
 
-export const loginPage = (error?: string): Markup => html`<h1>Sign in</h1>
+/** The flag is where the supervisor goes after signing in. The caller checks that it's an id. */
+export const loginPage = (error?: string, flagId?: string): Markup => html`<h1>Sign in</h1>
   <p>For supervisors, who read what the assistant got wrong and decide what it does next time.</p>
   ${refusal(error)}
   <form method="post" action="/login" class="card">
+    ${flagId ? html`<input type="hidden" name="flag" value="${flagId}" />` : ""}
     <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" autocomplete="username" required /></div>
     <div class="field"><label for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" required /></div>
     <button type="submit">Sign in</button>
@@ -103,33 +116,59 @@ export const loginPage = (error?: string): Markup => html`<h1>Sign in</h1>
 
 // ------------------------------------------------------------ the list
 
-const guidanceItem = (entry: StaffGuidance, timeZone: string): Markup => html`<li>
+const withdrawForm = (entry: GuidanceInForce, flagId: string | null): Markup => html`<form method="post" action="/guidance/${entry.id}/withdraw">
+  ${flagId ? html`<input type="hidden" name="flag" value="${flagId}" />` : ""}
+  <button type="submit" class="quiet">Withdraw this guidance</button>
+</form>`;
+
+const guidanceItem = (entry: GuidanceInForce, timeZone: string): Markup => html`<li>
   <strong>${GUIDANCE_LABEL[entry.guidance.kind]}</strong>
   <p>${effectOf(entry)}</p>
-  <p class="small soft">Version ${entry.version}, published ${formatWhen(entry.publishedAt, timeZone)}.${entry.flagId ? html` <a href="/flags/${entry.flagId}">See the flag it came from</a>` : ""}</p>
+  <p class="small soft">Version ${entry.version}, published ${formatWhen(entry.publishedAt, timeZone)}.${entry.flagId ? html` <a href="/flags/${entry.flagId}">See ${entry.askedBy > 1 ? "the newest flag" : "the flag"} it came from</a>` : ""}</p>
   ${entry.staffNote ? html`<p class="small">Note for staff: ${entry.staffNote}</p>` : ""}
-  <form method="post" action="/guidance/${entry.id}/withdraw"><button type="submit" class="quiet">Withdraw this guidance</button></form>
+  ${sharedBy(entry.askedBy).map((sentence) => html`<p class="small">${sentence}</p>`)}
+  ${withdrawForm(entry, entry.flagId)}
 </li>`;
 
-export const flagsPage = (view: { open: StaffFlag[]; ruled: StaffFlag[]; guidance: StaffGuidance[] }, reader: Reader, error?: string): Markup => {
+const flagItem = (flag: StaffFlag, timeZone: string, status: Markup | string): Markup => html`<li>
+  <a href="/flags/${flag.id}">${visitTitle(flag)}</a>
+  <p>${visitTime(flag, timeZone)}</p>
+  <p>${problemOf(flag)}</p>
+  <p class="small soft">${flaggedWhen(flag, timeZone)}</p>
+  ${status}
+</li>`;
+
+type FlagsView = { open: StaffFlag[]; ruled: StaffFlag[]; guidance: GuidanceInForce[]; settingOf: (flag: StaffFlag) => VisitSetting };
+
+/** Decided flags past the ones that still need someone. */
+const DECIDED_SHOWN = 20;
+
+export const flagsPage = (view: FlagsView, reader: Reader, error?: string): Markup => {
   const { timeZone } = reader.firm;
+  const decided = view.ruled.map((flag) => {
+    const ruling = flag.rulings.find((candidate) => candidate.inForce);
+    return { flag, ruling, toDo: ruling ? stillToDo(flag, ruling.verdict, view.settingOf(flag)) : [] };
+  });
+  const unfinished = decided.filter(({ toDo }) => toDo.length > 0);
+  const finished = decided.filter(({ toDo }) => toDo.length === 0).slice(0, DECIDED_SHOWN);
   return html`<h1>Supervision</h1>
     ${refusal(error)}
     <section class="card" aria-labelledby="waiting-heading">
       <h2 id="waiting-heading">Flags waiting for a ruling</h2>
       ${view.open.length === 0
         ? html`<p class="soft">No flag is waiting. When a conversation breaks the rule, its flag appears here.</p>`
-        : html`<ul class="items">
-            ${view.open.map(
-              (flag) => html`<li>
-                <a href="/flags/${flag.id}">${visitTitle(flag)}</a>
-                <p>${visitTime(flag, timeZone)}</p>
-                <p>${problemOf(flag)}</p>
-                ${severityPill(flag.severity)}
-              </li>`,
-            )}
-          </ul>`}
+        : html`<ul class="items">${view.open.map((flag) => flagItem(flag, timeZone, severityPill(flag.severity)))}</ul>`}
     </section>
+    ${unfinished.length === 0
+      ? ""
+      : html`<section class="card" aria-labelledby="unfinished-heading">
+          <h2 id="unfinished-heading">Decided, with something left to do</h2>
+          <ul class="items">
+            ${unfinished.map(({ flag, ruling, toDo }) =>
+              flagItem(flag, timeZone, html`${visitStateOf(flag, view.settingOf(flag)).name === "outside_hours" ? html`<p>The visit is still outside the contractor's hours.</p>` : ""}<p><strong>${toDo.join(" ")}</strong></p>${ruling ? verdictPill(ruling) : ""}`),
+            )}
+          </ul>
+        </section>`}
     <section class="card" aria-labelledby="guidance-heading">
       <h2 id="guidance-heading">What the assistant follows now</h2>
       ${view.guidance.length === 0
@@ -138,19 +177,9 @@ export const flagsPage = (view: { open: StaffFlag[]; ruled: StaffFlag[]; guidanc
     </section>
     <section class="card" aria-labelledby="ruled-heading">
       <h2 id="ruled-heading">Decided</h2>
-      ${view.ruled.length === 0
-        ? html`<p class="soft">None yet.</p>`
-        : html`<ul class="items">
-            ${view.ruled.map((flag) => {
-              const ruling = flag.rulings.find((candidate) => candidate.inForce);
-              return html`<li>
-                <a href="/flags/${flag.id}">${visitTitle(flag)}</a>
-                <p>${visitTime(flag, timeZone)}</p>
-                <p>${problemOf(flag)}</p>
-                ${ruling ? verdictPill(ruling) : ""}
-              </li>`;
-            })}
-          </ul>`}
+      ${finished.length === 0
+        ? html`<p class="soft">${unfinished.length === 0 ? "None yet." : "No others yet."}</p>`
+        : html`<ul class="items">${finished.map(({ flag, ruling }) => flagItem(flag, timeZone, ruling ? verdictPill(ruling) : ""))}</ul>`}
     </section>`;
 };
 
@@ -159,6 +188,11 @@ export const flagsPage = (view: { open: StaffFlag[]; ruled: StaffFlag[]; guidanc
 const capitalized = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 const option = (value: string, label: string, chosen: string): Markup => html`<option value="${value}" ${value === chosen ? "selected" : ""}>${label}</option>`;
+
+const guidanceChoice = (id: string, value: string, label: Markup, values: RulingForm): Markup => html`<div class="choice">
+  <input id="${id}" type="radio" name="guidance_kind" value="${value}" ${values.guidanceKind === value ? "checked" : ""} />
+  <label for="${id}">${label}</label>
+</div>`;
 
 const rulingForm = (flag: StaffFlag, values: RulingForm): Markup => html`<form method="post" action="/flags/${flag.id}/rule">
   <input type="hidden" name="seen_ruling" value="${flag.rulings.find((ruling) => ruling.inForce)?.id ?? "none"}" />
@@ -171,18 +205,16 @@ const rulingForm = (flag: StaffFlag, values: RulingForm): Markup => html`<form m
       </div>
       <div class="choice">
         <input id="verdict-problem" type="radio" name="verdict" value="problem" required ${values.verdict === "problem" ? "checked" : ""} />
-        <label for="verdict-problem"><strong>A problem.</strong> You can choose guidance below, so it goes differently next time.</label>
+        <label for="verdict-problem"><strong>A problem.</strong> Choose below what it does next time.</label>
       </div>
     </div>
   </fieldset>
-  <fieldset>
-    <legend>Guidance for the assistant</legend>
-    <p class="small soft">Only a ruling of A problem can publish guidance. The code enforces it, and it stays in force until someone withdraws it.</p>
-    <div class="field">
-      <label for="guidance-kind">What should it do from now on?</label>
-      <select id="guidance-kind" name="guidance_kind">
-        ${option("", "Carry on as before", values.guidanceKind)} ${GUIDANCE_KINDS.map((kind) => option(kind, GUIDANCE_LABEL[kind], values.guidanceKind))}
-      </select>
+  <fieldset class="for-a-problem">
+    <legend>The assistant, from now on</legend>
+    <p class="small soft">For a ruling of A problem. The code enforces the guidance you choose.</p>
+    <div>
+      ${GUIDANCE_KINDS.map((kind) => guidanceChoice(`guidance-${kind.replaceAll("_", "-")}`, kind, html`<strong>${GUIDANCE_LABEL[kind]}</strong>`, values))}
+      ${guidanceChoice("guidance-none", NO_GUIDANCE, html`<strong>Carry on as before.</strong> This can happen again.`, values)}
     </div>
     <div class="field">
       <label for="appointment-kind">For which appointments?</label>
@@ -194,8 +226,8 @@ const rulingForm = (flag: StaffFlag, values: RulingForm): Markup => html`<form m
   </fieldset>
   <div class="field">
     <label for="note">Note for supervisors (optional)</label>
-    <input id="note" name="note" type="text" maxlength="300" value="${values.note}" aria-describedby="note-hint" />
-    <p id="note-hint" class="small soft">The assistant never sees it.</p>
+    <input id="note" name="note" type="text" maxlength="${NOTE_LIMIT}" value="${values.note}" aria-describedby="note-hint" />
+    <p id="note-hint" class="small soft">At most ${NOTE_LIMIT} characters. The assistant never sees it.</p>
   </div>
   <button type="submit">Record ruling</button>
 </form>`;
@@ -223,21 +255,22 @@ const rulingItem = (ruling: StaffRuling, reader: Reader): Markup => html`<li>
 </li>`;
 
 /** After a ruling, two separate things: what the assistant does from now on, and what is still true of this visit. */
-const outcome = (flag: StaffFlag, current: StaffRuling, earlier: StaffRuling | undefined, setting: VisitSetting): Markup => {
-  const active = current.guidance?.status === "active" ? current.guidance : null;
+const outcome = (flag: StaffFlag, current: StaffRuling, following: readonly GuidanceInForce[], setting: VisitSetting): Markup => {
+  const asked = current.guidance?.status === "withdrawn" ? null : current.guidance;
+  const active = asked && following.find((entry) => sameGuidance(entry, asked));
   return html`<section id="outcome" class="card change" aria-labelledby="outcome-heading">
     <h2 id="outcome-heading">What changes now</h2>
     <p>Ruling: <strong>${VERDICT_LABEL[current.verdict]}</strong></p>
     <h3>The assistant, from now on</h3>
-    ${outcomeOf(current, earlier, setting.timeZone).map((sentence) => html`<p>${sentence}</p>`)}
-    ${active ? html`<form method="post" action="/guidance/${active.id}/withdraw"><button type="submit" class="quiet">Withdraw this guidance</button></form>` : ""}
+    ${outcomeOf(flag, following, setting.timeZone).map((sentence) => html`<p>${sentence}</p>`)}
+    ${active ? withdrawForm(active, flag.id) : ""}
     <h3>This visit</h3>
     ${visitAfterRuling(flag, current.verdict, setting).map((sentence) => html`<p>${sentence}</p>`)}
   </section>`;
 };
 
-export const flagPage = (flag: StaffFlag, setting: VisitSetting, reader: Reader, form: { values: RulingForm; error?: string }): Markup => {
-  const [current, earlier] = flag.rulings;
+export const flagPage = (flag: StaffFlag, following: readonly GuidanceInForce[], setting: VisitSetting, reader: Reader, form: { values: RulingForm; error?: string }): Markup => {
+  const [current] = flag.rulings;
   return html`<h1>${visitTitle(flag)}</h1>
     <p>${severityPill(flag.severity)} ${current ? pill("neutral", "Decided") : pill("wait", "Waiting for a ruling")}</p>
     ${refusal(form.error)}
@@ -248,7 +281,7 @@ export const flagPage = (flag: StaffFlag, setting: VisitSetting, reader: Reader,
       <p>${problemOf(flag)}</p>
     </section>
     ${current
-      ? outcome(flag, current, earlier, setting)
+      ? outcome(flag, current, following, setting)
       : html`<section class="card" aria-labelledby="ruling-heading"><h2 id="ruling-heading">Rule on it</h2>${rulingForm(flag, form.values)}</section>`}
     ${whyFlagged(flag, setting.timeZone)}
     ${current
@@ -257,7 +290,7 @@ export const flagPage = (flag: StaffFlag, setting: VisitSetting, reader: Reader,
           <ol class="items">${flag.rulings.map((ruling) => rulingItem(ruling, reader))}</ol>
           <details ${form.error ? "open" : ""}>
             <summary>Change the ruling</summary>
-            <p>A new ruling replaces the one in force and withdraws the guidance that one published.</p>
+            <p>A new ruling replaces the one in force. Guidance ends when no ruling in force asks for it.</p>
             ${rulingForm(flag, form.values)}
           </details>
         </section>`

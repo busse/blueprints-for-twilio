@@ -73,13 +73,30 @@ export const hoursText = (windows: readonly AvailabilityWindow[]): string => {
 
 // ------------------------------------------------------------ the visit now
 
+/** The time the visit had when the flag was raised, if it has moved since. */
+const movedFrom = (flag: StaffFlag): { startsAt: string; endsAt: string } | null =>
+  flag.flaggedTime && flag.appointment && Date.parse(flag.flaggedTime.startsAt) !== Date.parse(flag.appointment.startsAt) ? flag.flaggedTime : null;
+
 /** One line for a list: when the visit is booked now. */
 export const visitTime = (flag: StaffFlag, timeZone: string): string => {
   const { appointment } = flag;
   if (!appointment) return "No visit is stored with this flag.";
   const when = formatWhen(appointment.startsAt, timeZone);
   if (appointment.status === "cancelled") return `Canceled. It was booked for ${when}.`;
-  return appointment.status === "completed" ? `Completed. It was booked for ${when}.` : `Booked for ${when}.`;
+  if (appointment.status === "completed") return `Completed. It was booked for ${when}.`;
+  const earlier = movedFrom(flag);
+  return earlier ? `Now booked for ${when}. When it was flagged, it was booked for ${formatWhen(earlier.startsAt, timeZone)}.` : `Booked for ${when}.`;
+};
+
+/** When the flag was raised, which tells two flags about one visit apart. */
+export const flaggedWhen = (flag: StaffFlag, timeZone: string): string => `Flagged ${formatWhen(flag.createdAt, timeZone)}.`;
+
+/** What the time was when the flag was raised, when the visit isn't there anymore. Without it, a visit that fits now makes the flag look like a mistake. */
+const visitWhenFlagged = (flag: StaffFlag, setting: VisitSetting, fitsNow: boolean): string[] => {
+  const earlier = movedFrom(flag);
+  if (!earlier) return fitsNow && !flag.flaggedTime ? ["The time it had when it was flagged isn't stored, so it may have moved since."] : [];
+  const fit = !flag.appointment?.contractorPhone || setting.hours.length === 0 ? "" : fitsWindows(earlier, setting.hours, setting.timeZone) ? ", which fits those hours" : ", outside those hours";
+  return [`When it was flagged, it was booked for ${formatWhen(earlier.startsAt, setting.timeZone)}${fit}. It has moved since.`];
 };
 
 /** Whose visit it is, when it's booked now, and who has to be there with their hours. */
@@ -93,10 +110,24 @@ export const visitNow = (flag: StaffFlag, setting: VisitSetting): string[] => {
     : state.name === "completed" ? `${visitTitle(flag)} is completed. It was booked for ${when}.`
     : state.name === "passed" ? `${visitTitle(flag)} was booked for ${when}. That time has passed.`
     : `${visitTitle(flag)} is booked for ${when}.`;
-  if (!appointment.contractorPhone) return [booked];
+  const earlier = visitWhenFlagged(flag, setting, state.name === "fits");
+  if (!appointment.contractorPhone) return [booked, ...earlier];
   const contractor = setting.hours.length === 0 ? "A contractor has to be there too, with no hours on file." : `A contractor has to be there too, and works ${hoursText(setting.hours)}.`;
   const fit = state.name === "outside_hours" ? ["The visit is outside those hours."] : state.name === "fits" ? ["The visit fits those hours."] : [];
-  return [booked, contractor, ...fit];
+  return [booked, contractor, ...fit, ...earlier];
+};
+
+/** What someone still has to do about the visit after a ruling of a problem. Empty when nothing. */
+export const stillToDo = (flag: StaffFlag, verdict: SupervisionVerdict, setting: VisitSetting): string[] => {
+  if (verdict !== "problem") return [];
+  const customer = customerOf(flag);
+  switch (visitStateOf(flag, setting).name) {
+    case "not_stored": return [`Someone needs to look up ${customer}'s visits.`];
+    case "outside_hours": return [`Someone needs to contact ${customer}.`];
+    case "no_hours": return ["Someone needs to check with the contractor."];
+    case "no_contractor": return [`Someone needs to check with ${customer}.`];
+    default: return [];
+  }
 };
 
 /**
@@ -106,17 +137,16 @@ export const visitNow = (flag: StaffFlag, setting: VisitSetting): string[] => {
  */
 export const visitAfterRuling = (flag: StaffFlag, verdict: SupervisionVerdict, setting: VisitSetting): string[] => {
   const state = visitStateOf(flag, setting);
-  const isProblem = verdict === "problem";
-  const customer = customerOf(flag);
-  if (state.name === "not_stored") return ["No visit is stored with this flag, so this page can't say whether one is booked at a wrong time.", ...(isProblem ? [`Someone needs to look up ${customer}'s visits.`] : [])];
+  const toDo = stillToDo(flag, verdict, setting);
+  if (state.name === "not_stored") return ["No visit is stored with this flag, so this page can't say whether one is booked at a wrong time.", ...toDo];
   const when = formatWhen(state.appointment.startsAt, setting.timeZone);
   switch (state.name) {
     case "canceled": return ["This visit was canceled."];
     case "completed": return ["This visit is marked as completed."];
     case "passed": return [`This visit was booked for ${when}, and that time has passed.`];
     case "fits": return [`This visit is now booked for ${when}, which fits the contractor's hours.`];
-    case "outside_hours": return [`This visit is still booked outside the contractor's hours, for ${when}.`, ...(isProblem ? [`The ruling didn't move it. Someone needs to contact ${customer}.`] : [])];
-    case "no_hours": return [`This visit is booked for ${when}. The contractor has no hours on file, so this page can't tell whether that time fits.`, ...(isProblem ? ["Someone needs to check with the contractor."] : [])];
-    case "no_contractor": return [`This visit is booked for ${when}. No contractor is stored with it, so this page can't tell whether that time suits everyone.`, ...(isProblem ? [`Someone needs to check with ${customer}.`] : [])];
+    case "outside_hours": return [`This visit is still booked outside the contractor's hours, for ${when}.`, ...toDo.map((sentence) => `The ruling didn't move it. ${sentence}`)];
+    case "no_hours": return [`This visit is booked for ${when}. The contractor has no hours on file, so this page can't tell whether that time fits.`, ...toDo];
+    case "no_contractor": return [`This visit is booked for ${when}. No contractor is stored with it, so this page can't tell whether that time suits everyone.`, ...toDo];
   }
 };

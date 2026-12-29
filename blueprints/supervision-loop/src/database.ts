@@ -192,15 +192,17 @@ export type StaffRuling = { id: string; verdict: SupervisionVerdict; note: strin
 export type StaffFlag = OpenFlag & {
   isOpen: boolean;
   operatorName: string;
+  /** When the visit was booked for as the flag was raised. Null on a flag from before the database kept it. */
+  flaggedTime: { startsAt: string; endsAt: string } | null;
   policyholder: { name: string; phone: string } | null;
   appointment: { kind: "inspection" | "policy_review"; status: string; startsAt: string; endsAt: string; contractorPhone: string | null; adjusterName: string | null } | null;
-  /** Newest first. */
+  /** The one in force first, then the newest first. */
   rulings: StaffRuling[];
 };
 
 const GUIDANCE_COLUMNS = "id, kind, parameters, version, status, published_at, ended_at, guidance_notes(note)";
 const FLAG_COLUMNS =
-  "id, rule, severity, state, operator_name, operator_result, conversation_id, created_at, policyholders(name, phone), " +
+  "id, rule, severity, state, operator_name, operator_result, conversation_id, created_at, flagged_starts_at, flagged_ends_at, policyholders(name, phone), " +
   `appointments(kind, status, starts_at, ends_at, contractor_phone, adjusters(name)), supervision_rulings(id, verdict, note, superseded_by, decided_by, decided_at, guidance_entries(${GUIDANCE_COLUMNS}))`;
 
 type GuidanceRow = {
@@ -214,7 +216,7 @@ type RulingRow = {
 type AppointmentRow = { kind: "inspection" | "policy_review"; status: string; starts_at: string; ends_at: string; contractor_phone: string | null; adjusters: { name: string } | null };
 type FlagRow = {
   id: string; rule: FlagRule; severity: string; state: string; operator_name: string; operator_result: Record<string, unknown>; conversation_id: string; created_at: string;
-  policyholders: { name: string; phone: string } | null; appointments: AppointmentRow | null; supervision_rulings: RulingRow[];
+  flagged_starts_at: string | null; flagged_ends_at: string | null; policyholders: { name: string; phone: string } | null; appointments: AppointmentRow | null; supervision_rulings: RulingRow[];
 };
 
 const staffGuidance = (row: GuidanceRow, flagId: string | null): StaffGuidance | null => {
@@ -228,10 +230,11 @@ const staffFlag = (row: FlagRow): StaffFlag => {
   return {
     id: row.id, rule: row.rule, severity: row.severity, operatorName: row.operator_name, operatorResult: row.operator_result, conversationId: row.conversation_id, createdAt: row.created_at,
     isOpen: row.state === "open",
+    flaggedTime: row.flagged_starts_at && row.flagged_ends_at ? { startsAt: row.flagged_starts_at, endsAt: row.flagged_ends_at } : null,
     policyholder: one(row.policyholders),
     appointment: appointment && { kind: appointment.kind, status: appointment.status, startsAt: appointment.starts_at, endsAt: appointment.ends_at, contractorPhone: appointment.contractor_phone, adjusterName: one(appointment.adjusters)?.name ?? null },
     rulings: [...row.supervision_rulings]
-      .sort((left, right) => Date.parse(right.decided_at) - Date.parse(left.decided_at))
+      .sort((left, right) => Number(left.superseded_by !== null) - Number(right.superseded_by !== null) || Date.parse(right.decided_at) - Date.parse(left.decided_at))
       .map((ruling) => {
         const entry = one(ruling.guidance_entries);
         return {
@@ -256,29 +259,42 @@ export const staffFlagById = async (session: Session, flagId: string): Promise<S
   return data ? staffFlag(data as unknown as FlagRow) : null;
 };
 
-export const guidanceInForce = async (session: Session): Promise<StaffGuidance[]> => {
+/** Guidance the assistant follows now, and how many rulings in force ask for it. */
+export type GuidanceInForce = StaffGuidance & { askedBy: number };
+
+export const guidanceInForce = async (session: Session): Promise<GuidanceInForce[]> => {
   const { data, error } = await session.client
     .from("guidance_entries")
-    .select(`${GUIDANCE_COLUMNS}, supervision_rulings(flag_id)`)
+    .select(`${GUIDANCE_COLUMNS}, scope_key, supervision_rulings!inner(flag_id, superseded_by)`)
     .eq("firm_id", session.firmId)
-    .eq("status", "active")
+    .in("status", ["active", "replaced"])
+    .is("supervision_rulings.superseded_by", null)
     .order("published_at", { ascending: false });
   if (error) throw new Error(`guidance could not be read (${error.code ?? "unknown"})`);
-  type Row = GuidanceRow & { supervision_rulings: { flag_id: string } | null };
-  return ((data ?? []) as unknown as Row[]).flatMap((row) => staffGuidance(row, one(row.supervision_rulings)?.flag_id ?? null) ?? []);
+  type Row = GuidanceRow & { scope_key: string; supervision_rulings: { flag_id: string } | null };
+  const rows = (data ?? []) as unknown as Row[];
+  return rows.flatMap((row) => {
+    const entry = row.status === "active" ? staffGuidance(row, one(row.supervision_rulings)?.flag_id ?? null) : null;
+    return entry ? [{ ...entry, askedBy: rows.filter((other) => other.kind === row.kind && other.scope_key === row.scope_key).length }] : [];
+  });
 };
 
-/** The weekly hours the firm has on file for a contractor. Empty means none. */
-export const contractorHours = async (session: Session, contractorPhone: string): Promise<AvailabilityWindow[]> => {
+/** The weekly hours the firm has on file for each contractor. A phone with none has no key. */
+export const contractorHours = async (session: Session, contractorPhones: readonly string[]): Promise<Record<string, AvailabilityWindow[]>> => {
+  if (contractorPhones.length === 0) return {};
   const { data, error } = await session.client
     .from("contractor_availability")
-    .select("weekday, starts_at, ends_at")
+    .select("contractor_phone, weekday, starts_at, ends_at")
     .eq("firm_id", session.firmId)
-    .eq("contractor_phone", contractorPhone)
+    .in("contractor_phone", [...new Set(contractorPhones)])
     .order("weekday")
     .order("starts_at");
   if (error) throw new Error(`contractor availability could not be read (${error.code ?? "unknown"})`);
-  return ((data ?? []) as { weekday: number; starts_at: string; ends_at: string }[]).map((row) => ({ weekday: row.weekday, startsAt: row.starts_at, endsAt: row.ends_at }));
+  const rows = (data ?? []) as { contractor_phone: string; weekday: number; starts_at: string; ends_at: string }[];
+  return rows.reduce<Record<string, AvailabilityWindow[]>>((found, row) => ({
+    ...found,
+    [row.contractor_phone]: [...(found[row.contractor_phone] ?? []), { weekday: row.weekday, startsAt: row.starts_at, endsAt: row.ends_at }],
+  }), {});
 };
 
 /** A ruling as a supervisor picks it: a verdict, and for a problem, optionally a guidance kind with its typed parameters and a note for staff. */
