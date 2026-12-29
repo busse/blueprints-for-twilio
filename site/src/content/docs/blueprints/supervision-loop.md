@@ -7,7 +7,7 @@ description: Turn a supervisor's ruling on a conversation into a limit a Twilio 
 
 This pattern blueprint shows how a business can correct an automated assistant without anyone editing its prompt. Twilio Conversation Intelligence runs custom language operators when a conversation ends, a fixed rule in code turns their results into a flag, a supervisor rules on the flag, and the ruling can publish guidance that the assistant follows from its next conversation. It was cut from the supervision loop in Visitline, the working demo, and trimmed to one mistake and one fix, for two fictional claims firms.
 
-This blueprint isn't ready yet. Its code is built and tested automatically, and it gets a repository of its own when it has been tried on a real Twilio account.
+This blueprint is an upcoming release. Its code is built and tested automatically, and it gets a repository of its own when it has been tried on a real Twilio account. The pattern is already built into Visitline, the working demo, with pages for supervisors. Its three operators returned their first results from a real call on December 11, 2026. No flag was due, and a flag raised from a real result hasn't been shown yet.
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 

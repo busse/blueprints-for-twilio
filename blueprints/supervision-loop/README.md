@@ -2,7 +2,7 @@
 
 This blueprint shows a developer how to let a business correct an automated assistant without anyone editing its prompt. Twilio Conversation Intelligence operators report on each conversation, a fixed rule in code turns a reported problem into a flag, a supervisor rules on the flag, and the ruling can publish guidance that the assistant's tools and database enforce from the next conversation on. An operator is a prompt that Conversation Intelligence runs over a finished conversation, returning a result in a schema you set. Twilio calls the kind this blueprint creates a custom language operator.
 
-This blueprint isn't ready yet. Its code is built and tested automatically, and it gets a repository of its own when it has been tried on a real Twilio account.
+This blueprint is an upcoming release. Its code is built and tested automatically, and it gets a repository of its own when it has been tried on a real Twilio account. The pattern is already built into Visitline, the working demo, with pages for supervisors. Its three operators returned their first results from a real call on December 11, 2026. No flag was due, and a flag raised from a real result hasn't been shown yet.
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 

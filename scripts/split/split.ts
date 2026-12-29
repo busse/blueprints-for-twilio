@@ -39,7 +39,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export type SplitTarget = {
   folder: string;
   repository: string;
-  /** Whether the split workflow pushes it. A blueprint that isn't ready yet stays in this repository only. */
+  /** Whether the split workflow pushes it. An upcoming release stays in this repository only. */
   publish: boolean;
   /** The repository's description on GitHub, set by hand when it's created (docs/publishing.md). */
   description: string;

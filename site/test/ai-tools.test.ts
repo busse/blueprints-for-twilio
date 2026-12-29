@@ -70,7 +70,7 @@ describe("the files for AI tools", () => {
     const home = built("index.html");
     for (const { page, isReady } of blueprints) {
       const card = home.split("<article").find((part) => part.includes(`/blueprints/${page}/`)) ?? "";
-      assert.equal(!card.includes("Not ready yet"), isReady, page);
+      assert.equal(!card.includes("Upcoming release"), isReady, page);
     }
   });
 
