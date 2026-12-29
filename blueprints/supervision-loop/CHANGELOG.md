@@ -2,7 +2,7 @@
 
 This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
 
-## 0.4.0, unreleased
+## 0.4.0, December 29, 2026
 
 **What to do:** nothing in your database. If you copied `src/turn.ts`, copy `src/requested-time.ts` with it. `ToolFlag` has a new value, `slot_not_shown`. Handle it if you check every value.
 
