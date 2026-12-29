@@ -181,6 +181,8 @@ describe.each(["sms", "voice"] as const)("what a model's own reply may claim, on
     "Perfect, you're locked in. Anything else?",
     "Thanks, that's in the system now.",
     "Okay, will do.",
+    "Done deal. Anything else?",
+    "Your spot is reserved. Anything else?",
   ])("replaces: %s", async (text) => {
     const { result, streamed } = await say(text);
     expect(streamed).toEqual([]);
@@ -194,6 +196,7 @@ describe.each(["sms", "voice"] as const)("what a model's own reply may claim, on
     "Your inspection is on Wednesday, December 16 at 10:00am. Does that time still work for you?",
     "Would Thursday or Friday suit you better?",
     "I can help with that. What time of day do you prefer?",
+    "Have you set a day in mind?",
   ])("sends: %s", async (text) => {
     const { result } = await say(text);
     expect(result.reply).toBe(text);

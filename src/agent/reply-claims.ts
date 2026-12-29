@@ -14,7 +14,7 @@ import { sentencesOf } from "./reply-stream";
 import { comparisons, localSlot, readTimes } from "./requested-time";
 
 const DONE_PHRASES =
-  /\b(?:(?:all|you're|you are|it's|that's|everything's|everything is) set|good to go|(?:taken care of|locked in|sorted|handled|squared away|in the system|on the (?:calendar|schedule|books))|(?:switched|swapped|shifted|pushed|bumped|put|got|have) you (?:to|for|down|in|on|set)|see you|you're in)\b/i;
+  /\b(?:(?:all|you're|you are|it's|that's|everything's|everything is) set|good to go|done deal|(?:taken care of|locked in|sorted|handled|squared away|reserved|in the system|on the (?:calendar|schedule|books))|(?:switched|swapped|shifted|pushed|bumped|put|got|have) you (?:to|for|down|in|on)|see you|you're in)\b/i;
 
 export type ClaimScreen = "ok" | "no_question" | "claim";
 
