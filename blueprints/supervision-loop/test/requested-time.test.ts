@@ -137,7 +137,7 @@ describe("a pick the message turns down", () => {
     "No thanks to Thursday, 1 please",
   ])("isn't sure when it says no and something else: %s", (message) => expect(refuses(message)).toBe("unsure"));
 
-  it.each(["2", "the second one please", "Option two", "Wednesday", "the Thursday one", "Wednesday at 9", "1pm works", "the one at one", "tomorrow at 1pm", "March 3 please", "the afternoon one", "Yeah, the third", "Thursday at one instead", "the ten one"])(
+  it.each(["the last one", "last one please", "2", "the second one please", "Option two", "Wednesday", "the Thursday one", "Wednesday at 9", "1pm works", "the one at one", "tomorrow at 1pm", "March 3 please", "the afternoon one", "Yeah, the third", "Thursday at one instead", "the ten one"])(
     "names another time than the first: %s",
     (message) => expect(refuses(message)).toBe("unsure"),
   );
@@ -160,6 +160,8 @@ describe("a pick the message turns down", () => {
     ["two numbers", "2, 3"],
     ["a range of days", "Monday to Thursday"],
   ])("leaves the choice to the model when it has %s: %s", (_why, message) => expect(refuses(message)).toBeNull());
+
+  it("reads the last one as the last on the list", () => expect(refuses("The last one, please", THURSDAY_ONE)).toBeNull());
 
   it("allows the first time on a day that isn't number 1", () => {
     expect(refuses("the first Thursday one", THURSDAY_ONE)).toBeNull();

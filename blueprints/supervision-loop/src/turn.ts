@@ -354,7 +354,8 @@ export const handleTurn = async (
   }
   if (listedThisTurn) return offer(state.listed);
   // The model wrote this and booked nothing, whatever it says. Code can't judge its words, so it adds what's booked.
+  // It doesn't say that nothing changed: after a move, "Thanks!" would make that read as if the move failed.
   const said = neutralize(modelText).trim().slice(0, 300) || `To move your inspection, reply "move" and I'll send open times.`;
-  const reply = `${said} ${unchanged}`;
+  const reply = `${said} Right now, your inspection is ${current}.`;
   return { reply, outcome: "clarifying", nextState: { offeredSlots: state.offered }, flags: state.flags, movedTo: null };
 };

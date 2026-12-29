@@ -34,6 +34,8 @@ const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "satur
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const SPOKEN_NUMBERS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const POSITIONS = ["first", "second", "third"];
+/** The last time on the list, whatever its number. */
+const LAST = -1;
 
 /** Words that change nothing about a request. */
 const FILLER = /\b(?:hi|hello|hey|please|thanks|thank you|ok|okay|yes|yeah|sure|great|perfect|good|um|uh|actually|instead)\b/g;
@@ -135,6 +137,7 @@ export const readTimes = (message: string): Reading => {
       else {
         if (word === "morning" || word === "afternoon") reading.partsOfDay.push(word);
         else if (/^\d{1,2}$/.test(word)) reading.numbers.push(Number(word));
+        else if (word === "last") reading.numbers.push(LAST);
         else if (POSITIONS.includes(word)) reading.numbers.push(POSITIONS.indexOf(word) + 1);
         else reading.otherWords.push(word);
         return word;
@@ -202,7 +205,7 @@ export const refusesPick = (message: string, startsAt: string, shown: readonly {
   const slot = localSlot(startsAt, timeZone, now);
   // A number that was on the list means that time. Any other is read as an hour, as in "the 9 one".
   const isNumber = (number: number): boolean => {
-    const named = shown[number - 1];
+    const named = number === LAST ? shown.at(-1) : shown[number - 1];
     return named ? Date.parse(named.startsAt) === Date.parse(startsAt) : number % 12 === slot.hour % 12;
   };
   // Two of a kind, such as "Monday to Thursday", can be a range, so they aren't compared.

@@ -342,6 +342,13 @@ describe("a turn where the model calls no tool", () => {
     const { port, booked } = fakePort();
     const result = await handleTurn({ message: "Move it to Tuesday at 8am", now: NOW }, { port, model: scripted([CLAIM]) });
     expect(booked).toEqual([]);
-    expect(result.reply).toBe(`${CLAIM} Nothing has changed: your inspection is still Monday, March 8 at 9:00am with Kim Decker.`);
+    expect(result.reply).toBe(`${CLAIM} Right now, your inspection is Monday, March 8 at 9:00am with Kim Decker.`);
+  });
+
+  it("doesn't say that nothing changed when they say thanks after a move", async () => {
+    const { port } = fakePort();
+    const moved = { ...CONTEXT, appointment: { ...CONTEXT.appointment, ...TUESDAY_AFTERNOON } };
+    const result = await handleTurn({ message: "Thanks!", now: NOW }, { port: { ...port, loadContext: async () => moved }, model: scripted(["You're welcome."]) });
+    expect(result.reply).toBe("You're welcome. Right now, your inspection is Tuesday, March 2 at 1:00pm with Kim Decker.");
   });
 });
