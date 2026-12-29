@@ -3,8 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 
-import { asksForTime, refusesPick } from "../src/requested-time";
+import { asksForTime, choosesPlainly, saysNo } from "../src/requested-time";
 import { formatWhen } from "../src/slots";
+import { ASK_FIRST, BOOKED_VISIT, LISTED, LIST_SENT_AT, LIST_ZONE, PLAIN_CHOICES } from "./choice-messages";
 
 const ZONE = "America/New_York";
 const NOW = new Date("2027-03-01T15:00:00.000Z");
@@ -105,12 +106,7 @@ describe("a message code doesn't accept", () => {
   });
 });
 
-describe("a pick the message turns down", () => {
-  const WEDNESDAY_NINE = "2027-03-03T14:00:00.000Z";
-  const THURSDAY_ONE = "2027-03-04T18:00:00.000Z";
-  const shown = [TUESDAY_NINE, WEDNESDAY_NINE, THURSDAY_ONE].map((startsAt) => ({ startsAt }));
-  const refuses = (message: string, startsAt = TUESDAY_NINE) => refusesPick(message, startsAt, shown, ZONE, NOW);
-
+describe("a message that only says no", () => {
   it.each([
     "None of those work for me",
     "None of these, sorry",
@@ -128,43 +124,57 @@ describe("a pick the message turns down", () => {
     "Keep it as it is please",
     "Please don’t move it",
     "Neither one works",
-  ])("says no: %s", (message) => expect(refuses(message)).toBe("no"));
+  ])("is a no: %s", (message) => expect(saysNo(message)).toBe(true));
 
   it.each([
     "None of those work, do you have Friday?",
     "I'm not interested in mornings, so the last one",
     "Never mind, the first one is fine",
     "No thanks to Thursday, 1 please",
-  ])("isn't sure when it says no and something else: %s", (message) => expect(refuses(message)).toBe("unsure"));
+    "I can't keep my appointment",
+    "Not the first one",
+    "The first one, please",
+    "Yes please",
+  ])("isn't when it says anything else: %s", (message) => expect(saysNo(message)).toBe(false));
+});
 
-  it.each(["the last one", "last one please", "2", "the second one please", "Option two", "Wednesday", "the Thursday one", "Wednesday at 9", "1pm works", "the one at one", "tomorrow at 1pm", "March 3 please", "the afternoon one", "Yeah, the third", "Thursday at one instead", "the ten one"])(
-    "names another time than the first: %s",
-    (message) => expect(refuses(message)).toBe("unsure"),
+describe("a plain choice from the list", () => {
+  const listed = LISTED.map((startsAt) => ({ startsAt }));
+  const numbersChosen = (message: string) =>
+    LISTED.flatMap((startsAt, index) => (choosesPlainly(message, startsAt, listed, BOOKED_VISIT, LIST_ZONE, new Date(LIST_SENT_AT)) ? [index + 1] : []));
+
+  it.each(PLAIN_CHOICES)("%s is number %i, and no other", (message, number) => expect(numbersChosen(message)).toEqual([number]));
+
+  it.each(ASK_FIRST)("isn't one: %s", (message) => expect(numbersChosen(message)).toEqual([]));
+
+  it("stops being one with any word nobody listed, wherever it stands", () => {
+    for (const [message] of PLAIN_CHOICES) {
+      const words = message.split(" ");
+      for (let at = 0; at <= words.length; at += 1) {
+        expect(numbersChosen([...words.slice(0, at), "roofer", ...words.slice(at)].join(" ")), message).toEqual([]);
+      }
+    }
+  });
+
+  const shown = [TUESDAY_NINE, "2027-03-03T14:00:00.000Z", "2027-03-04T18:00:00.000Z"].map((startsAt) => ({ startsAt }));
+  const chooses = (message: string, startsAt: string, current = CURRENT) => choosesPlainly(message, startsAt, shown, current, ZONE, NOW);
+
+  it.each(["tomorrow", "March 2", "Um, yeah, Tuesday at nine", "Good afternoon, the first one please", "the first one on Tuesday"])("reads the day and the time: %s", (message) =>
+    expect(chooses(message, TUESDAY_NINE)).toBe(true),
   );
 
-  it.each(["1", "one", "the first one", "Tuesday", "9am", "tomorrow", "March 2", "the morning one", "the nine one", "Good afternoon, the first one please", "No, the first one please", "Um, yeah, Tuesday at nine"])(
-    "allows the first: %s",
-    (message) => expect(refuses(message)).toBeNull(),
-  );
+  it("needs everything it names to fit the same time", () => {
+    expect(chooses("the second one on Tuesday", TUESDAY_NINE)).toBe(false);
+    expect(chooses("the second one on Tuesday", shown[1]!.startsAt)).toBe(false);
+    expect(chooses("Wednesday at 10", shown[1]!.startsAt)).toBe(false);
+    expect(chooses("the afternoon one", shown[2]!.startsAt)).toBe(true);
+  });
 
-  it.each([
-    ["no time at all", "Yes please"],
-    ["no time at all", "Can we move the inspection?"],
-    ["a number that may count people", "There will be 2 adults home"],
-    ["a word nobody listed", "Not Wednesday"],
-    ["a word nobody listed", "Whichever isn't Thursday"],
-    ["a reason to move", "I can't keep my appointment"],
-    ["a no to one time of several", "The second doesn't work"],
-    ["a no about something else", "Can I keep the same adjuster and take the later one?"],
-    ["a no about something else", "Please don't change the adjuster, but the last one is fine"],
-    ["two numbers", "2, 3"],
-    ["a range of days", "Monday to Thursday"],
-  ])("leaves the choice to the model when it has %s: %s", (_why, message) => expect(refuses(message)).toBeNull());
-
-  it("reads the last one as the last on the list", () => expect(refuses("The last one, please", THURSDAY_ONE)).toBeNull());
-
-  it("allows the first time on a day that isn't number 1", () => {
-    expect(refuses("the first Thursday one", THURSDAY_ONE)).toBeNull();
-    expect(refuses("the first Thursday one", WEDNESDAY_NINE)).toBe("unsure");
+  it("isn't one when it may mean the visit that's booked", () => {
+    const nextTuesday = "2027-03-09T14:00:00.000Z";
+    expect(chooses("Tuesday works", TUESDAY_NINE, nextTuesday)).toBe(false);
+    expect(chooses("the Tuesday one", TUESDAY_NINE, nextTuesday)).toBe(true);
+    expect(chooses("Tuesday, March 2", TUESDAY_NINE, nextTuesday)).toBe(true);
+    expect(chooses("Tuesday works", TUESDAY_NINE)).toBe(true);
   });
 });
