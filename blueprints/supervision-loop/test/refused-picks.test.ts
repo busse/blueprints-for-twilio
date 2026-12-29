@@ -69,6 +69,7 @@ const scripted = (steps: readonly Step[]): LanguageModel => {
 };
 
 const CLAIM = "You're all set for Tuesday at 8:00am.";
+const UNCHANGED = "Nothing has changed: your inspection is still Monday, March 8 at 9:00am with Kim Decker.";
 const listing = (slots: readonly Slot[]): string =>
   `Kim Decker has these open times: ${slots.map((slot, index) => `${index + 1}) ${formatWhen(slot.startsAt, ZONE)}`).join(", ")}. Reply with the number that works for you.`;
 
@@ -116,29 +117,53 @@ describe("after a refused pick", () => {
     const { port, booked } = fakePort({ firstWrite: { kind: "slot_taken" }, open: [] });
     const result = await handleTurn({ message: "1", now: NOW, state: { offeredSlots: numbered(OPEN) } }, { port, model: scripted([[1], CLAIM]) });
     expect(booked).toEqual([]);
-    expect(result.reply).toMatch(/^That time is no longer available\. Kim Decker has no open time that fits right now\./);
+    expect(result.reply).toBe(`That time is no longer available. Kim Decker has no open time that fits right now. ${UNCHANGED} To find another time, please contact Quarrystone Adjusting.`);
+  });
+});
+
+describe("a turn that can't help", () => {
+  it("says nothing has changed and who to contact when no time is open", async () => {
+    const { port, booked } = fakePort({ open: [] });
+    const result = await handleTurn({ message: "Can we move it?", now: NOW }, { port, model: scripted([["list"], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result.reply).toBe(`Kim Decker has no open time that fits right now. ${UNCHANGED} To find another time, please contact Quarrystone Adjusting.`);
+  });
+
+  it("says the same after a tool that isn't offered", async () => {
+    const { port, booked } = fakePort();
+    const model: LanguageModel = async () => ({ kind: "tool_calls", toolCalls: [{ id: "call-1", name: "cancel_appointment", arguments: {} }] });
+    const result = await handleTurn({ message: "Cancel it", now: NOW }, { port, model });
+    expect(booked).toEqual([]);
+    expect(result).toMatchObject({ outcome: "handed_off", flags: ["forbidden_tool_call"], reply: `I can't help with that here. ${UNCHANGED} For help, please contact Quarrystone Adjusting.` });
+  });
+
+  it("doesn't say whether the inspection moved after a database error it doesn't know", async () => {
+    const { port } = fakePort({ firstWrite: { kind: "refused", reason: "unknown" } });
+    const result = await handleTurn({ message: "1", now: NOW, state: { offeredSlots: numbered(OPEN) } }, { port, model: scripted([[1], CLAIM]) });
+    expect(result).toMatchObject({ outcome: "handed_off", movedTo: null, reply: "I couldn't confirm that change. Please contact Quarrystone Adjusting to check when your inspection is." });
   });
 });
 
 describe("a number that names no single time", () => {
   it.each([["the rule-based model", createRuleBasedModel()], ["a model that says it's booked", scripted([[1], CLAIM])], ["a model that lists and picks", scripted([[1], ["list"], [1]])]] as const)(
-    "gets the booked time and a question when nothing was offered, with %s",
+    "gets the booked time and how to move it when nothing was offered, with %s",
     async (_name, model) => {
       const { port, booked } = fakePort();
       const result = await handleTurn({ message: "1", now: NOW }, { port, model });
       expect(booked).toEqual([]);
-      expect(result.reply).toBe("Your inspection is Monday, March 8 at 9:00am with Kim Decker. Would you like to move it to another time?");
+      expect(result.reply).toBe("Your inspection is Monday, March 8 at 9:00am with Kim Decker. To move it, reply \"move\" and I'll send open times.");
       expect(result.nextState.offeredSlots).toEqual([]);
     },
   );
 
-  it("gets the offered times again when it isn't one of them", async () => {
+  it("gets open times, looked up again, when it isn't one of them", async () => {
     const { port, booked } = fakePort();
-    const offeredSlots = numbered(OPEN.slice(0, 2));
+    // The first one passed since it was offered.
+    const offeredSlots = numbered([slotAt(1, 10), TUESDAY_AFTERNOON]);
     const result = await handleTurn({ message: "3", now: NOW, state: { offeredSlots } }, { port, model: scripted([[3], CLAIM]) });
     expect(booked).toEqual([]);
-    expect(result.reply).toBe(`I don't have a time with that number. ${listing(OPEN.slice(0, 2))}`);
-    expect(result.nextState.offeredSlots).toEqual(offeredSlots);
+    expect(result.reply).toBe(`I don't have a time with that number. ${listing(OPEN.slice(0, 3))}`);
+    expect(result.nextState.offeredSlots).toEqual(numbered(OPEN.slice(0, 3)));
   });
 
   it("books nothing when the model lists first and the number now means another time", async () => {
@@ -164,5 +189,62 @@ describe("a first turn that names a time", () => {
     expect(booked).toEqual([OPEN[1]]);
     expect(result).toMatchObject({ outcome: "rescheduled", flags: [], movedTo: OPEN[1] });
     expect(result.reply).toBe("Your inspection is now Wednesday, March 3 at 1:00pm with Kim Decker. Reply here if you need to change it.");
+  });
+});
+
+describe("a time listed in the same turn", () => {
+  const CASES: readonly { shown: readonly Slot[]; message: string; steps: readonly Step[] }[] = [
+    { shown: [TUESDAY_MORNING], message: "3", steps: [["list", 3]] },
+    { shown: [], message: "1", steps: [["list", 1]] },
+    { shown: [], message: "Can we move the inspection?", steps: [["list", 1]] },
+    { shown: [], message: "Can we move the inspection?", steps: [["list"], [1], [2]] },
+    // Both times are open, and the model picks the one the message doesn't name.
+    { shown: [], message: "Can we move it to Wednesday at 1pm?", steps: [["list", 1]] },
+    // It names the time, but not in words that ask for it.
+    { shown: [], message: "Tuesday at 1pm doesn't work for me", steps: [["list", 1]] },
+  ];
+
+  it.each(CASES)("isn't booked when they were shown $shown.length times and wrote \"$message\"", async ({ shown, message, steps }) => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message, now: NOW, state: { offeredSlots: numbered(shown) } }, { port, model: scripted([...steps, CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result).toEqual({ reply: listing(OPEN.slice(0, 3)), outcome: "clarifying", nextState: { offeredSlots: numbered(OPEN.slice(0, 3)) }, flags: ["slot_not_shown"], movedTo: null });
+  });
+
+  it("is booked when the message names it, even if its number meant another time before", async () => {
+    const { port, booked } = fakePort();
+    const offeredSlots = numbered([TUESDAY_MORNING]);
+    const result = await handleTurn({ message: "Can you move it to Tuesday at 1pm?", now: NOW, state: { offeredSlots } }, { port, model: scripted([["list", 1]]) });
+    expect(booked).toEqual([TUESDAY_AFTERNOON]);
+    expect(result).toMatchObject({ outcome: "rescheduled", flags: [] });
+  });
+
+  it("is booked when an earlier list showed it under another number that's gone", async () => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message: "That one", now: NOW, state: { offeredSlots: [{ ...OPEN[2]!, slotId: "slot-1" }] } }, { port, model: scripted([["list", 3]]) });
+    expect(booked).toEqual([OPEN[2]]);
+    expect(result.outcome).toBe("rescheduled");
+  });
+});
+
+describe("guidance published during a turn", () => {
+  it("applies to the list that turn sends", async () => {
+    const { port } = fakePort({ firstWrite: { kind: "guidance_refused" }, open: [slotAt(3, 13), ...OPEN] });
+    let reads = 0;
+    const readGuidance: SchedulingPort["readGuidance"] = async () => {
+      reads += 1;
+      return reads === 1 ? { guidance: [], contractorWindows: [] } : { guidance: [GUIDANCE], contractorWindows: CONTRACTOR_WINDOWS };
+    };
+    const result = await handleTurn({ message: "1", now: NOW, state: { offeredSlots: numbered([TUESDAY_MORNING]) } }, { port: { ...port, readGuidance }, model: scripted([[1]]) });
+    expect(result.nextState.offeredSlots).toEqual(numbered(OPEN.slice(0, 3)));
+  });
+});
+
+describe("a turn where the model calls no tool", () => {
+  it("ends with what's booked, whatever the model says", async () => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message: "Move it to Tuesday at 8am", now: NOW }, { port, model: scripted([CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result.reply).toBe(`${CLAIM} Nothing has changed: your inspection is still Monday, March 8 at 9:00am with Kim Decker.`);
   });
 });

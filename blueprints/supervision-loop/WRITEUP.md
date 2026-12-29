@@ -39,7 +39,7 @@ Read the loop clockwise from the top. Only step 4 is a person, and nothing a per
 
 This pattern was shown on Cloudflare Workers and Supabase: the webhook runs in a Worker, and flags, rulings, guidance, and appointments live in Supabase. It hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints. The turn, the guard, the reader, and the rule are plain TypeScript with no platform dependency, so moving it means a new webhook host and a Postgres with the same functions, and nobody has tried that.
 
-## The pattern in 228 lines
+## The pattern in 232 lines
 
 Read these in order. They're the whole loop: an operator's result read strictly, a flag raised by a fixed rule, a ruling that publishes typed guidance, and that guidance enforced at the tools and again in the database.
 
@@ -51,11 +51,11 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 4 | `supabase/migrations/20261212300004_functions.sql` | 168–176, 201–211, 229–243 | `supervision_rule`: a supervisor's ruling, and the typed guidance it publishes as a new version |
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
-| 7 | `src/turn.ts` | 162–169, 199–207, 219–221 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
+| 7 | `src/turn.ts` | 173–181, 215–223, 235–240 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
 | 8 | `supabase/migrations/20261212300004_functions.sql` | 46–71 | `guidance_allows_slot`: whether a time fits the firm's active guidance |
 | 9 | `supabase/migrations/20261229140001_refuse_past_times.sql` | 38–41 | Where `appointment_reschedule`, as this migration restates it, calls it to refuse a time with `VL010` |
 
-That's 228 lines. Everything else is scaffolding: the signature check (`src/signature.ts`), the Worker's routing and firm lookup (`src/worker.ts`, `src/database.ts`), the operator definitions and the open-slot search (`src/slots.ts`), the prompt text and the model interface, the schema, row-level security, and seed in `supabase/`, the fakes, the scripts, and the tests. Row-level security keeps each firm's flags and guidance apart, and the claim relies on it, but it's the same firm isolation any Supabase app needs, so it isn't counted here.
+That's 232 lines. Everything else is scaffolding: the signature check (`src/signature.ts`), the Worker's routing and firm lookup (`src/worker.ts`, `src/database.ts`), the operator definitions and the open-slot search (`src/slots.ts`), the prompt text and the model interface, the schema, row-level security, and seed in `supabase/`, the fakes, the scripts, and the tests. Row-level security keeps each firm's flags and guidance apart, and the claim relies on it, but it's the same firm isolation any Supabase app needs, so it isn't counted here.
 
 ## Design decisions
 
@@ -87,11 +87,25 @@ The tradeoff is that a supervisor can only say what the list lets them say. A ne
 
 The turn builds a slot guard from the firm's active guidance and the contractor's weekly windows. The open-slot search keeps only slots inside a window, the reschedule tool checks the guard again before it writes, so a slot offered before the guidance existed is refused, and a contractor with no windows on file fits no slot at all. Then `appointment_reschedule` runs the same check in the database (`guidance_allows_slot`) and refuses a slot that breaks it with `VL010`. It also refuses a time that has passed, with `VL016`, for the agent and the supervisor. The two hours' notice is only in the assistant's tool, because a supervisor may book sooner.
 
-A refused pick ends the turn. Nothing else is booked in it, and code writes the reply, with new times it lists itself. We don't leave that to the model, because a model could book a time the policyholder never saw, or say the refused one is booked. The model still writes the reply in a turn where it calls no tool, so in such a turn it could claim a booking that didn't happen.
+A refused pick ends the turn. Nothing else is booked in it, and code writes the reply, with new times it lists itself. We don't leave that to the model, because a model could book a time the policyholder never saw, or say the refused one is booked.
 
 Visitline also checks guidance in its `appointment_reschedule`, but only when the caller is the firm's agent account, and refuses a slot that breaks it with `VL010`. Staff there can still book any time. We check every caller here, because a person, a script, or a future tool with a bug can call the booking function without going through the assistant's tools, and the claim is about what the system does, whoever asks. The claim test calls `appointment_reschedule` as the agent and as the supervisor with a morning time, and both are refused.
 
 The alternative was to rely on the prompt, with a sentence telling the model to check the contractor's hours. We didn't choose it because the model is the one part of the system that reads untrusted text. The tradeoff of checking twice is that the TypeScript guard and the SQL function must agree. The claim test runs both, and taking either away fails a test.
+
+### We book a time nobody was shown only when the message names it
+
+A model can list open times and book one of them in the same turn. That's right when the policyholder wrote "Can you move it to Tuesday at 9am?", and wrong when they wrote "Can we move the inspection?" Code can't tell what a sentence means, so `src/requested-time.ts` checks something narrower. The message must have one clock time and a day, both must match the slot, and every other word must be on a short list, such as "can", "move", and "please". A word that isn't on the list, such as "not", "from", or "or", makes the answer no. Then nothing is booked, and the policyholder gets the open times and picks one.
+
+The alternative was to accept any message that contains the day and the time. We didn't choose it because "Tuesday at 9am doesn't work for me" contains both. The tradeoff is that some plain requests cost one more message, such as "My sister can be there Tuesday at 9am", "next Tuesday at 9am", or a time in another language.
+
+This is what stays possible:
+
+- The model chooses among the times the policyholder was shown. If they write "2" and it picks the first, the first is booked. Code doesn't read the choice.
+- A message can name a time in listed words and mean something else, such as "Our visit, Tuesday at 9am". If that time is open, and the model lists it and picks it, it's booked.
+- A model that calls no tool writes its own reply, and could claim a booking in it. Code can't judge the words, so it ends that reply with "Nothing has changed: your inspection is still" and the time that's booked.
+- Guidance is read again before every list. A ruling published after that read isn't in the list, but the pick is refused, by the tool or the database.
+- The rule-based stand-in model reads one message at a time, so it doesn't know what "Yes, please" answers. The reply that code writes for a number with no list behind it no longer asks a yes-or-no question. The stand-in's own question still does.
 
 ### We add one guidance sentence to the prompt, and it decides nothing
 
