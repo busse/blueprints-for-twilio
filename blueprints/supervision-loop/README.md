@@ -44,7 +44,7 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 4 | `supabase/migrations/20261212300004_functions.sql` | 168–176, 201–211, 229–243 | `supervision_rule`: a supervisor's ruling, and the typed guidance it publishes as a new version |
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
-| 7 | `src/turn.ts` | 173–181, 215–223, 235–240 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
+| 7 | `src/turn.ts` | 181–189, 229–238, 250–254 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
 | 8 | `supabase/migrations/20261212300004_functions.sql` | 46–71 | `guidance_allows_slot`: whether a time fits the firm's active guidance |
 | 9 | `supabase/migrations/20261229140001_refuse_past_times.sql` | 38–41 | Where `appointment_reschedule`, as this migration restates it, calls it to refuse a time with `VL010` |
 
@@ -62,7 +62,8 @@ What it does today:
 - Enforces guidance at the assistant's tools, and again in the database function that books a time
 - Refuses to move an appointment to a time that has passed, for the agent and the supervisor
 - Books nothing more in a turn once a policyholder's pick is refused, and says so in a reply that code writes, with new times. A pick is refused when the time has passed, starts in under two hours, was taken, or breaks the guidance
-- Books a time in the turn that listed it only when the policyholder was shown it before, or their message names its day and clock time in words the code knows. Otherwise they get the list and pick
+- Books a time in the turn that listed it only when the policyholder was shown it before, or their message names its day and clock time in words the code knows. Otherwise they get the list and pick. A message that describes the booked inspection doesn't count
+- Doesn't book a shown time after a clear no, or when the message plainly names another number, day, or time
 - Keeps a supervisor's note for staff in a table the agent account can't read
 - Signs in as each firm's agent or supervisor with the public anon key, and never holds the service role key
 - Denies every row by default with row-level security, so one firm's flags and guidance never reach another
@@ -181,7 +182,7 @@ Each inspection is booked 5 days after the stack was last reset, at 2pm firm tim
 - An attack in a policyholder message, an operator result, or a staff note changes nothing the assistant may do, with a well-behaved model and with a model that obeys it in five ways.
 - Cobalt Fen's conversation still books a morning, its agent reads none of Quarrystone's guidance, and Quarrystone's supervisor can't see or rule on Cobalt Fen's flag.
 
-`test/database.test.ts` checks row-level security, the grants, and each function's refusals, such as a time that has passed. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/refused-picks.test.ts` runs models that misbehave after a pick is refused: they try to book another time, or say the refused one is booked. It also runs models that list a time and book it unasked. `test/requested-time.test.ts` covers which messages code accepts as asking for a time. `test/setup-operators.test.ts` runs the setup against a fake Twilio API.
+`test/database.test.ts` checks row-level security, the grants, and each function's refusals, such as a time that has passed. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/refused-picks.test.ts` runs models that misbehave after a pick is refused: they try to book another time, or say the refused one is booked. It also runs models that list a time and book it unasked, or pick a shown time the message turns down. `test/requested-time.test.ts` covers which messages code reads as asking for a time or turning one down. `test/setup-operators.test.ts` runs the setup against a fake Twilio API.
 
 Each layer has a test that fails when it's taken away. Making the tools ignore the guidance, so that it's only a sentence in the prompt, fails 15 of the claim test's 23 tests. Removing the database check fails 1. Letting the reader accept extra keys fails 7 tests, 6 of them in the claim test. Letting every account read every firm's guidance fails 2. These figures come from making each change by hand and running `make test`. No script in the repo repeats them. CI copies the blueprint to an empty directory, starts its Supabase stack, and runs `make check` there.
 

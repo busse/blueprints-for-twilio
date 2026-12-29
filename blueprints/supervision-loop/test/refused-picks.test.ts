@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { ActiveGuidance, Slot } from "../src/guidance";
 import type { LanguageModel, ModelResponse } from "../src/model";
 import { formatWhen } from "../src/slots";
-import { handleTurn, type ConversationContext, type OfferedSlot, type SchedulingPort, type WriteResult } from "../src/turn";
+import { executeToolCall, handleTurn, MODEL_CALLS_PER_TURN, type ConversationContext, type OfferedSlot, type SchedulingPort, type WriteResult } from "../src/turn";
 import { createRuleBasedModel } from "../fakes/rule-based-model";
 import { CONTRACTOR_WINDOWS } from "../fakes/values";
 
@@ -224,6 +224,74 @@ describe("a time listed in the same turn", () => {
     const result = await handleTurn({ message: "That one", now: NOW, state: { offeredSlots: [{ ...OPEN[2]!, slotId: "slot-1" }] } }, { port, model: scripted([["list", 3]]) });
     expect(booked).toEqual([OPEN[2]]);
     expect(result.outcome).toBe("rescheduled");
+  });
+});
+
+describe("a message that describes the booked visit", () => {
+  it.each(["Can you move my inspection on Tuesday at 1pm?", "You put me on Tuesday at 1pm", "Could I change Tuesday at 1pm", "switch my Tuesday at 1pm"])("gets the list: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message, now: NOW }, { port, model: scripted([["list"], [1], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result).toMatchObject({ reply: listing(OPEN.slice(0, 3)), flags: ["slot_not_shown"] });
+  });
+
+  it("gets the list when the weekday and time are the booked visit's", async () => {
+    const open = [slotAt(2, 14)];
+    const { port, booked } = fakePort({ open });
+    const loadContext = async () => ({ ...CONTEXT, appointment: { ...CONTEXT.appointment, ...slotAt(9, 14) } });
+    const result = await handleTurn({ message: "Can you move it to Tuesday at 9am?", now: NOW }, { port: { ...port, loadContext }, model: scripted([["list", 1]]) });
+    expect(booked).toEqual([]);
+    expect(result).toMatchObject({ reply: listing(open), flags: ["slot_not_shown"] });
+  });
+});
+
+describe("a model that picks a shown time the message turns down", () => {
+  const offeredSlots = numbered(OPEN.slice(0, 3));
+
+  it.each(["None of those work for me", "Never mind, leave it where it is", "No thanks, keep the original"])("books nothing after a clear no: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[1], [2], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result).toEqual({ reply: `${UNCHANGED} To move it, reply "move" and I'll send open times.`, outcome: "no_action", nextState: { offeredSlots }, flags: ["policyholder_said_no"], movedTo: null });
+  });
+
+  it.each(["2", "The second one, please.", "Wednesday", "Thursday at 1pm"])("sends the open times when it names another: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[1], [2], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result).toEqual({ reply: listing(OPEN.slice(0, 3)), outcome: "clarifying", nextState: { offeredSlots }, flags: ["another_time_named"], movedTo: null });
+  });
+});
+
+describe("the limits of one turn", () => {
+  it("stops at the booking when one response picks two times", async () => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message: "Yes please", now: NOW, state: { offeredSlots: numbered(OPEN.slice(0, 3)) } }, { port, model: scripted([[1, 2]]) });
+    expect(booked).toEqual([OPEN[0]]);
+    expect(result).toMatchObject({ outcome: "rescheduled", flags: [], movedTo: OPEN[0] });
+  });
+
+  it("refuses any tool call after a booking", async () => {
+    const { port, booked } = fakePort();
+    const guard = { fits: () => true, applies: [] };
+    const state: Parameters<typeof executeToolCall>[1] = { guard, listed: [], offered: numbered(OPEN), movedTo: numbered(OPEN)[0]!, flags: [] };
+    const call = { id: "call-1", name: "reschedule_appointment", arguments: { slot_id: "slot-2" } };
+    const outcome = await executeToolCall(call, state, { port, context: CONTEXT, message: "Yes please", readGuard: async () => guard, now: NOW });
+    expect(booked).toEqual([]);
+    expect(outcome).toEqual({ kind: "refuse" });
+    expect(state.flags).toEqual(["extra_action_refused"]);
+  });
+
+  it("records the limit when the model only calls tools", async () => {
+    const { port } = fakePort();
+    let calls = 0;
+    const model: LanguageModel = async () => {
+      calls += 1;
+      return { kind: "tool_calls", toolCalls: [{ id: `call-${calls}`, name: "list_open_slots", arguments: {} }] };
+    };
+    const result = await handleTurn({ message: "Can we move it?", now: NOW }, { port, model });
+    expect(calls).toBe(MODEL_CALLS_PER_TURN);
+    expect(result).toMatchObject({ reply: listing(OPEN.slice(0, 3)), flags: ["tool_limit_reached"] });
   });
 });
 

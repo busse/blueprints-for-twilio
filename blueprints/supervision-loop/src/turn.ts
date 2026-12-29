@@ -26,10 +26,13 @@
 //    policyholder was shown it before, or their message names its day and clock
 //    time in words code knows (src/requested-time.ts). Otherwise they get the
 //    list and pick. When a message names the time, rule 8 doesn't apply.
+// 10. A shown time isn't booked when the message says a clear no, or plainly
+//    names another number, day, or time. Code reads only the words it knows,
+//    so in any other message the model's choice stands.
 
 import { guidancePromptLines, slotGuardFor, type GuidanceSnapshot, type Slot, type SlotGuard } from "./guidance";
 import type { ConversationMessage, LanguageModel, ToolCall, ToolDefinition, ToolResult } from "./model";
-import { asksForTime } from "./requested-time";
+import { asksForTime, refusesPick } from "./requested-time";
 import { formatWhen, LEAD_TIME_MS } from "./slots";
 
 export type ConversationContext = {
@@ -73,6 +76,8 @@ export type ToolFlag =
   | "slot_too_soon"
   | "slot_number_reused"
   | "slot_not_shown"
+  | "policyholder_said_no"
+  | "another_time_named"
   | "port_refused";
 
 export type TurnResult = {
@@ -142,6 +147,8 @@ type ToolOutcome =
   | { kind: "continue" | "finish"; result: ToolResult }
   /** The pick wasn't booked, and this slot is no longer available. Null when no single slot has that number. */
   | { kind: "pick_refused"; slot: Slot | null }
+  /** The policyholder turned down every time, or asked to leave the inspection alone. */
+  | { kind: "declined" }
   | { kind: "refuse" };
 
 type ExecutorInput = { port: SchedulingPort; context: ConversationContext; message: string; readGuard: () => Promise<SlotGuard>; now: Date };
@@ -181,7 +188,8 @@ const slotsToOffer = async (state: ExecutorState, input: ExecutorInput, partOfDa
   return fitting.slice(0, SLOTS_PER_LIST).map((slot, index) => ({ ...slot, slotId: `slot-${index + 1}` }));
 };
 
-const executeToolCall = async (call: ToolCall, state: ExecutorState, input: ExecutorInput): Promise<ToolOutcome> => {
+/** Runs one tool call. Exported so a test can show that nothing is written after a booking. */
+export const executeToolCall = async (call: ToolCall, state: ExecutorState, input: ExecutorInput): Promise<ToolOutcome> => {
   const refuse = (flag: ToolFlag): ToolOutcome => {
     state.flags.push(flag);
     return { kind: "refuse" };
@@ -207,10 +215,16 @@ const executeToolCall = async (call: ToolCall, state: ExecutorState, input: Exec
     return { kind: "pick_refused", slot: unavailable };
   };
   if (!slot) return refusePick("unknown_slot");
-  if (listed && !asksForTime(input.message, listed.startsAt, context.firm.timeZone, now)) {
+  if (listed && !asksForTime(input.message, listed.startsAt, context.appointment.startsAt, context.firm.timeZone, now)) {
     const sameStart = (candidate: OfferedSlot) => Date.parse(candidate.startsAt) === Date.parse(listed.startsAt);
     if (offered && !sameStart(offered)) return refusePick("slot_number_reused", null);
     if (!state.offered.some(sameStart)) return refusePick("slot_not_shown", null);
+  }
+  const refusal = refusesPick(input.message, slot.startsAt, state.offered, context.firm.timeZone, now);
+  if (refusal === "another_time") return refusePick("another_time_named", null);
+  if (refusal === "no") {
+    state.flags.push("policyholder_said_no");
+    return { kind: "declined" };
   }
   if (Date.parse(slot.startsAt) < now.getTime() + LEAD_TIME_MS) return refusePick("slot_too_soon");
   if (!state.guard.fits(slot)) return refusePick("guidance_refused");
@@ -282,6 +296,15 @@ export const handleTurn = async (
     return { reply, outcome: "clarifying", nextState: { offeredSlots: [] }, flags: state.flags, movedTo: null };
   };
 
+  // The shown times stay open to a later pick, such as "actually, 2 works".
+  const leaveAlone = (): TurnResult => ({
+    reply: `${unchanged} To move it, reply "move" and I'll send open times.`,
+    outcome: "no_action",
+    nextState: { offeredSlots: state.offered },
+    flags: state.flags,
+    movedTo: null,
+  });
+
   let modelText = "";
   let listedThisTurn = false;
   turn: for (let call = 0; call < MODEL_CALLS_PER_TURN; call += 1) {
@@ -296,6 +319,7 @@ export const handleTurn = async (
       const outcome = await executeToolCall(toolCall, state, executorInput);
       if (outcome.kind === "refuse") return handOff();
       if (outcome.kind === "pick_refused") return answerRefusedPick(outcome.slot);
+      if (outcome.kind === "declined") return leaveAlone();
       listedThisTurn ||= toolCall.name === "list_open_slots";
       results.push(outcome.result);
       if (outcome.kind === "finish") break turn;

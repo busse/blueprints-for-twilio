@@ -4,10 +4,12 @@ This file lists the versions of this blueprint, newest first, and what each one 
 
 ## 0.4.0, December 29, 2026
 
-**What to do:** nothing in your database. If you copied `src/turn.ts`, copy `src/requested-time.ts` with it. `ToolFlag` has a new value, `slot_not_shown`. Handle it if you check every value.
+**What to do:** nothing in your database. If you copied `src/turn.ts`, copy `src/requested-time.ts` with it. `ToolFlag` has three new values: `slot_not_shown`, `policyholder_said_no`, and `another_time_named`. Handle them if you check every value.
 
 - A time listed in a turn is booked in that turn only when the policyholder was shown it before, or their message names its day and clock time, as in "Can you move it to Tuesday at 9am?" Until now, a model could list times and book one the policyholder had never seen or asked for. They were told which time was booked.
 - Code decides whether a message names a time, from a short list of words it knows. With any other word in the message, the policyholder gets the open times and picks. [WRITEUP.md](WRITEUP.md#we-book-a-time-nobody-was-shown-only-when-the-message-names-it) says what stays possible.
+- A message that describes the booked inspection, such as "Can you move my inspection on Tuesday at 9am?", isn't read as asking for that time.
+- A shown time isn't booked after a clear no, such as "None of those work for me", or when the message plainly names another number, day, or time. The model could book it anyway. Code reads only the words it knows, so in other messages the model's choice stands.
 - A number that isn't in the offer gets open times that were looked up again. The old offer was repeated, and could include a time that had passed.
 - Guidance is read again before every list of times, so a ruling published during a turn applies to the times that turn offers.
 - When the model calls no tool, its reply ends with the time that's booked. The model could claim a booking that didn't happen.

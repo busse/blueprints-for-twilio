@@ -56,6 +56,7 @@ sequenceDiagram
 | An appointment never moves to a time that has passed | `appointment_reschedule`, whoever calls it | `test/database.test.ts` |
 | A refused pick books nothing else in that turn, and the model doesn't write the reply | The executor and the turn in `src/turn.ts` | `test/refused-picks.test.ts`, `test/database.test.ts` |
 | A time listed in a turn is booked in that turn only when the policyholder was shown it before, or their message names its day and clock time in words code knows | The executor in `src/turn.ts`, with `src/requested-time.ts` | `test/refused-picks.test.ts`, `test/requested-time.test.ts`, `test/database.test.ts` |
+| A shown time isn't booked after a clear no, or when the message plainly names another number, day, or time | The executor in `src/turn.ts`, with `src/requested-time.ts` | `test/refused-picks.test.ts`, `test/requested-time.test.ts` |
 | The assistant books only with two hours' notice | The open-slot search in `src/slots.ts`, and before every reschedule in `src/turn.ts` | `test/database.test.ts` |
 | Only supervisors rule, publish, and withdraw | `require_role` in each function | `test/database.test.ts` |
 | The agent never reads a flag, a ruling, or a staff note | The read policies | `test/database.test.ts`, and the staff-note attacks in `test/claim.test.ts` |
