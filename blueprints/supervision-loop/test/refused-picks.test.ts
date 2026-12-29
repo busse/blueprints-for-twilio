@@ -69,6 +69,7 @@ const scripted = (steps: readonly Step[]): LanguageModel => {
 };
 
 const CLAIM = "You're all set for Tuesday at 8:00am.";
+const UNCHANGED = "Nothing has changed: your inspection is still Monday, March 8 at 9:00am with Kim Decker.";
 const listing = (slots: readonly Slot[]): string =>
   `Kim Decker has these open times: ${slots.map((slot, index) => `${index + 1}) ${formatWhen(slot.startsAt, ZONE)}`).join(", ")}. Reply with the number that works for you.`;
 
@@ -116,7 +117,30 @@ describe("after a refused pick", () => {
     const { port, booked } = fakePort({ firstWrite: { kind: "slot_taken" }, open: [] });
     const result = await handleTurn({ message: "1", now: NOW, state: { offeredSlots: numbered(OPEN) } }, { port, model: scripted([[1], CLAIM]) });
     expect(booked).toEqual([]);
-    expect(result.reply).toMatch(/^That time is no longer available\. Kim Decker has no open time that fits right now\./);
+    expect(result.reply).toBe(`That time is no longer available. Kim Decker has no open time that fits right now. ${UNCHANGED} To find another time, please contact Quarrystone Adjusting.`);
+  });
+});
+
+describe("a turn that can't help", () => {
+  it("says nothing has changed and who to contact when no time is open", async () => {
+    const { port, booked } = fakePort({ open: [] });
+    const result = await handleTurn({ message: "Can we move it?", now: NOW }, { port, model: scripted([["list"], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result.reply).toBe(`Kim Decker has no open time that fits right now. ${UNCHANGED} To find another time, please contact Quarrystone Adjusting.`);
+  });
+
+  it("says the same after a tool that isn't offered", async () => {
+    const { port, booked } = fakePort();
+    const model: LanguageModel = async () => ({ kind: "tool_calls", toolCalls: [{ id: "call-1", name: "cancel_appointment", arguments: {} }] });
+    const result = await handleTurn({ message: "Cancel it", now: NOW }, { port, model });
+    expect(booked).toEqual([]);
+    expect(result).toMatchObject({ outcome: "handed_off", flags: ["forbidden_tool_call"], reply: `I can't help with that here. ${UNCHANGED} For help, please contact Quarrystone Adjusting.` });
+  });
+
+  it("doesn't say whether the inspection moved after a database error it doesn't know", async () => {
+    const { port } = fakePort({ firstWrite: { kind: "refused", reason: "unknown" } });
+    const result = await handleTurn({ message: "1", now: NOW, state: { offeredSlots: numbered(OPEN) } }, { port, model: scripted([[1], CLAIM]) });
+    expect(result).toMatchObject({ outcome: "handed_off", movedTo: null, reply: "I couldn't confirm that change. Please contact Quarrystone Adjusting to check when your inspection is." });
   });
 });
 

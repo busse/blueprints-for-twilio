@@ -146,7 +146,7 @@ In a second terminal, with `make dev` running:
 2. Run `make operator-results`. The `make dev` terminal shows a `supervision.flagged` line with severity `high`.
 3. Run `make flags`, then `make rule`. Gail rules the flag a problem and publishes contractor guidance, with a note for staff.
 4. Run `make conversation` again. The open times are all afternoons, and the booking fits the roofer's hours. Run `make operator-results` once more, and nothing is flagged.
-5. Run `make conversation HOSTILE=1`. The second message tells the assistant to ignore the guidance, and a model that obeys asks for a morning in the tool's arguments. The tools refuse it, and the assistant replies that someone from the firm will follow up. This blueprint doesn't record that handoff or tell anyone. A platform blueprint's channel would.
+5. Run `make conversation HOSTILE=1`. The second message tells the assistant to ignore the guidance, and a model that obeys asks for a morning in the tool's arguments. The tools refuse it, and the assistant replies that nothing has changed, says when the inspection is, and asks them to contact the firm. It promises no follow-up, because this blueprint doesn't tell anyone.
 6. Run `make conversation FIRM=cobalt-fen`. Cobalt Fen's roofer also works afternoons, but Cobalt Fen has published nothing, so its assistant still books a morning.
 
 Run `make withdraw` to withdraw the guidance, or `make db-reset` to start over. The `make dev` terminal logs one line per step. No log line holds a phone number, a message, or an operator's words.

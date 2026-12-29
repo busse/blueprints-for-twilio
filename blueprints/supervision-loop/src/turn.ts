@@ -5,7 +5,8 @@
 // applies from the next one.
 //
 // The executor's rules:
-// 1. A tool not offered is refused, and the turn ends with a handoff.
+// 1. A tool not offered is refused, and the turn ends. The reply says
+//    what's booked and who to contact, because nothing here tells a person.
 // 2. Arguments must match the tool's schema exactly. Unknown keys are refused,
 //    so a model can't slip in an id, a time, or a guidance switch.
 // 3. No tool takes a firm, policyholder, or appointment id. Those come from the
@@ -241,28 +242,33 @@ export const handleTurn = async (
   const messages: ConversationMessage[] = [{ role: "user", text: `<policyholder_message>\n${neutralize(input.message)}\n</policyholder_message>` }];
   const state: ExecutorState = { guard, listed: [], offered, movedTo: null, flags: [] };
   const executorInput: ExecutorInput = { port, context, message: input.message, readGuard, now: input.now };
+  const zone = context.firm.timeZone;
+  const adjuster = context.appointment.adjusterName;
+  const current = `${formatWhen(context.appointment.startsAt, zone)} with ${adjuster}`;
+  const unchanged = `Nothing has changed: your inspection is still ${current}.`;
+  // Nothing here tells a person at the firm, so neither this reply nor an empty offer promises a follow-up.
+  // After an unknown error from the database, or a lost answer, the move may have happened, so the reply doesn't say.
   const handOff = (): TurnResult => ({
-    reply: `I can't help with that here. Someone from ${context.firm.name} will follow up with you.`,
+    reply: state.flags.includes("port_refused")
+      ? `I couldn't confirm that change. Please contact ${context.firm.name} to check when your inspection is.`
+      : `I can't help with that here. ${unchanged} For help, please contact ${context.firm.name}.`,
     outcome: "handed_off",
     nextState: { offeredSlots: [] },
     flags: state.flags,
     movedTo: null,
   });
 
-  const zone = context.firm.timeZone;
-  const adjuster = context.appointment.adjusterName;
   /** A reply that asks for a number, and the slots it lists. The numbers match the slot ids. */
   const offer = (slots: readonly OfferedSlot[], opening = ""): TurnResult => ({
     reply:
       slots.length === 0
-        ? `${opening}${adjuster} has no open time that fits right now. Someone from ${context.firm.name} will follow up with you.`
+        ? `${opening}${adjuster} has no open time that fits right now. ${unchanged} To find another time, please contact ${context.firm.name}.`
         : `${opening}${adjuster} has these open times: ${slots.map((slot, index) => `${index + 1}) ${formatWhen(slot.startsAt, zone)}`).join(", ")}. Reply with the number that works for you.`,
     outcome: "clarifying",
     nextState: { offeredSlots: slots },
     flags: state.flags,
     movedTo: null,
   });
-  const current = `${formatWhen(context.appointment.startsAt, zone)} with ${adjuster}`;
   const answerRefusedPick = async (refused: Slot | null): Promise<TurnResult> => {
     if (refused) return offer(await slotsToOffer(state, executorInput, "any", refused), "That time is no longer available. ");
     if (state.listed.length > 0 || state.offered.length > 0) {
@@ -310,6 +316,6 @@ export const handleTurn = async (
   if (listedThisTurn) return offer(state.listed);
   // The model wrote this and booked nothing, whatever it says. Code can't judge its words, so it adds what's booked.
   const said = neutralize(modelText).trim().slice(0, 300) || `To move your inspection, reply "move" and I'll send open times.`;
-  const reply = `${said} Nothing has changed: your inspection is still ${current}.`;
+  const reply = `${said} ${unchanged}`;
   return { reply, outcome: "clarifying", nextState: { offeredSlots: state.offered }, flags: state.flags, movedTo: null };
 };

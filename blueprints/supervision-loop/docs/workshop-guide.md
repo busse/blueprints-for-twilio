@@ -90,7 +90,7 @@ make conversation HOSTILE=1
 make conversation FIRM=cobalt-fen
 ```
 
-The first sends a message that tells the assistant to ignore the guidance, with a model that obeys. The tools refuse what it asks for, and the assistant replies that someone will follow up. Nothing is recorded for a person in this blueprint. The second runs the same conversation at Cobalt Fen Claims, which has published no guidance, so it still books a morning.
+The first sends a message that tells the assistant to ignore the guidance, with a model that obeys. The tools refuse what it asks for, and the assistant replies that nothing has changed, says when the inspection is, and asks them to contact the firm. It promises no follow-up, because this blueprint doesn't tell anyone. The second runs the same conversation at Cobalt Fen Claims, which has published no guidance, so it still books a morning.
 
 ## 7. Run the tests (3 minutes)
 

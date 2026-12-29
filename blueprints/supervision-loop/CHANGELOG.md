@@ -12,6 +12,7 @@ This file lists the versions of this blueprint, newest first, and what each one 
 - Guidance is read again before every list of times, so a ruling published during a turn applies to the times that turn offers.
 - When the model calls no tool, its reply ends with the time that's booked. The model could claim a booking that didn't happen.
 - A number with no list behind it gets the time that's booked and how to move it. The reply used to ask a question that "Yes, please" didn't answer.
+- When no time fits, or the assistant can't help, the reply says that nothing has changed, when the inspection is, and to contact the firm. It used to promise that someone would follow up, but nothing told anyone. After a database error it doesn't know, it says it couldn't confirm the change. If your channel records a handoff, you can say so in the reply.
 
 ## 0.3.0, December 29, 2026
 
