@@ -257,6 +257,13 @@ it("says nothing of the model's on a call when an answer to a read-back is neith
   expect(result.reply).toBe("That's Friday, December 18 at 9:00am. Should I book it?");
 });
 
+it.each(["sms", "voice"] as const)("leaves the visit as it is after a no to every open time, though the model confirms it, on %s", async (channel) => {
+  const { world, result } = await run({ message: "None of those work for me", channel, offered: [THURSDAY_NINE, FRIDAY_NINE], steps: [{ toolCalls: [pick(1), CONFIRM] }, { toolCalls: [CONFIRM] }, { text: "Is there another day that works?" }] });
+  expect(world.writes).toEqual([]);
+  expect(result.flags).toContain("policyholder_said_no");
+  expect(result.reply).toBe("Is there another day that works?");
+});
+
 describe("the two readings of a choice", () => {
   it("never disagree: a plain choice is the time code finds in it", () => {
     const lists = [

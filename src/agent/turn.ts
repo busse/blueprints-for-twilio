@@ -65,7 +65,7 @@ import {
   weekendDayWords,
 } from "./plain-intents";
 import { screenClaims, type ClaimScreen } from "./reply-claims";
-import { choosesPlainly, readPlainChoice } from "./requested-time";
+import { choosesPlainly, readPlainChoice, saysNo } from "./requested-time";
 import { resolveSlotChoice } from "./slot-choice";
 import { isoDate, weekdayOf } from "./dates";
 import { localDateTime, type LocalDate } from "../domain/time";
@@ -1273,7 +1273,8 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           return noAction({ reply: MESSAGES.whichTimeForSupervisor, outcome: "clarifying", offeredSlots: offered });
         }
         if (saysYes && timesOnOffer) return listAgain();
-        if (!saysYes) return ownTimeAnswer();
+        // A no to the open times is refused by the executor (tools.ts, rule 10).
+        if (!saysYes && !(timesOnOffer && saysNo(input.message))) return ownTimeAnswer();
       }
 
       // A short spoken "One moment." while the tools run. Only once, only
