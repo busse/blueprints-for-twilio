@@ -339,7 +339,7 @@ describe("the classifier runs alongside the model, and writes wait for it (probl
 
   it("starts the model before the classifier answers, and runs the write only after it says no", async () => {
     const events: string[] = [];
-    const { result } = await turn("Please confirm it. My daughter will be home.", [confirm], { topicClassifier: slowClassifier("no", events) }, events);
+    const { result } = await turn("Please confirm it, ma'am.", [confirm], { topicClassifier: slowClassifier("no", events) }, events);
     expect(result.outcome).toBe("confirmed");
     expect(events).toEqual(["model", "classifier no", "confirm"]);
     expect(result.receipt.timing?.classifierMs).toBeGreaterThanOrEqual(20);

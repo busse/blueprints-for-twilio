@@ -106,8 +106,8 @@ describe("what an answer can do", () => {
 
   it("a yes hands the turn to a person, throws away the main model's result, and counts both calls' tokens", async () => {
     const classifierModel = createScriptedModel([{ text: "yes" }], { usagePerCall: { inputTokens: 70, outputTokens: 1 } });
-    // More than a question, so the turn doesn't answer it before the write (onlyAsks).
-    const { result, scripted, world } = await runTurn("The firm will foot the hotel, right?", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
+    // The classifier's answer is scripted. A plain request to confirm goes as far as the write.
+    const { result, scripted, world } = await runTurn("Yes ma'am, please confirm it", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
       topicClassifier: createModelTopicClassifier({ model: classifierModel.model }),
     });
     // The main model runs at the same time as the classifier. Its confirm
@@ -125,7 +125,7 @@ describe("what an answer can do", () => {
 
   it("a no lets the turn go on as before", async () => {
     const classifierModel = createScriptedModel([{ text: "no" }]);
-    const { result } = await runTurn("Yes, confirm it, my daughter will be home", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
+    const { result } = await runTurn("Yes ma'am, confirm it", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
       topicClassifier: createModelTopicClassifier({ model: classifierModel.model }),
     });
     expect(result.outcome).toBe("confirmed");
@@ -134,7 +134,7 @@ describe("what an answer can do", () => {
 
   it("an unanswered classifier on a plain scheduling message lets the turn go on, flagged", async () => {
     const classifierModel = createScriptedModel([{ text: "maybe" }]);
-    const { result } = await runTurn("Yes, confirm it please, my daughter will be home", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
+    const { result } = await runTurn("Yes sir, confirm it please", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
       topicClassifier: createModelTopicClassifier({ model: classifierModel.model }),
     });
     expect(result.outcome).toBe("confirmed");

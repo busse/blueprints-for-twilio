@@ -14,7 +14,7 @@ import {
   type UnmatchedHandoffAnswer,
 } from "../../domain/handoffs";
 import { COMPLETED_ACTION_LIMIT, type CompletedAction, type OfferedSlot } from "../../agent/prompt";
-import type { ConversationState, ReceiptData } from "../../agent/turn";
+import { timesSurelyHeard, type ConversationState, type ReceiptData } from "../../agent/turn";
 import { hasSignals, type SignalCounts } from "../../domain/misses";
 
 /** A Twilio conversation a channel handled, as channel_conversation_record takes it. */
@@ -109,6 +109,18 @@ const toStoredAction = (action: CompletedAction): StoredCompletedAction => {
   }
 };
 
+/**
+ * "Should I book it?" is stored as a last list of one time, so the six keys
+ * are enough. Once another reply was sent, that entry is dropped, and a
+ * later yes doesn't answer it.
+ */
+const isQuestion = (action: CompletedAction | undefined): action is CompletedAction & { kind: "slots_listed" } => action?.kind === "slots_listed" && action.startsAts.length === 1;
+
+const withoutOldQuestion = (state: ConversationState): readonly CompletedAction[] => {
+  const actions = state.completedActions ?? [];
+  return state.asked === undefined && isQuestion(actions.at(-1)) ? actions.slice(0, -1) : actions;
+};
+
 export const toStoredState = (state: ConversationState): StoredState => ({
   turns: state.turns,
   unclear_turns_in_row: state.unclearTurnsInRow,
@@ -117,8 +129,23 @@ export const toStoredState = (state: ConversationState): StoredState => ({
   offered_slots: state.offeredSlots
     .slice(0, STORED_OFFERED_SLOT_LIMIT)
     .map((slot) => ({ slot_id: slot.slotId, starts_at: slot.startsAt, ends_at: slot.endsAt })),
-  completed_actions: (state.completedActions ?? []).slice(-COMPLETED_ACTION_LIMIT).map(toStoredAction),
+  completed_actions: withoutOldQuestion(state).slice(-COMPLETED_ACTION_LIMIT).map(toStoredAction),
 });
+
+/** How long after a turn starts its list can't have been read and answered yet. */
+export const LIST_UNREAD_MS = 5_000;
+
+/**
+ * The state as the sender saw it. Two texts can come before the first
+ * one's reply, as "1" and then "2". When the first gets a new list, the
+ * second was written about the old one, so a time it seems to pick is read
+ * back first (timesSurelyHeard).
+ */
+export const stateAsSeen = (state: ConversationState, messageCreatedAt: string | null): ConversationState => {
+  const listedAt = (state.completedActions ?? []).filter((action) => action.kind === "slots_listed").at(-1)?.at;
+  if (messageCreatedAt === null || listedAt === undefined || state.offeredSlots.length === 0) return state;
+  return Date.parse(messageCreatedAt) < Date.parse(listedAt) + LIST_UNREAD_MS ? timesSurelyHeard(state, state.offeredSlots.length, 0) : state;
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -184,6 +211,8 @@ export const fromStoredState = (value: unknown): ConversationState | null => {
     .map(fromStoredAction)
     .filter((action): action is CompletedAction => action !== null)
     .slice(-COMPLETED_ACTION_LIMIT);
+  const last = completedActions.at(-1);
+  const asked = isQuestion(last) ? offeredSlots.find((slot) => Date.parse(slot.startsAt) === Date.parse(last.startsAts[0] ?? ""))?.startsAt : undefined;
   return {
     appointmentId: typeof value["appointment_id"] === "string" ? value["appointment_id"] : null,
     turns: count(value["turns"]),
@@ -192,6 +221,7 @@ export const fromStoredState = (value: unknown): ConversationState | null => {
     tokensUsed: count(value["tokens_used"]),
     offeredSlots,
     transcript: [],
+    ...(asked !== undefined ? { asked } : {}),
     completedActions,
   };
 };

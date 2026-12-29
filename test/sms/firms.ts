@@ -69,6 +69,8 @@ export const inboundPayload = (options: {
   configurationId?: string | null;
   eventId?: string;
   conversationId?: string;
+  /** When the sender wrote it. By default, after any reply a test's clock can give, so each text answers the last one. */
+  createdAt?: string;
 }) => {
   communicationCounter += 1;
   return {
@@ -84,7 +86,7 @@ export const inboundPayload = (options: {
       author: { address: options.from, channel: "SMS", participantId: "conv_participant_customer0001" },
       recipients: [{ address: options.to, channel: "SMS", participantId: "conv_participant_agent0001" }],
       content: { type: "TEXT", text: options.text },
-      createdAt: "2026-12-14T15:00:00Z",
+      createdAt: options.createdAt ?? "2099-01-01T00:00:00Z",
     },
   };
 };

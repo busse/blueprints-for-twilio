@@ -15,7 +15,7 @@ import type { VoiceRuntime } from "../../../src/channels/voice/agent-connect";
 import { createCallSession, DEFAULT_CALL_TIMINGS, historyAfterInterrupt, storedCallLimitMs, type CallSessionDependencies, type VoiceLogEntry } from "../../../src/channels/voice/call-session";
 import { createMemoryCallStorage, readStoredCall, STORED_CALL_KEY, type CallStorage } from "../../../src/channels/voice/call-store";
 import { GREETING_FASTEST_MS_PER_CHARACTER, greetingShortestMs } from "../../../src/channels/voice/greeting";
-import { SPEECH_SLOWEST_MS_PER_CHARACTER } from "../../../src/channels/voice/playback";
+import { END_OF_SPEECH_MS, SPEECH_SLOWEST_MS_PER_CHARACTER } from "../../../src/channels/voice/playback";
 import { SPOKEN, spokenWhen } from "../../../src/channels/voice/spoken-replies";
 import { introduction } from "../../../src/agent/messages";
 import { watchTurn, type Scheduler } from "../../../src/channels/voice/turn-watch";
@@ -557,7 +557,7 @@ describe("the call status callback", () => {
     const setup = createWorld({ model: held.model });
     const session = await startCall(setup);
     const runtime = setup.runtimes[0]!;
-    const turn = say(runtime, "Please confirm my inspection, that time works for my family");
+    const turn = say(runtime, "Please confirm my inspection, ma'am.");
     await vi.waitFor(() => expect(held.calls()).toBe(1));
     const status = finalStatus(setup, session, "completed");
     held.confirm();
@@ -750,5 +750,334 @@ describe("a call on the public demo line", () => {
     expect(session.snapshot().ending).toBeNull();
     setup.fake.advance(1_000);
     expect(session.snapshot().ending).toBe("time_limit");
+  });
+});
+
+it("asks on an incoming call before it confirms the visit, when the answer isn't a plain yes", async () => {
+  const setup = createWorld({ model: createScriptedModel([{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }]).model });
+  await startCall(setup);
+  const runtime = setup.runtimes[0]!;
+  const spoken = () => runtime.sent.map((sent) => sent.token).join("");
+  await say(runtime, "When is my inspection?");
+  setup.fake.advance(20_000);
+  runtime.sent.length = 0;
+  await say(runtime, "That's still work time for me.");
+  expect(setup.world.writes).toEqual([]);
+  expect(spoken()).toBe("Please say yes or no. Your inspection is on Wednesday, December 16th at 10 AM with Corin. Would you like me to confirm it?");
+  setup.fake.advance(20_000);
+  await say(runtime, "Yes, that still works.");
+  expect(setup.world.writes).toMatchObject([{ operation: "confirm" }]);
+});
+
+describe("times that came by text", () => {
+  const texted = ["2026-12-17T14:00:00.000Z", "2026-12-18T14:00:00.000Z", "2026-12-21T16:00:00.000Z"].map((startsAt, index) => ({ slotId: `slot-${index + 1}`, startsAt, endsAt: new Date(Date.parse(startsAt) + 7_200_000).toISOString() }));
+  const spokenOf = (runtime: ReturnType<typeof createFakeRuntime>) => runtime.sent.map((sent) => sent.token).join("");
+
+  it.each([["a list", undefined, "The second one."], ["a question", texted[1]!.startsAt, "Yes."]] as const)("are read back on a new call before anything is booked: %s", async (_what, asked, words) => {
+    const setup = createWorld({ model: createScriptedModel([]).model });
+    await setup.records.records.saveState(OWN.phone, {
+      ...initialConversationState,
+      turns: 1,
+      appointmentId: OWN.appointmentId,
+      offeredSlots: texted,
+      ...(asked ? { asked, completedActions: [{ kind: "slots_listed", at: NOW.toISOString(), startsAts: [asked] }] } : {}),
+    });
+    await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    await say(runtime, words);
+    expect(setup.world.writes).toEqual([]);
+    expect(spokenOf(runtime)).toContain("That's Friday, December 18th at 9 AM. Should I book it?");
+    setup.fake.advance(20_000);
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: texted[1]!.startsAt }]);
+  });
+
+  it("are said again after the visit, when the caller asks when it is", async () => {
+    const setup = createWorld({ model: createScriptedModel([]).model });
+    await setup.records.records.saveState(OWN.phone, { ...initialConversationState, turns: 1, appointmentId: OWN.appointmentId, offeredSlots: texted });
+    await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    await say(runtime, "When is my inspection?");
+    expect(spokenOf(runtime)).toMatch(/Your inspection is on Wednesday, December 16th at 10 AM with Corin\. Corin is free .* Which would you like\?$/);
+    setup.fake.advance(60_000);
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: texted[1]!.startsAt }]);
+  });
+});
+
+describe("a time that was taken since it was offered", () => {
+  it("tells the caller, offers new times on the same call, and books the one they pick next", async () => {
+    // Given the chance, this model would say the visit moved.
+    const scripted = createScriptedModel([{ text: "You're good to go for Thursday at 8:00am." }]);
+    const setup = createWorld({ model: scripted.model });
+    const session = await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    const { reschedule } = setup.world.port;
+    const spoken = () => runtime.sent.map((sent) => sent.token).join("");
+    await say(runtime, "Can I move it to Thursday?");
+    setup.fake.advance(30_000);
+    setup.world.port.reschedule = async () => ({ kind: "slot_taken" });
+    runtime.sent.length = 0;
+    await say(runtime, "The first one, please.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toMatch(/^That time is no longer open\. Corin is free .+\. Which would you like\?$/);
+    expect(session.snapshot().ending).toBeNull();
+
+    setup.world.port.reschedule = reschedule;
+    setup.fake.advance(20_000);
+    runtime.sent.length = 0;
+    await say(runtime, "The first one, please.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+    expect(spoken()).toContain("Your inspection is now on ");
+    expect(scripted.requests).toHaveLength(0);
+  });
+
+  /** The caller picks a taken time, and the reply with the new list is ready to be cut short. */
+  const newListOn = async (options: Parameters<typeof createWorld>[0]) => {
+    const setup = createWorld(options);
+    await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    const { reschedule } = setup.world.port;
+    const spoken = () => runtime.sent.map((sent) => sent.token).join("").trim();
+    await say(runtime, "Can I move it to Thursday?");
+    setup.fake.advance(60_000);
+    setup.world.port.reschedule = async () => ({ kind: "slot_taken" });
+    runtime.sent.length = 0;
+    await say(runtime, "The first one, please.");
+    setup.world.port.reschedule = reschedule;
+    const list = spoken();
+    expect(list).toMatch(/^That time is no longer open\. Corin is free .* AM/);
+    runtime.sent.length = 0;
+    return { setup, runtime, spoken, list, offer: list.slice(list.indexOf("Corin")) };
+  };
+  /** A model that would book whatever number it can. */
+  const eager = () => createScriptedModel([{ toolCalls: [{ name: "reschedule_appointment", arguments: { slot_id: "slot-2" } }] }, { text: "Which time works for you?" }]).model;
+  /** The list's words up to the end of its first time. */
+  const throughFirstTime = (list: string) => list.slice(0, list.search(/(AM|PM|noon)/) + 2);
+
+  const READ_BACK = /^(?:One moment\.\s*)?That's Thursday, December 17th at (?:9 AM|10 AM|11 AM|noon)\. Should I book it\?$/;
+
+  it.each(["Okay, the second one then.", "Yeah, the first one.", "Number two please", "The second one suits my sister"])("reads back a choice from a list cut off before its times, and books it after a yes: %s", async (answer) => {
+    const { setup, runtime, spoken } = await newListOn({ model: eager() });
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "That time is no longer open. Corin" });
+    await say(runtime, answer);
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toMatch(READ_BACK);
+    setup.fake.advance(20_000);
+    runtime.sent.length = 0;
+    await say(runtime, "Yes, please.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+    // One question, and none after the yes but "anything else".
+    expect(spoken()).toMatch(/^Your inspection is now on .+ with Corin\. Is there anything else I can help with\?$/);
+  });
+
+  it("books the time they heard at once, and reads back one they didn't", async () => {
+    const heardOne = await newListOn({ model: eager() });
+    heardOne.runtime.handlers.interrupt!({ utteranceUntilInterrupt: throughFirstTime(heardOne.list) });
+    await say(heardOne.runtime, "The second one.");
+    expect(heardOne.setup.world.writes).toEqual([]);
+    expect(heardOne.spoken()).toMatch(READ_BACK);
+
+    const again = await newListOn({ model: eager() });
+    again.runtime.handlers.interrupt!({ utteranceUntilInterrupt: throughFirstTime(again.list) });
+    await say(again.runtime, "The first one.");
+    expect(again.setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+  });
+
+  it("treats an interrupt with no words, or with words that weren't sent, as nothing heard", async () => {
+    for (const report of [{}, { utteranceUntilInterrupt: "" }, { utteranceUntilInterrupt: "Something else entirely" }]) {
+      const { setup, runtime, spoken } = await newListOn({ model: eager() });
+      runtime.handlers.interrupt!(report);
+      await say(runtime, "The second one.");
+      expect(setup.world.writes).toEqual([]);
+      expect(spoken()).toMatch(READ_BACK);
+    }
+  });
+
+  it("still reads an unheard time back after a turn about something else", async () => {
+    const { setup, runtime, spoken } = await newListOn({ model: createScriptedModel([{ text: "What would you like to know?" }]).model });
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "That time is no longer open." });
+    await say(runtime, "I have a question about the visit");
+    setup.fake.advance(60_000);
+    runtime.sent.length = 0;
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toMatch(READ_BACK);
+  });
+
+  it("counts the whole list as heard when the unheard rest is said after the same answer is heard twice", async () => {
+    const { setup, runtime, spoken } = await newListOn({ model: eager() });
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "That time is no" });
+    await say(runtime, "The first one, please.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toContain("Corin is free");
+    setup.fake.advance(60_000);
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+  });
+});
+
+describe("what the caller surely heard, with no report of an interrupt", () => {
+  const LIST = "Corin is free Thursday at 8 AM or 9 AM, or Friday at 8 AM. Which would you like?";
+  const MS = SPEECH_SLOWEST_MS_PER_CHARACTER;
+
+  /** The list was said, and the caller has talked over nothing yet. */
+  const listOn = async (model: LanguageModel = createScriptedModel([{ text: "Which day works?" }]).model) => {
+    const setup = createWorld({ model });
+    const session = await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    const spoken = () => runtime.sent.map((sent) => sent.token).join("").trim();
+    setup.fake.advance(20_000);
+    await say(runtime, "Can I move it to Thursday?");
+    expect(spoken()).toBe(LIST);
+    runtime.sent.length = 0;
+    return { setup, session, runtime, spoken };
+  };
+  /** When an answer arrives if the caller began it once the words up to `end` were said at the slowest rate. */
+  const arrivesAfter = (end: string, answer: string) => (LIST.indexOf(end) + end.length + answer.length) * MS + END_OF_SPEECH_MS;
+
+  it("books at once from a list heard to its last time", async () => {
+    const { setup, runtime } = await listOn();
+    setup.fake.advance(arrivesAfter("Friday at 8 AM", "The second one."));
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: "2026-12-17T14:00:00.000Z" }]);
+  });
+
+  it("never books a time they can't have heard when they began to talk, whenever the words arrive", async () => {
+    const ends = [0, LIST.indexOf("8 AM") + 4, LIST.indexOf("9 AM") + 4, LIST.indexOf("Friday at 8 AM") + 14];
+    for (const [index, answer] of ["The first one.", "The second one.", "The third one."].entries()) {
+      for (let began = 0; began < ends[index + 1]!; began += 4) {
+        const { setup, runtime, spoken } = await listOn();
+        setup.fake.advance((began + answer.length) * MS + END_OF_SPEECH_MS);
+        await say(runtime, answer);
+        expect(setup.world.writes, `${answer} after ${began} characters`).toEqual([]);
+        expect(spoken()).toMatch(/^That's .+\. Should I book it\?$/);
+      }
+    }
+  });
+
+  it("isn't fooled by an interrupt reported after the answer", async () => {
+    const { setup, runtime, spoken } = await listOn();
+    setup.fake.advance(2_000);
+    await say(runtime, "The third one.");
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "Corin is free" });
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toMatch(/Should I book it\?$/);
+    // The late report says nothing of the read-back was heard, so a yes gets it once more.
+    runtime.sent.length = 0;
+    setup.fake.advance(20_000);
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toMatch(/Should I book it\?$/);
+    setup.fake.advance(20_000);
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: "2026-12-18T13:00:00.000Z" }]);
+  });
+
+  it("books from a list heard in full when they talk over \"Are you still there?\"", async () => {
+    const { setup, runtime, spoken } = await listOn();
+    setup.fake.advance(LIST.length * MS + DEFAULT_CALL_TIMINGS.silenceMs);
+    expect(spoken()).toMatch(/Are you still there\?/);
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "Are you still" });
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: "2026-12-17T14:00:00.000Z" }]);
+    expect(spoken()).toContain("Your inspection is now on Thursday");
+  });
+
+  const QUESTION = "That's Friday, December 18th at 8 AM. Should I book it?";
+
+  it.each(["Yes.", "Yes, please.", "Yeah, go ahead and book it."])("asks once, and books on a quick yes at any usual voice speed: %s", async (yes) => {
+    // Voices on a real call read 16 to 20 characters a second. The caller answers 0.2 seconds after the question.
+    for (const voice of [50, 55, 62]) {
+      const { setup, runtime, spoken } = await listOn();
+      setup.fake.advance(10_000);
+      await say(runtime, "What about Friday?");
+      expect(spoken()).toBe(QUESTION);
+      setup.fake.advance(QUESTION.length * voice + 200 + yes.length * 60 + 600);
+      await say(runtime, yes);
+      expect(setup.world.writes, `at ${voice} ms a character`).toMatchObject([{ operation: "reschedule", startsAt: "2026-12-18T13:00:00.000Z" }]);
+    }
+  });
+
+  it("asks again when the yes arrives before the time was said", async () => {
+    const { setup, runtime, spoken } = await listOn();
+    setup.fake.advance(10_000);
+    await say(runtime, "What about Friday?");
+    setup.fake.advance(2_000);
+    runtime.sent.length = 0;
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toBe(QUESTION);
+  });
+
+  it("doesn't take a yes to \"Are you still there?\" as a yes to the time read back", async () => {
+    const { setup, runtime, spoken } = await listOn();
+    setup.fake.advance(10_000);
+    await say(runtime, "What about Friday?");
+    expect(spoken()).toBe("That's Friday, December 18th at 8 AM. Should I book it?");
+    setup.fake.advance(60 * MS + DEFAULT_CALL_TIMINGS.silenceMs);
+    expect(spoken()).toMatch(/Are you still there\?/);
+    setup.fake.advance(8_000);
+    runtime.sent.length = 0;
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toBe("That's Friday, December 18th at 8 AM. Should I book it?");
+  });
+
+  it("reads back a time picked after a restart, since nothing says what was heard before it", async () => {
+    const { setup } = await listOn();
+    await vi.waitFor(async () => {
+      const stored = readStoredCall(await setup.storage.get(STORED_CALL_KEY));
+      expect(stored?.kind === "live" ? stored.totals.turns : 0).toBe(1);
+    });
+    setup.fake.advance(20_000);
+    const second = createCallSession(setup.dependencies);
+    await second.fetch(new Request("https://call-session/load"));
+    const runtime = setup.runtimes[1]!;
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toEqual([]);
+    expect(runtime.sent.map((sent) => sent.token).join("")).toBe("That's Thursday, December 17th at 9 AM. Should I book it?");
+    setup.fake.advance(20_000);
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: "2026-12-17T14:00:00.000Z" }]);
+  });
+
+  it("asks again when a turn past the time limit came between the question and the yes", async () => {
+    const held = createHeldModel();
+    const { setup, runtime, spoken } = await listOn(held.model);
+    setup.fake.advance(10_000);
+    await say(runtime, "What about Friday?");
+    setup.fake.advance(10_000);
+    const slow = say(runtime, "I have a question about the visit");
+    await vi.waitFor(() => expect(held.calls()).toBe(1));
+    setup.fake.advance(DEFAULT_CALL_TIMINGS.turnHardLimitMs);
+    await slow;
+    setup.fake.advance(18_000);
+    runtime.sent.length = 0;
+    await say(runtime, "Okay.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toBe("That's Friday, December 18th at 8 AM. Should I book it?");
+  });
+
+  it("keeps for a later text only the times the caller surely heard, and no open question", async () => {
+    const { setup, session, runtime } = await listOn();
+    runtime.handlers.interrupt!({ utteranceUntilInterrupt: "Corin is free Thursday at 8 AM" });
+    await say(runtime, "What about Friday?");
+    await (await finalStatus(setup, session)).text();
+    await session.settled();
+    const [saved] = [...setup.records.states.values()];
+    expect(saved?.offered_slots.map((slot) => slot.starts_at)).toEqual(["2026-12-17T13:00:00.000Z"]);
+    expect(saved?.completed_actions.filter((action) => action.kind === "slots_listed" && action.starts_ats.length === 1)).toEqual([]);
+  });
+
+  it.each(["One second.", "One second, please.", "Hold on.", "Just a second please"])("waits when asked to, and books nothing: %s", async (words) => {
+    const { setup, runtime, spoken } = await listOn();
+    setup.fake.advance(10_000);
+    await say(runtime, words);
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toBe("Of course. Take your time.");
+    setup.fake.advance(5_000);
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: "2026-12-17T14:00:00.000Z" }]);
   });
 });

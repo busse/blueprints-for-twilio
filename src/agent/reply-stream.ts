@@ -21,6 +21,8 @@
 //    it, with the same screens a whole reply gets (screenReply, and the
 //    denial screen when the record lists an action). A sentence that fails
 //    is held, and so is everything after it. That's a cut.
+//    The whole text of the call is screened first (`screenWhole`), for what
+//    one sentence can't show.
 // 4. A sentence the `omit` check matches (a note the model wrote to itself,
 //    isNarration in guardrail.ts) is dropped before it's screened, and the
 //    sentences after it go on as usual.
@@ -34,7 +36,7 @@
 
 import type { ReplyScreen } from "./guardrail";
 
-export type SentenceScreen = { ok: true } | { ok: false; reason: Exclude<ReplyScreen, { ok: true }>["reason"] | "action_denial" };
+export type SentenceScreen = { ok: true } | { ok: false; reason: Exclude<ReplyScreen, { ok: true }>["reason"] | "action_denial" | "outcome_claim" };
 
 export type SentenceGate = {
   /** Starts a model call. */
@@ -99,6 +101,8 @@ export const createSentenceGate = (options: {
   mayRelease: () => Promise<boolean>;
   /** Screens the released text so far plus the next sentence. */
   screen: (text: string) => SentenceScreen;
+  /** Screens a call's whole text, before any of it is released. For what one sentence can't show, such as whether the reply ends in a question. */
+  screenWhole?: (text: string) => SentenceScreen;
   /** Sends one sentence to the policyholder. */
   emit: (sentence: string) => void;
   /** A sentence that's dropped before it's screened, and never sent. */
@@ -168,6 +172,8 @@ export const createSentenceGate = (options: {
       if (!toolCallStarted && !aborted) {
         const text = buffer;
         buffer = "";
+        const whole = options.screenWhole?.(withoutOmitted(text, options.omit ?? (() => false)));
+        if (whole && !whole.ok) cutBy ??= whole;
         for (const sentence of sentencesOf(text)) queue(sentence);
       }
       await chain;

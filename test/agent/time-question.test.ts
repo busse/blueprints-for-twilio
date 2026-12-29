@@ -52,10 +52,10 @@ describe("a question about the inspection's own time", () => {
     expect(world.writes).toEqual([{ operation: "confirm", appointmentId: OWN.appointmentId }]);
   });
 
-  it("still confirms when the same message asks for it", async () => {
+  it("asks first when the same message also asks to confirm", async () => {
     const { result, world } = await runTurn("Does my inspection time still work? Please confirm it.", [CONFIRM]);
-    expect(result.outcome).toBe("confirmed");
-    expect(world.writes).toHaveLength(1);
+    expect(result.reply).toMatch(/Would you like me to confirm it\?$/);
+    expect(world.writes).toEqual([]);
   });
 
   it("asks a question a plain yes can answer", () => {

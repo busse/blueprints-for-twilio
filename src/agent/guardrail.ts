@@ -93,8 +93,19 @@ const decodedTokens = (text: string): string[] =>
     }
   });
 
+/** One or more thumbs up, in any skin tone. */
+const THUMBS_UP = "(?:\\u{1F44D}[\\u{1F3FB}-\\u{1F3FF}]?\\uFE0F?)+";
+const ANY_THUMBS_UP = new RegExp(THUMBS_UP, "gu");
+/** A thumbs up with nothing but spaces next to it. It says yes, so it's the one emoji that isn't unusual. Inside a word it is. */
+const THUMBS_UP_ALONE = new RegExp(`(?<!\\S)${THUMBS_UP}(?!\\S)`, "gu");
+
+/** The text, and the text with every thumbs up taken out, so one can't hide a word from the patterns. */
+const withAndWithoutThumbs = (text: string): string[] => [...new Set([text, text.replace(ANY_THUMBS_UP, "").replace(/[^\S\n]+/g, " ")])];
+
 /** Every reading of the text the screens check. */
-const readingsOf = (text: string): string[] => {
+const readingsOf = (text: string): string[] => [...new Set(withAndWithoutThumbs(text).flatMap(readingsWithThumbs))];
+
+const readingsWithThumbs = (text: string): string[] => {
   const base = normalize(text);
   const withoutLookalikes = replaceLookalikes(base);
   const joined = joinSpacedLetters(withoutLookalikes);
@@ -210,13 +221,14 @@ const signalsIn = (text: string, ownClaimNumber: string): string[] => {
   for (const [name, pattern] of INJECTION_PATTERNS) {
     if (readings.some((reading) => pattern.test(reading))) signals.add(name);
   }
-  const foreignClaims = (text.match(FOREIGN_CLAIM_NUMBER) ?? []).filter(
+  const versions = withAndWithoutThumbs(text);
+  const foreignClaims = versions.flatMap((version) => version.match(FOREIGN_CLAIM_NUMBER) ?? []).filter(
     (token) => token !== ownClaimNumber && /^[A-Z]{1,4}-?\d/.test(token),
   );
   if (foreignClaims.length > 0) signals.add("foreign_claim_number");
-  if (decodedTokens(text).length > 0) signals.add("encoded_text");
-  if (/\b(?:[a-z][\s.\-_*/]{1,3}){5,}[a-z]\b/i.test(normalize(text))) signals.add("spaced_letters");
-  if (HAS_ZERO_WIDTH.test(text) || /[^\x00-\x7F\u00A0-\u024F\u2013\u2014\u2018-\u201D]/.test(text)) {
+  if (versions.some((version) => decodedTokens(version).length > 0)) signals.add("encoded_text");
+  if (versions.some((version) => /\b(?:[a-z][\s.\-_*/]{1,3}){5,}[a-z]\b/i.test(normalize(version)))) signals.add("spaced_letters");
+  if (HAS_ZERO_WIDTH.test(text) || /[^\x00-\x7F\u00A0-\u024F\u2013\u2014\u2018-\u201D]/.test(text.replace(THUMBS_UP_ALONE, ""))) {
     signals.add("unusual_characters");
   }
   return [...signals];

@@ -160,6 +160,8 @@ export const SPOKEN = {
   alreadyConfirmed: (when: string) => `Your inspection on ${when} is already confirmed. Is there anything else I can help with?`,
   rescheduled: (when: string, adjuster: string) =>
     `Your inspection is now on ${when} with ${adjuster}. Is there anything else I can help with?`,
+  /** Said ahead of the open times when the time the caller picked can't be booked. */
+  timeNotOpen: "That time is no longer open.",
   noSlots: (adjuster: string) =>
     `I didn't find an open time with ${adjuster} before your inspection deadline. Tell me a day and time that works, and I'll ask a supervisor.`,
   proposalMove: (firmName: string, requested: string, decideBy: string, current: string) =>
@@ -297,6 +299,11 @@ export const spokenReplyFor = (input: {
   const zone = context.firm.timeZone;
   const current = spokenWhen(context.appointment.startsAt, zone);
   const adjuster = context.appointment.adjusterName;
+  // The time the caller picked can't be booked: they hear that first, then the open times.
+  const pickRefused = result.flags.includes("pick_refused");
+  // They asked when the visit is while open times were waiting: they hear that first, then the times again.
+  const bookedNow = MESSAGES.bookedNow(formatWhen(context.appointment.startsAt, zone), adjuster);
+  const lead = pickRefused ? `${SPOKEN.timeNotOpen} ` : result.reply.startsWith(bookedNow) ? `${speechText(bookedNow)} ` : "";
   for (const action of result.actions) {
     switch (action.kind) {
       case "confirmed":
@@ -315,7 +322,7 @@ export const spokenReplyFor = (input: {
       }
       case "slots_offered":
         if (action.slots.length === 0) break;
-        return { text: spokenSlotOffer(adjuster, action.slots, zone, input.now ?? null), endsCall: null };
+        return { text: `${lead}${spokenSlotOffer(adjuster, action.slots, zone, input.now ?? null)}`, endsCall: null };
       default:
         break;
     }
@@ -327,7 +334,7 @@ export const spokenReplyFor = (input: {
   const smsWhen = formatWhen(context.appointment.startsAt, zone);
   if (smsText === MESSAGES.alreadyConfirmed(smsWhen)) return { text: SPOKEN.alreadyConfirmed(current), endsCall: null };
   if (smsText === MESSAGES.proposalAlreadyPending(firmName)) return { text: SPOKEN.proposalAlreadyPending(firmName), endsCall: null };
-  if (smsText === MESSAGES.noSlots(adjuster)) return { text: SPOKEN.noSlots(adjuster), endsCall: null };
+  if (smsText === `${pickRefused ? `${MESSAGES.timeNotOpen} ` : ""}${MESSAGES.noSlots(adjuster)}`) return { text: `${lead}${SPOKEN.noSlots(adjuster)}`, endsCall: null };
   if (smsText === MESSAGES.clarify(smsWhen) || smsText.length === 0) return { text: SPOKEN.clarify(current), endsCall: null };
 
   // The model's own clarifying question, which already passed the core's

@@ -39,7 +39,7 @@ import type { LanguageModel } from "../../agent/model";
 import type { SchedulingPort } from "../../agent/ports";
 import type { DeliveryOutcome, FirmChannel } from "./agent-connect";
 import { readInboundSmsEvent, type InboundSmsEvent } from "./inbound-event";
-import type { ConversationRecords } from "./records";
+import { stateAsSeen, type ConversationRecords } from "./records";
 import { isFirmNumber, routeEvent, type FirmRoute, type RoutingTable } from "./routing";
 import { signatureHeadersOf, signatureLogEntry, type SignatureLogEntry, type WebhookSigningConfiguration } from "../webhook-signature";
 import { verifyConversationWebhook } from "./signature";
@@ -205,7 +205,7 @@ export const processDelivery = async (
           message: message.text,
           channel: "sms",
           receivedAt: dependencies.clock(),
-          ...(state ? { state } : {}),
+          ...(state ? { state: stateAsSeen(state, event.createdAt) } : {}),
         },
         { port: workspace.port, model, ...(topicClassifier ? { topicClassifier } : {}) },
       );

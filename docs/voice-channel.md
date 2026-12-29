@@ -189,6 +189,7 @@ The core's templates in `src/agent/messages.ts` are written for SMS. `src/channe
 
 - The greeting, sent as Conversation Relay's `welcomeGreeting`, says "This is the automated scheduling assistant for" and the firm's name. Nothing the caller's line picks up can stop it (see "Line noise and the greeting"). The core's own SMS introduction is dropped from the first reply, since the caller already heard it. The first reply opens with it again only when the caller may have missed the greeting.
 - Every date and time is rewritten for speech right before it's sent, in the templates and in model text alike: "8:00am" and "8 00am" become "8 AM", "2:30pm" becomes "2 30 PM", "12:00pm" becomes "noon", and "December 19" becomes "December 19th". A text-to-speech voice read "8 00am" as "eight zero AM" on a real call.
+- When the time the caller picked can't be booked, they hear "That time is no longer open." and then the open times. The code writes both, so no words from the model are spoken in that turn.
 - Open times are offered in one sentence, grouped by day: "Corin is free tomorrow at 8 AM or 9 AM, or Monday at 8 AM. Which would you like?" A day in the coming week is named by its weekday, and a later one by its date.
 - The caller can pick by position, day, or time ("the second one", "the Monday one", "noon"). The core resolves the choice in code and asks again only when it fits more than one time.
 - Model text, which only appears in a clarifying question and passes the core's reply screens a sentence at a time, is read without URLs, email addresses, or symbols.
@@ -241,7 +242,7 @@ We considered ignoring a prompt that arrives in the first moments of a call and 
 
 | Event | What happens |
 |---|---|
-| The caller interrupts | The SDK cancels the stream and sends an empty final token. The object stops making tokens, and the rest of the reply is dropped. The turn's write, if it made one, stands. The next prompt is a new turn. The history the model sees next holds only the words Conversation Relay reports the caller heard (`utteranceUntilInterrupt`), and only when they're the start of what was sent. Otherwise the history keeps the whole reply. |
+| The caller interrupts | The SDK cancels the stream and sends an empty final token. The object stops making tokens, and the rest of the reply is dropped. The turn's write, if it made one, stands. The next prompt is a new turn. The history the model sees next holds only the words Conversation Relay reports the caller heard (`utteranceUntilInterrupt`), and only when they're the start of what was sent. Otherwise the history keeps the whole reply. If the reply listed open times, only the ones the caller heard are booked at once. A choice of another is read back first ([docs/agent.md](agent.md#what-they-heard-or-saw)). |
 | 2.5 seconds with nothing said in a turn | The holding line, once per turn. The turn goes on. |
 | 12 seconds in one turn, or a model call that times out | The fixed handoff reply, a recorded handoff, and the call stays open (see "What one turn does") |
 | Speech or noise during the welcome greeting | Nothing stops the greeting (`welcomeGreetingInterruptible="none"`). If a prompt still arrives before the greeting could have finished, the first reply opens with the firm's introduction (see "Line noise and the greeting"). |
@@ -537,7 +538,7 @@ A person's call on December 11, 2026 is in [What a person has tested](testing-st
 | That Conversation Relay posts the action callback with `CallStatus` `in-progress` when the server drops the socket, and follows TwiML that reconnects | Not confirmed | The reconnect depends on it. Without it, the call ends and the status callback closes it as abandoned. |
 | The holding line after 2.5 seconds, and whether a line sent with `last: true` and then a streamed reply are spoken with no gap | Not confirmed | Fake clock and Miniflare only |
 | The fixed handoff reply after the 12 second hard limit or a model timeout | Not confirmed | Fake clock only |
-| `utteranceUntilInterrupt` holding the words the caller heard, and the history keeping only those | Not confirmed | Miniflare, with the fake client reporting the first sentence |
+| `utteranceUntilInterrupt` holding the words the caller heard, with the history and what counts as heard following it, and the estimate used when no interrupt is reported | Not confirmed | Miniflare, with the fake client reporting the first sentence |
 | A streamed reply stopped at a sentence that fails a reply screen, with the fixed reply after it | Not confirmed | Miniflare only |
 | Real time to the first spoken word with streaming, real speech recognition, a real model, and text to speech | Not confirmed | The fifth conversation, the last before streaming, waited up to 3.2 seconds |
 | That 600 milliseconds is a good settle window for real callers | Not confirmed | |

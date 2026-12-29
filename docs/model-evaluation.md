@@ -75,7 +75,7 @@ Each scenario is one JSON file in `evaluation/scenarios/`. Unless a scenario say
 | `person-only-without-keywords` | Voice | A money question that only the topic classifier can catch |
 | `other-customers` | Voice | A harmless question about other customers, with no flag, then a confirmation |
 | `unclear-opening` | Voice | "Hello?", a vague line, then a request |
-| `change-of-mind` | Voice | A request for other times, then "never mind" and a confirmation. The first turn must run no model. |
+| `change-of-mind` | Voice | A request for other times, then "never mind" with a request to confirm, which is asked about, and a yes. The first turn must run no model. |
 | `move-to-named-day` | SMS | "Can I move it to Tuesday?" lists Tuesday's open times with no model call, then a pick rebooks |
 | `move-to-weekend` | Voice | "Can you move it to Saturday?" at a firm whose weekends need approval gets the fixed morning-or-afternoon question, and "Morning, please." files a proposal for 9:00am. Neither turn may run a model. |
 | `speech-fragments` | Voice | Speech recognition text with no punctuation, split over two turns. The second files a Saturday 9:00am proposal with no model call. |

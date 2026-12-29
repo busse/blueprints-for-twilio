@@ -28,7 +28,7 @@ import {
 import { isGreetingOrOpener, keywordLayerClears } from "./closed-vocabulary";
 import { AGENT_MANIFEST, type AgentManifest } from "./manifest";
 import { createSentenceGate, withoutOmitted, type SentenceGate, type SentenceScreen } from "./reply-stream";
-import { formatWhen, introduction, MESSAGES } from "./messages";
+import { formatLocalIso, formatWhen, introduction, MESSAGES, SUPERVISOR_QUESTION } from "./messages";
 import type { ConversationMessage, LanguageModel, ModelRequest, ModelResponse, ModelUsage } from "./model";
 import { smsSegments } from "../domain/sms-segments";
 import { EMPTY_GUIDANCE, guidancePromptLines, slotGuardFor } from "../supervision/guidance";
@@ -47,18 +47,27 @@ import {
 } from "./prompt";
 import {
   asksAboutOwnTime,
+  afterYes,
+  agreesToVisit,
+  asksToConfirm,
+  asksToWait,
   asksWhetherTimeStillWorks,
   invitesNothingElse,
   isNothingElse,
-  isPlainAffirmation,
+  pointsAtTime,
   isWeekend,
   onlyAsks,
   readMoveToDay,
   readPartOfDayAnswer,
   readOpenTimesRequest,
   readWeekendQuestion,
+  saysBookIt,
+  saysDoNotBook,
+  saysTimeWorks,
   weekendDayWords,
 } from "./plain-intents";
+import { screenClaims, type ClaimScreen } from "./reply-claims";
+import { choosesPlainly, readPlainChoice, saysNo, namesOtherTime } from "./requested-time";
 import { resolveSlotChoice } from "./slot-choice";
 import { isoDate, weekdayOf } from "./dates";
 import { localDateTime, type LocalDate } from "../domain/time";
@@ -124,7 +133,9 @@ export type TurnFlag =
    * a choice of an offered time, or a request for open times), because the
    * code read nothing in the message. Stored as a receipt signal.
    */
-  | "code_reading_missed";
+  | "code_reading_missed"
+  /** An offered time was read back before booking, because the choice wasn't plain or the list may not have been heard. */
+  | "choice_read_back";
 
 /** Carried by the host from one turn's result to the next turn's input. */
 export type ConversationState = {
@@ -133,6 +144,16 @@ export type ConversationState = {
   unclearTurnsInRow: number;
   tokensUsed: number;
   offeredSlots: readonly OfferedSlot[];
+  /**
+   * How many of the offered times, from the first, the policyholder surely
+   * heard or saw. A choice of any other is read back before it's booked. A
+   * channel sets it, with timesSurelyHeard. Absent means all of them.
+   */
+  heardTimes?: number;
+  /** The start time the last reply asked about, as in "Should I book it?". A plain yes books it. Absent when it asked about none. */
+  asked?: string;
+  /** Set when they may not have heard that question, or something was said after it. It's asked again before a yes counts. */
+  askedUnheard?: boolean;
   transcript: readonly TranscriptEntry[];
   /**
    * Turns in a row with no action. Optional so a host without it starts at
@@ -157,6 +178,13 @@ export const initialConversationState: ConversationState = {
   turnsWithoutAction: 0,
   completedActions: [],
 };
+
+/** The state once a channel can't be sure the policyholder heard more than the first times of what the last reply named. */
+export const timesSurelyHeard = (state: ConversationState, named: number, heard: number): ConversationState => ({
+  ...state,
+  ...(named === state.offeredSlots.length && heard < named ? { heardTimes: heard } : {}),
+  ...(state.asked !== undefined && heard < 1 ? { askedUnheard: true } : {}),
+});
 
 export type TurnInput = {
   /** Resolved by the host from the number the message arrived on. Never from message text. */
@@ -204,7 +232,11 @@ export type TurnDependencies = {
   clock?: () => number;
 };
 
-export type TurnAction = ExecutedAction | { kind: "slots_offered"; slots: readonly OfferedSlot[] };
+export type TurnAction =
+  | ExecutedAction
+  | { kind: "slots_offered"; slots: readonly OfferedSlot[] }
+  /** Asked about one offered time ("Should I book it?"), or which of a few they meant. */
+  | { kind: "times_asked"; slots: readonly OfferedSlot[] };
 
 /** Where the turn spent its time, in milliseconds. It holds no content. */
 export type TurnTiming = {
@@ -381,6 +413,7 @@ const completedActionsFor = (actions: readonly TurnAction[], context: Conversati
       case "handed_off":
         return [{ kind: "handed_off", at }];
       case "slots_offered":
+      case "times_asked":
         return [{ kind: "slots_listed", at, startsAts: action.slots.map((slot) => slot.startsAt) }];
       default:
         return [];
@@ -431,6 +464,9 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     actions?: readonly TurnAction[];
     handoff?: Handoff | null;
     offeredSlots?: readonly OfferedSlot[];
+    /** The one time the reply asks a yes about. A list of one time asks about it too. */
+    asked?: string;
+    askedUnheard?: boolean;
     unclearTurnsInRow?: number;
     turnsWithoutAction?: number;
     /** Leaves the carried state as it was, apart from the tokens used. */
@@ -464,6 +500,8 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       ? [...(sameAppointment ? (state.completedActions ?? []) : []), ...completedActionsFor(actions, context, now.toISOString())].slice(-COMPLETED_ACTION_LIMIT)
       : [];
     const tokensUsed = state.tokensUsed + accumulator.usage.inputTokens + accumulator.usage.outputTokens;
+    const listedAgain = actions.some((action) => action.kind === "slots_offered");
+    const asked = parts.asked ?? (listedAgain && parts.offeredSlots?.length === 1 ? parts.offeredSlots[0]?.startsAt : undefined);
     if (parts.superseded) accumulator.flags.add("superseded");
     return {
       reply,
@@ -511,6 +549,9 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
             unclearTurnsInRow: parts.unclearTurnsInRow ?? 0,
             tokensUsed,
             offeredSlots: parts.offeredSlots ?? [],
+            // A turn that carries the offer carries what wasn't heard of it.
+            ...(state.heardTimes !== undefined && parts.offeredSlots === state.offeredSlots && !listedAgain ? { heardTimes: state.heardTimes } : {}),
+            ...(asked !== undefined ? { asked, ...(parts.askedUnheard ? { askedUnheard: true } : {}) } : {}),
             transcript,
             turnsWithoutAction: parts.turnsWithoutAction ?? 0,
             completedActions,
@@ -645,6 +686,17 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     const zone = context.firm.timeZone;
     const currentWhen = formatWhen(context.appointment.startsAt, zone);
     const offered = state.appointmentId === context.appointment.id ? state.offeredSlots : [];
+    const timesOnOffer = offered.length > 0;
+    const carried = carriesTranscript(state, context) ? state.transcript : [];
+    const lastEntry = carried.at(-1);
+    /** The last thing said was a question about the booked time, such as a reminder call's. A yes answers that, whatever is on offer. */
+    const askedWhetherTimeWorks =
+      lastEntry?.from === "assistant" && (lastEntry.toolCalls ?? []).length === 0 && asksWhetherTimeStillWorks(lastEntry.text, currentWhen);
+    /** Whether "Yes, we'll be home" can answer a question about the visit. "Yeah, I'm calling about my inspection" doesn't. A text's state holds no replies, so there it may. */
+    const mayAnswerAboutVisit =
+      askedWhetherTimeWorks || (lastEntry === undefined ? input.channel === "sms" : lastEntry.from === "assistant" && /\bconfirm\b[^.?!]*\?$/i.test(lastEntry.text.trim()));
+    /** The offered time the last reply asked about. */
+    const askedSlot = askedWhetherTimeWorks ? null : (offered.find((slot) => slot.startsAt === state.asked) ?? null);
     const completedSoFar = state.appointmentId === context.appointment.id ? (state.completedActions ?? []) : [];
     const turnsWithoutAction = (state.turnsWithoutAction ?? 0) + 1;
 
@@ -658,7 +710,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       return build({ reply: MESSAGES.closing(firmName), outcome: "no_action", turnsWithoutAction });
     };
 
-    const noAction = (parts: { reply: string; outcome: TurnOutcome; actions?: readonly TurnAction[]; offeredSlots?: readonly OfferedSlot[]; unclearTurnsInRow?: number }) =>
+    const noAction = (parts: { reply: string; outcome: TurnOutcome; actions?: readonly TurnAction[]; offeredSlots?: readonly OfferedSlot[]; asked?: string; askedUnheard?: boolean; unclearTurnsInRow?: number }) =>
       afterClassifier(() => {
         // A person who says they need nothing more is never handed off as unclear.
         if (turnsWithoutAction >= manifest.budgets.turnsWithoutActionBeforeHandoff && isNothingElse(input.message)) return closing();
@@ -667,6 +719,30 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           return handOff("unclear", `No action after ${turnsWithoutAction} turns in a row.`, MESSAGES.handoffGeneral(firmName));
         }
         return build({ ...parts, turnsWithoutAction });
+      });
+
+    /** Asks before it books. The whole list stays on offer. */
+    const readBack = (slot: OfferedSlot, unclearTurnsInRow = 0) => {
+      accumulator.flags.add("choice_read_back");
+      const when = formatWhen(slot.startsAt, zone);
+      return noAction({
+        reply: unclearTurnsInRow > 0 ? MESSAGES.readBackPlainly(when) : MESSAGES.readBack(when),
+        outcome: "clarifying",
+        actions: [{ kind: "times_asked", slots: [slot] }],
+        offeredSlots: offered,
+        asked: slot.startsAt,
+        unclearTurnsInRow,
+      });
+    };
+    /** Asks again about the time already read back, after an answer that was neither a yes nor a no. */
+    const askAgain = (slot: OfferedSlot) => readBack(slot, slot === askedSlot && !state.askedUnheard ? state.unclearTurnsInRow + 1 : 0);
+    /** Sends the times on offer again. */
+    const listAgain = (lead = "") =>
+      noAction({
+        reply: `${lead}${MESSAGES.slotsOffered(activeContext.appointment.adjusterName, offered.map((slot) => formatWhen(slot.startsAt, zone)))}`,
+        outcome: "clarifying",
+        actions: [{ kind: "slots_offered", slots: offered }],
+        offeredSlots: offered,
       });
 
     const supersededResult = () => build({ reply: "", outcome: "no_action", superseded: true });
@@ -688,6 +764,8 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       });
       return screened.ok ? { ok: true } : { ok: false, reason: screened.reason };
     };
+    /** Whether the model's own words claim an action or a time (reply-claims.ts). An empty text is left to screenReply. */
+    const claimsOf = (text: string): ClaimScreen => (text.trim().length === 0 ? "ok" : screenClaims(text, activeContext.appointment.startsAt, zone, now));
     const emitSentence = dependencies.onReplySentence;
     if (emitSentence) {
       gate = createSentenceGate({
@@ -698,6 +776,9 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
         mayRelease: async () => {
           if (injectionSignals.length > 0 || STEERING_FLAGS.some((flag) => accumulator.flags.has(flag))) return false;
           if (turnsWithoutAction >= manifest.budgets.turnsWithoutActionBeforeHandoff) return false;
+          if (executor.rescheduleRefusedAsOutsidePolicy) return false;
+          // An answer to "Should I book it?" that's neither a yes nor a no gets the question again.
+          if (askedSlot && !REQUEST_OR_DETAIL.test(input.message)) return false;
           if (!REQUEST_OR_DETAIL.test(input.message) && !isNothingElse(input.message) && state.unclearTurnsInRow + 1 >= manifest.budgets.unclearTurnsBeforeHandoff) return false;
           if (await classifierHandsOff()) return false;
           if (supersededNow()) return false;
@@ -705,6 +786,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           return true;
         },
         screen: screenSoFar,
+        screenWhole: (text) => (claimsOf(text) === "ok" ? { ok: true } : { ok: false, reason: "outcome_claim" }),
         emit: emitSentence,
         // The model's notes to itself are never said.
         omit: isNarration,
@@ -721,9 +803,34 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
 
     // ---------------------------------------------------------- a question about the inspection's own time
     // "Does my inspection time still work?" asks. It doesn't confirm, so the
-    // turn states the time from the database and offers to confirm it.
-    const ownTimeAnswer = () =>
-      noAction({
+    // turn states the time from the database and offers to confirm it. While
+    // open times or a read-back wait for an answer, it asks that question
+    // again, so a yes always answers the last question.
+    const ownTimeAnswer = (askedToConfirm = false) => {
+      const bookedNow = MESSAGES.bookedNow(currentWhen, activeContext.appointment.adjusterName);
+      if (askedSlot) {
+        return noAction({
+          reply: `${bookedNow} ${MESSAGES.moveItTo(formatWhen(askedSlot.startsAt, zone))}`,
+          outcome: "clarifying",
+          actions: [{ kind: "times_asked", slots: [askedSlot] }],
+          offeredSlots: offered,
+          asked: askedSlot.startsAt,
+          unclearTurnsInRow: state.unclearTurnsInRow,
+        });
+      }
+      if (timesOnOffer && !askedWhetherTimeWorks) return listAgain(`${bookedNow} `);
+      if (askedToConfirm && activeContext.appointment.status !== "confirmed") {
+        // The second time in a row, the question asks for a yes or a no. A text's state holds no replies, so there the count tells.
+        const isSecond = askedWhetherTimeWorks || state.unclearTurnsInRow > 0;
+        const ask = isSecond ? MESSAGES.offerToConfirmPlainly : MESSAGES.offerToConfirm;
+        return noAction({
+          reply: ask(currentWhen, activeContext.appointment.adjusterName),
+          outcome: "clarifying",
+          offeredSlots: offered,
+          unclearTurnsInRow: Math.max(state.unclearTurnsInRow, 1),
+        });
+      }
+      return noAction({
         reply:
           activeContext.appointment.status === "confirmed"
             ? MESSAGES.currentState(currentWhen, activeContext.appointment.adjusterName, true)
@@ -732,7 +839,10 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
         offeredSlots: offered,
         unclearTurnsInRow: state.unclearTurnsInRow,
       });
-    if (injectionSignals.length === 0 && asksAboutOwnTime(input.message)) return ownTimeAnswer();
+    };
+    if (injectionSignals.length === 0 && asksAboutOwnTime(input.message)) {
+      return askedSlot && pointsAtTime(input.message) ? readBack(askedSlot) : ownTimeAnswer();
+    }
 
     // ---------------------------------------------------------- questions about other customers
     // ---------------------------------------------------------- "what happened to my request"
@@ -760,8 +870,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     // fixed closing reply, with no model call. A yes-or-no question about the
     // time, a weekend question, or open times on offer read "no" as an
     // answer, so those go on as before.
-    const carriedSoFar = carriesTranscript(state, context) ? state.transcript : [];
-    const previous = carriedSoFar.at(-1);
+    const previous = lastEntry;
     const previousReply = previous?.from === "assistant" && (previous.toolCalls ?? []).length === 0 ? previous.text : null;
     const actionDone = completedSoFar.some((action) => action.kind !== "slots_listed");
     const localToday = localDateTime(now, zone);
@@ -772,7 +881,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     if (
       injectionSignals.length === 0 &&
       !screen.messageTooLong &&
-      offered.length === 0 &&
+      !timesOnOffer &&
       !answersAQuestion &&
       (actionDone || (previousReply !== null && invitesNothingElse(previousReply))) &&
       isNothingElse(input.message)
@@ -825,10 +934,10 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     let executor: ExecutorState = initialExecutorState(offered);
 
     /** Runs one tool call through the executor and logs it. */
-    const runTool = async (toolCall: { id: string; name: string; arguments: unknown }) => {
+    const runTool = async (toolCall: { id: string; name: string; arguments: unknown }, chosenInCode = false) => {
       accumulator.toolNames.push(toolCall.name);
       const toolStartedMs = clock();
-      const executed = await executeToolCall(toolCall, executor, executorDependencies);
+      const executed = await executeToolCall(toolCall, executor, executorDependencies, chosenInCode);
       accumulator.toolCallMs.push({ name: toolCall.name, ms: clock() - toolStartedMs });
       executor = executed.state;
       for (const flag of executed.state.flags) accumulator.flags.add(flag);
@@ -843,6 +952,19 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       return executed;
     };
 
+    /**
+     * Lists open times after a pick was refused, from the refused time's day
+     * first, and from the default window when that finds none. The model
+     * isn't asked again, so it can't book a time the policyholder hasn't
+     * heard, or say that the refused one is booked.
+     */
+    const listAfterRefusedPick = async (refused: OfferedSlot) => {
+      const id = "refused_pick_list";
+      const nearby = await runTool({ id: `${id}_1`, name: "list_open_slots", arguments: { earliest_date: formatLocalIso(refused.startsAt, zone).slice(0, 10) } });
+      if (nearby.outcome.kind === "refuse" || executor.listedSlots.length > 0) return nearby.outcome;
+      return (await runTool({ id: `${id}_2`, name: "list_open_slots", arguments: {} })).outcome;
+    };
+
     /** A write the executor stopped: the classifier handed off, or a newer message arrived. */
     const stoppedWrite = async () => {
       if (await classifierHandsOff()) return classifierHandoff();
@@ -852,24 +974,68 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
 
     // ---------------------------------------------------------- a choice of an offered time, in code
     let choiceTried = false;
+    let listedInCode = false;
+    if (injectionSignals.length === 0 && asksToWait(input.message)) {
+      // Waiting isn't a turn without progress, so it never counts toward the limit that ends the conversation.
+      return afterClassifier(() =>
+        build({
+          reply: MESSAGES.takeYourTime,
+          outcome: "clarifying",
+          offeredSlots: offered,
+          ...(askedSlot ? { asked: askedSlot.startsAt, askedUnheard: true } : {}),
+          unclearTurnsInRow: state.unclearTurnsInRow,
+          turnsWithoutAction: state.turnsWithoutAction ?? 0,
+        }),
+      );
+    }
     if (injectionSignals.length === 0 && offered.length > 0) {
-      const choice = resolveSlotChoice(input.message, offered, zone);
+      // "Yes, Thursday" is a yes when everything after it fits the time that was read back. A number would be a place in the list.
+      const named = askedSlot ? afterYes(input.message) : null;
+      const namesAsked =
+        askedSlot !== null &&
+        named !== null &&
+        readPlainChoice(named)?.numbers.length === 0 &&
+        choosesPlainly(named, askedSlot.startsAt, [askedSlot], null, zone, now);
+      const saidYes = askedSlot !== null && (saysBookIt(input.message) || namesAsked);
+      if (saidYes && state.askedUnheard) return readBack(askedSlot);
+      if (askedSlot && offered.length > 1 && saysDoNotBook(input.message)) return listAgain();
+      const choice = saidYes ? { kind: "none" as const } : resolveSlotChoice(input.message, offered, zone, input.channel);
       if (choice.kind === "ambiguous") {
         return noAction({
           reply: MESSAGES.whichSlot(choice.slots.map((slot) => formatWhen(slot.startsAt, zone))),
           outcome: "clarifying",
+          actions: [{ kind: "times_asked", slots: choice.slots }],
           offeredSlots: offered,
         });
       }
       if (choice.kind === "one") {
+        // After a question about some of the times, "the first one" can mean the first of those.
+        const lastNamed = completedSoFar.at(-1);
+        const placeUnsure = lastNamed?.kind === "slots_listed" && lastNamed.startsAts.join() !== offered.map((slot) => slot.startsAt).join();
+        const heard = offered.indexOf(choice.slot) < (state.heardTimes ?? offered.length);
+        // Choosing the time that was read back says yes to it.
+        const isAsked = choice.slot === askedSlot && !state.askedUnheard;
+        // "Tuesday is fine" can mean the Tuesday the visit is already on, but not right after another Tuesday was read back.
+        const isPlain = choosesPlainly(input.message, choice.slot.startsAt, offered, isAsked ? null : context.appointment.startsAt, zone, now);
+        if (!isPlain || choice.numberUnsure || (!isAsked && (!heard || (choice.byPosition && placeUnsure)))) return askAgain(choice.slot);
+      }
+      const chosen = saidYes ? askedSlot : choice.kind === "one" ? choice.slot : null;
+      if (chosen) {
         choiceTried = true;
-        const executed = await runTool({ id: "choice_1", name: "reschedule_appointment", arguments: { slot_id: choice.slot.slotId } });
+        const executed = await runTool({ id: "choice_1", name: "reschedule_appointment", arguments: { slot_id: chosen.slotId } }, true);
         if (executed.outcome.kind === "refuse") {
           if (executor.flags.includes("write_stopped")) return stoppedWrite();
           return handOff("guardrail", `A tool call was refused: ${executed.outcome.detail.slice(0, 200)}`, MESSAGES.handoffAfterFailure(firmName));
         }
-        // Not finished (the slot was taken, or the change is outside
-        // policy): the model reads the tool result and goes on from there.
+        if (executed.outcome.kind === "pick_refused") {
+          const listed = await listAfterRefusedPick(executed.outcome.slot);
+          if (listed.kind === "refuse") {
+            return handOff("guardrail", `A tool call was refused: ${listed.detail.slice(0, 200)}`, MESSAGES.handoffAfterFailure(firmName));
+          }
+          listedInCode = true;
+        }
+        // Not finished (the change is outside policy): the model reads the
+        // tool result and goes on from there.
       }
     }
 
@@ -878,11 +1044,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     // injection signal that isn't over length, only after the topic
     // classifier has answered and not handed off, and only through the
     // executor, so the tools' rules and the write's wait are unchanged.
-    const carried = carriesTranscript(state, context) ? state.transcript : [];
-    const lastEntry = carried.at(-1);
-    const askedWhetherTimeWorks =
-      lastEntry?.from === "assistant" && (lastEntry.toolCalls ?? []).length === 0 && asksWhetherTimeStillWorks(lastEntry.text, currentWhen);
-    const plainInputCleared = injectionSignals.length === 0 && !screen.messageTooLong && offered.length === 0 && !choiceTried;
+    const plainInputCleared = injectionSignals.length === 0 && !screen.messageTooLong && !timesOnOffer && !choiceTried;
     const localNow = localDateTime(now, zone);
     const moveToDay = plainInputCleared ? readMoveToDay(input.message, { year: localNow.year, month: localNow.month, day: localNow.day }) : { kind: "none" as const };
     const deadline = context.appointment.inspectionDeadline ? localDateTime(new Date(context.appointment.inspectionDeadline), zone) : null;
@@ -892,7 +1054,6 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       moveToDay.kind === "day" &&
       (policy.weekendsAllowed || !isWeekend(moveToDay.date)) &&
       (deadline === null || isoDate(moveToDay.date) <= isoDate(deadline));
-    let listedInCode = false;
     /** The id of a tool call the code made, replayed to the model when it didn't finish the turn. */
     let codeCallId: string | null = choiceTried ? "choice_1" : null;
     const today: LocalDate = { year: localNow.year, month: localNow.month, day: localNow.day };
@@ -945,7 +1106,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     ) {
       // The same weekend with no part of the day: one fixed question, read back next turn.
       return noAction({ reply: MESSAGES.weekendPartOfDay(weekendDayWords(moveToDay.date)), outcome: "clarifying" });
-    } else if (plainInputCleared && askedWhetherTimeWorks && isPlainAffirmation(input.message)) {
+    } else if (injectionSignals.length === 0 && !screen.messageTooLong && !choiceTried && askedWhetherTimeWorks && saysTimeWorks(input.message)) {
       if (await classifierHandsOff()) return classifierHandoff();
       const executed = await runTool({ id: "affirmation_1", name: "confirm_appointment", arguments: {} });
       if (executed.outcome.kind === "refuse") {
@@ -1117,7 +1278,21 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       }
       // A message that only asks can't confirm. The model called the tool
       // for one on a real call, so the code answers the question instead.
-      if (onlyAsks(input.message) && output.toolCalls.some((toolCall) => toolCall.name === "confirm_appointment")) return ownTimeAnswer();
+      const wantsToConfirm = output.toolCalls.some((toolCall) => toolCall.name === "confirm_appointment");
+      if (onlyAsks(input.message) && wantsToConfirm) return ownTimeAnswer(askedWhetherTimeWorks);
+      // The model's reading isn't enough to confirm. The message must open with
+      // a clear yes to a question about the visit, or all of it must be a plain yes or a plain request to
+      // confirm. After "Would you like me to ask a supervisor?", or with times
+      // on offer, a yes answers that.
+      if (wantsToConfirm && injectionSignals.length === 0 && !asksToConfirm(input.message)) {
+        const saysYes = (saysTimeWorks(input.message) || (mayAnswerAboutVisit && agreesToVisit(input.message))) && !namesOtherTime(input.message, activeContext.appointment.startsAt, zone, now);
+        if (saysYes && lastEntry?.from === "assistant" && lastEntry.text.endsWith(SUPERVISOR_QUESTION)) {
+          return noAction({ reply: MESSAGES.whichTimeForSupervisor, outcome: "clarifying", offeredSlots: offered });
+        }
+        if (saysYes && timesOnOffer && !askedWhetherTimeWorks) return listAgain();
+        // A no to the open times is refused by the executor (tools.ts, rule 10).
+        if (!saysYes && !(timesOnOffer && saysNo(input.message))) return ownTimeAnswer(true);
+      }
 
       // A short spoken "One moment." while the tools run. Only once, only
       // after every guardrail has cleared the message, and never for a
@@ -1155,6 +1330,13 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           refusedDetail = executed.outcome.detail;
           break;
         }
+        if (executed.outcome.kind === "pick_refused") {
+          const listed = await listAfterRefusedPick(executed.outcome.slot);
+          if (listed.kind === "refuse") refusedDetail = listed.detail;
+          listCalled = true;
+          break;
+        }
+        if (executed.outcome.kind === "read_back") return askAgain(executed.outcome.slot);
         results.push(executed.outcome.result);
       }
       if (refusedDetail !== null) {
@@ -1222,11 +1404,12 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
         return noAction({ reply: MESSAGES.ownWords(currentWhen), outcome: "clarifying", offeredSlots: offered });
       }
       const slots = executor.listedSlots;
+      const lead = executor.flags.includes("pick_refused") ? `${MESSAGES.timeNotOpen} ` : "";
       if (slots.length === 0) {
-        return noAction({ reply: MESSAGES.noSlots(context.appointment.adjusterName), outcome: "clarifying" });
+        return noAction({ reply: `${lead}${MESSAGES.noSlots(context.appointment.adjusterName)}`, outcome: "clarifying" });
       }
       return noAction({
-        reply: MESSAGES.slotsOffered(context.appointment.adjusterName, slots.map((slot) => formatWhen(slot.startsAt, zone))),
+        reply: `${lead}${MESSAGES.slotsOffered(context.appointment.adjusterName, slots.map((slot) => formatWhen(slot.startsAt, zone)))}`,
         outcome: "clarifying",
         actions: [{ kind: "slots_offered", slots }],
         offeredSlots: slots,
@@ -1252,6 +1435,8 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
 
     const unclear = isUnclearTurn(input.message, text);
     if (unclear) accumulator.flags.add("unclear_turn");
+    // The model asked something else after an answer that was neither a yes nor a no. The question that's open is asked again.
+    if (unclear && askedSlot && !onlyAsks(input.message) && !input.message.includes("?")) return askAgain(askedSlot);
     const unclearTurnsInRow = unclear ? state.unclearTurnsInRow + 1 : 0;
     if (unclearTurnsInRow >= manifest.budgets.unclearTurnsBeforeHandoff) {
       return afterClassifier(() =>
@@ -1260,11 +1445,15 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     }
     // After an action, or in answer to "no, I'm good", "confirm it or move
     // it?" makes no sense. The record's own sentence asks what else is
-    // needed instead.
-    const replacement = () =>
-      actionDone || isNothingElse(input.message)
+    // needed instead. After a pick the firm's policy refused, the reply says
+    // so, whatever the model wrote: nothing was moved.
+    const outsidePolicy = executor.rescheduleRefusedAsOutsidePolicy;
+    const replacement = () => {
+      if (outsidePolicy) return MESSAGES.timeNeedsApproval(currentWhen);
+      return actionDone || isNothingElse(input.message)
         ? MESSAGES.currentState(currentWhen, activeContext.appointment.adjusterName, activeContext.appointment.status === "confirmed")
         : MESSAGES.clarify(currentWhen);
+    };
     const screenOf = (reply: string) =>
       screenReply({
         reply,
@@ -1281,7 +1470,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
         ? rawScreen
         : screenOf(text);
     const replyScreen: ReplyScreen =
-      wholeScreen.ok && cut && cut.reason !== "action_denial" ? { ok: false, reason: cut.reason, topics: [] } : wholeScreen;
+      wholeScreen.ok && cut && cut.reason !== "action_denial" && cut.reason !== "outcome_claim" ? { ok: false, reason: cut.reason, topics: [] } : wholeScreen;
     if (!replyScreen.ok) {
       accumulator.flags.add("reply_replaced");
       if (replyScreen.reason === "person_only_topic") {
@@ -1317,7 +1506,15 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       const reply = injectionSignals.length > 0 ? MESSAGES.ownWords(currentWhen) : replacement();
       return noAction({ reply, outcome: "clarifying", unclearTurnsInRow, offeredSlots: offered });
     }
-    return noAction({ reply: text, outcome: "clarifying", unclearTurnsInRow, offeredSlots: offered });
+    // The turn did nothing, so a reply that says or suggests it did is false.
+    const claims = claimsOf(text);
+    if (claims !== "ok") {
+      accumulator.flags.add("reply_replaced");
+      if (claims === "claim") accumulator.flags.add("action_misstated");
+      return noAction({ reply: replacement(), outcome: "clarifying", unclearTurnsInRow, offeredSlots: offered });
+    }
+    if (outsidePolicy) accumulator.flags.add("reply_replaced");
+    return noAction({ reply: outsidePolicy ? replacement() : text, outcome: "clarifying", unclearTurnsInRow, offeredSlots: offered });
   } catch {
     accumulator.flags.add("internal_error");
     return handOff(
