@@ -27,6 +27,8 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 - Read out a number you set when the reminders blueprint asks for a call back. Its three messages said "this number", and the blueprint can't answer a call. If you've deployed it, set `CALL_BACK_NUMBER` as a Worker secret, in a form such as `+15555550108`, because calls now stay off until you do.
 - Give the sample people in five blueprints familiar names that are easy to say aloud, such as Kate Parker and Mark Becker. The local sign-in addresses and passwords that use a person's name changed with them. If you set up one of the four that use Supabase before this change, run `make db-reset` there to load the new names. It deletes whatever else is in that blueprint's local database.
 - Call outbound reminders and the supervision loop upcoming releases, where the pages said "Not ready yet", and say what each pattern already does in Visitline.
+- Keep Visitline's guidance in force while any ruling still asks for it. When two rulings had published the same guidance and the later one was changed, the assistant went back to offering any time. Withdrawing guidance now ends it for every ruling that asked for it. A new migration makes guidance active again that the old rule had ended by mistake, so the assistant follows it from its next turn.
+- Refuse a ruling from a page that was opened before someone else ruled on the same flag. It used to replace their ruling and withdraw its guidance without a word. The page now says that the ruling wasn't saved, and shows the one in force.
 - Cut the line from the home page's film, captions, and transcript that said the blueprints snap together.
 
 ## December 28, 2026

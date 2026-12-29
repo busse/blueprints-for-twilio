@@ -20,6 +20,7 @@ import {
   GUIDANCE_KINDS,
   MINIMUM_NOTICE_HOURS,
   describeGuidance,
+  guidanceScopeKey,
   isGuidanceKind,
   readGuidanceParameters,
   type GuidanceKind,
@@ -137,6 +138,8 @@ export type FlagDetailModel = {
   requests: RecordLine[];
   summaries: RecordLine[];
   rulings: RulingItem[];
+  /** The ruling this page shows as the one in force. The form sends it, and null means there is none. */
+  seenRulingId: string | null;
   canRule: boolean;
   /** The reader raised this flag by hand, so the database refuses their ruling. */
   ownFlag: boolean;
@@ -185,6 +188,7 @@ export const buildFlagDetail = (rows: FlagDetailRows, reader: SupervisionReader)
       ? records.appointments.find((candidate) => candidate.kind === "inspection")
       : undefined);
   const claim = records.claims.find((candidate) => candidate.id === (flag.claim_id ?? appointment?.claim_id)) ?? null;
+  const current = currentRulingOf(rows.rulings, flag.id);
   const flagRulings = rows.rulings.filter((ruling) => ruling.flag_id === flag.id);
   const ownFlag = flag.source === "person" && flag.raised_by === reader.userId;
   const result = flag.operator_result ?? {};
@@ -244,6 +248,7 @@ export const buildFlagDetail = (rows: FlagDetailRows, reader: SupervisionReader)
           return parsed ? [`Published guidance version ${entry.version}: ${describeGuidance(parsed)} (${GUIDANCE_STATUS[entry.status].label.toLowerCase()})`] : [];
         }),
     })),
+    seenRulingId: current?.id ?? null,
     canRule: hasPermission(reader.role, "supervision.rule"),
     ownFlag,
   };
@@ -263,9 +268,42 @@ export type GuidanceItem = {
   ended: string | null;
   note: string | null;
   flagHref: string | null;
+  /** Said when several rulings asked for it: that one of them can't end it, or that a withdrawal ended it for all. */
+  shared: string | null;
 };
 
 export type GuidanceModel = { active: GuidanceItem[]; history: GuidanceItem[]; canPublish: boolean };
+
+/**
+ * The rulings in force that asked for the same kind and scope as an active
+ * entry. An older one can have asked for other hours of notice, and those
+ * apply again if the newest ruling changes.
+ */
+const sharedLine = (active: GuidanceRow, rows: { guidance: readonly GuidanceRow[]; rulings: readonly RulingRow[] }): string | null => {
+  const guidance = readGuidanceParameters(active.kind, active.parameters);
+  if (!guidance) return null;
+  const asked = rows.guidance.flatMap((entry) => {
+    const parsed = readGuidanceParameters(entry.kind, entry.parameters);
+    const inForce = rows.rulings.some((ruling) => ruling.id === entry.ruling_id && ruling.superseded_by === null);
+    const isAnother = entry.id !== active.id && entry.status === "replaced" && inForce;
+    return parsed && isAnother && guidanceScopeKey(parsed) === guidanceScopeKey(guidance) && parsed.kind === guidance.kind ? [parsed] : [];
+  });
+  if (asked.length === 0) return null;
+  const total = asked.length + 1;
+  return asked.every((parsed) => describeGuidance(parsed) === describeGuidance(guidance))
+    ? `${total} rulings ask for this guidance. Changing one of them doesn't end it. Withdrawing it ends it for all ${total}.`
+    : `${total} rulings ask for guidance of this kind, and the newest one counts. If that ruling changes, the next newest applies. Withdrawing it ends it for all ${total}.`;
+};
+
+/** A withdrawal ends every version that a ruling in force asked for, at one instant. */
+const endedLine = (withdrawn: GuidanceRow, guidance: readonly GuidanceRow[]): string | null => {
+  const scopeOf = (entry: GuidanceRow): string | null => {
+    const parsed = readGuidanceParameters(entry.kind, entry.parameters);
+    return parsed && `${parsed.kind}:${guidanceScopeKey(parsed)}`;
+  };
+  const total = guidance.filter((entry) => entry.status === "withdrawn" && entry.ended_at === withdrawn.ended_at && scopeOf(entry) === scopeOf(withdrawn)).length;
+  return total > 1 ? `The withdrawal ended it for all ${total} rulings that asked for it.` : null;
+};
 
 export const buildGuidance = (
   rows: { guidance: readonly GuidanceRow[]; notes: readonly GuidanceNoteRow[]; rulings: readonly RulingRow[]; roster: readonly MembershipRow[] },
@@ -288,6 +326,7 @@ export const buildGuidance = (
         ended: entry.ended_at ? `${GUIDANCE_STATUS[entry.status].label} on ${formatWhen(entry.ended_at, reader.timeZone)} by ${nameOf(rows.roster, entry.ended_by)}` : null,
         note: rows.notes.find((note) => note.guidance_id === entry.id)?.note ?? null,
         flagHref: ruling ? `/console/supervision/flags/${ruling.flag_id}` : null,
+        shared: entry.status === "active" ? sharedLine(entry, rows) : entry.status === "withdrawn" ? endedLine(entry, rows.guidance) : null,
       },
     ];
   });
@@ -319,6 +358,8 @@ export const EMPTY_RULING_FORM: RulingFormValues = {
 };
 
 export type RulingRequest = {
+  /** The ruling the page showed as the one in force. Null means it showed none. */
+  seenRulingId: string | null;
   verdict: SupervisionVerdict;
   note: string | null;
   guidance: GuidanceParameters | null;
@@ -328,6 +369,11 @@ export type RulingRequest = {
 export type RulingFormReading = { ok: true; request: RulingRequest } | { ok: false; values: RulingFormValues; message: string };
 
 const NOTE_LIMIT = 300;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What the form sends for a flag that nobody had ruled on when the page loaded. */
+export const NO_RULING = "none";
 
 const textOf = (form: FormData, name: string): string => {
   const value = form.get(name);
@@ -349,6 +395,8 @@ export const readRulingForm = (form: FormData): RulingFormReading => {
     guidanceNote: textOf(form, "guidance_note"),
   };
   const fail = (message: string): RulingFormReading => ({ ok: false, values, message });
+  const seen = textOf(form, "seen_ruling");
+  if (seen !== NO_RULING && !UUID_PATTERN.test(seen)) return fail("The form was incomplete. Read the flag again, then rule on it. Nothing was saved.");
   if (!isVerdict(values.verdict)) return fail("Select No problem or A problem, then select Record ruling. Nothing was saved.");
   if (values.note.length > NOTE_LIMIT || values.guidanceNote.length > NOTE_LIMIT) {
     return fail(`Keep each note to ${NOTE_LIMIT} characters or fewer. Nothing was saved.`);
@@ -375,6 +423,7 @@ export const readRulingForm = (form: FormData): RulingFormReading => {
   return {
     ok: true,
     request: {
+      seenRulingId: seen === NO_RULING ? null : seen,
       verdict: values.verdict,
       note: values.note === "" ? null : values.note,
       guidance,
@@ -390,8 +439,6 @@ export const APPOINTMENT_KIND_OPTIONS = GUIDANCE_APPOINTMENT_KINDS.map((kind) =>
 // ------------------------------------------------------------ the hand-raised flag
 
 export type RaiseFlagRequest = { policyholderId: string; appointmentId: string | null; severity: SupervisionSeverity; note: string };
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const readRaiseFlagForm = (form: FormData): { ok: true; request: RaiseFlagRequest } | { ok: false; message: string } => {
   const policyholderId = textOf(form, "policyholder_id");
