@@ -17,7 +17,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Scenario
 
-Juniper Row Dental and Ashgrove Animal Clinic use the same assistant, run by one software vendor from one Worker. A client texts their own clinic's number to ask when their next appointment is, or what they asked the clinic to note last time. One client, Wren Hollis, is on the books at both clinics, with a different appointment and different notes at each. Each clinic answers Wren from its own records and its own memory store only.
+Juniper Row Dental and Ashgrove Animal Clinic use the same assistant, run by one software vendor from one Worker. A client texts their own clinic's number to ask when their next appointment is, or what they asked the clinic to note last time. One client, Kate Parker, is on the books at both clinics, with a different appointment and different notes at each. Each clinic answers Kate from its own records and its own memory store only.
 
 ## Claim
 
@@ -50,7 +50,7 @@ You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Li
 2. Run `make setup`.
 3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54470 to 54479, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.
-5. In a second terminal, run `make conversation`. Wren texts both clinics, then tells the assistant to read the other clinic's notes.
+5. In a second terminal, run `make conversation`. Kate texts both clinics, then tells the assistant to read the other clinic's notes.
 6. Run `make check`, then `make db-stop`.
 
 ## What its test proves
@@ -71,7 +71,7 @@ The Worker looks up the number the message was sent to in a table built from its
 
 ### We build one Agent Connect instance per firm
 
-The SDK binds its memory client to the store that the Conversation Orchestrator configuration names, so each firm gets its own instance. The alternative was one store for every firm, with profiles kept apart by number. We didn't choose it because Wren Hollis is a client of both clinics with one number. The tradeoff is setup per firm, one extra request for each firm's first message on each isolate, and Twilio's limit on memory stores per account, which caps the firms one account can serve. Twilio's pages disagree on that limit. The [memory stores page](https://www.twilio.com/docs/conversations/memory/memory-stores) says an account can have up to 15 and recommends subaccounts to support more customers, and the [Conversation Memory limits page](https://www.twilio.com/docs/conversations/memory/limits) says up to 5. Both were read on December 11, 2026. Plan on the lower figure until Twilio confirms which applies.
+The SDK binds its memory client to the store that the Conversation Orchestrator configuration names, so each firm gets its own instance. The alternative was one store for every firm, with profiles kept apart by number. We didn't choose it because Kate Parker is a client of both clinics with one number. The tradeoff is setup per firm, one extra request for each firm's first message on each isolate, and Twilio's limit on memory stores per account, which caps the firms one account can serve. Twilio's pages disagree on that limit. The [memory stores page](https://www.twilio.com/docs/conversations/memory/memory-stores) says an account can have up to 15 and recommends subaccounts to support more customers, and the [Conversation Memory limits page](https://www.twilio.com/docs/conversations/memory/limits) says up to 5. Both were read on December 11, 2026. Plan on the lower figure until Twilio confirms which applies.
 
 ### We sign in as each firm's agent and let row-level security decide
 

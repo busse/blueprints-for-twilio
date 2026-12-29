@@ -8,7 +8,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## What we built
 
-Perpetua Vane's annual boiler service is tomorrow. The cron finds her reminder due, and Postgres agrees she may be called now: she consented to calls when she booked, she hasn't opted out, and it's inside the fixed contact hours and outside the business's quiet hours. The Worker asks Twilio to place the call. When Perpetua answers, the assistant says who it is and asks if it's speaking with her. She says yes. Only then does it read the visit and ask if the time still works. It doesn't, so the assistant offers three open times with the same engineer, and she picks the second.
+Becky Turner's annual boiler service is tomorrow. The cron finds her reminder due, and Postgres agrees she may be called now: she consented to calls when she booked, she hasn't opted out, and it's inside the fixed contact hours and outside the business's quiet hours. The Worker asks Twilio to place the call. When Becky answers, the assistant says who it is and asks if it's speaking with her. She says yes. Only then does it read the visit and ask if the time still works. It doesn't, so the assistant offers three open times with the same engineer, and she picks the second.
 
 At the end, you'll have:
 
@@ -32,7 +32,7 @@ In the architecture picture, the database sits under both halves: it decides who
 
 The sequence shows the order that matters: the visit is read only after the identity check.
 
-![A reminder call in order: Postgres releases only the reminders every rule allows, Twilio places the call, the call object asks for Perpetua Vane by name and checks her yes in code, and only then reads the visit, lists open times, and reschedules to the one she picks.](docs/reminder-sequence.svg)
+![A reminder call in order: Postgres releases only the reminders every rule allows, Twilio places the call, the call object asks for Becky Turner by name and checks her yes in code, and only then reads the visit, lists open times, and reschedules to the one she picks.](docs/reminder-sequence.svg)
 
 [docs/architecture.md](docs/architecture.md) draws the call and marks where each rule is enforced.
 

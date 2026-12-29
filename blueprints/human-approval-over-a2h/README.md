@@ -78,7 +78,7 @@ A production deployment still needs a real channel for the approval request, tok
 
 ## Scenario
 
-Fennimore Hask has a chimney inspection with Quillfeather Chimney Sweeps on a Wednesday morning, and texts to ask for Saturday at 10am instead. Quillfeather doesn't book weekends without a supervisor's approval. The assistant files a proposal with Fennimore's own words as evidence and tells him a supervisor has 4 hours to decide, and that the visit stays as booked if nobody does. Leopold Ostrander, a supervisor, approves it with his passkey, and the next time Fennimore asks, the assistant tells him the visit moved.
+Mark Becker has a chimney inspection with Quillfeather Chimney Sweeps on a Wednesday morning, and texts to ask for Saturday at 10am instead. Quillfeather doesn't book weekends without a supervisor's approval. The assistant files a proposal with Mark's own words as evidence and tells him a supervisor has 4 hours to decide, and that the visit stays as booked if nobody does. Greg Porter, a supervisor, approves it with his passkey, and the next time Mark asks, the assistant tells him the visit moved.
 
 ## Claim
 
@@ -143,10 +143,10 @@ The [workshop guide](docs/workshop-guide.md) walks through each step with a time
 
 In a second terminal, with `make dev` running:
 
-1. Run `make conversation`. Fennimore asks for Saturday at 10am, and the assistant says it asked a supervisor and gives the deadline. Then he asks what happened, and it's still waiting.
+1. Run `make conversation`. Mark asks for Saturday at 10am, and the assistant says it asked a supervisor and gives the deadline. Then he asks what happened, and it's still waiting.
 2. Approve it with a passkey, one of two ways:
-   - Run `make browser-demo`. It launches a headless Chrome with a virtual passkey, signs in as Leopold, adds a passkey, and approves the proposal, printing each page.
-   - Or open `http://localhost:8793` in Chrome, Safari, or Edge on this computer, sign in as `leopold@quillfeather.example` with `local-only-leopold`, select **Passkeys**, then **Add a passkey**, and follow your browser's prompt. Then select **Approvals**, open the proposal, and select **Approve proposal**.
+   - Run `make browser-demo`. It launches a headless Chrome with a virtual passkey, signs in as Greg, adds a passkey, and approves the proposal, printing each page.
+   - Or open `http://localhost:8793` in Chrome, Safari, or Edge on this computer, sign in as `greg@quillfeather.example` with `local-only-greg`, select **Passkeys**, then **Add a passkey**, and follow your browser's prompt. Then select **Approvals**, open the proposal, and select **Approve proposal**.
 3. Run `make converse MESSAGE="What happened to my request?"`. The assistant says a supervisor approved it.
 4. Open the proposal's **See this proposal as A2H messages** link. The RESPONSE carries the passkey assertion as evidence.
 
@@ -161,7 +161,7 @@ A passkey is bound to the address it was made for, so a phone needs an HTTPS add
 1. Start a tunnel to port 8793, for example with `cloudflared tunnel --url http://localhost:8793`. It prints an address.
 2. Stop `make dev`, then start it with that address and no slash at the end: `make dev APP_ORIGIN=https://<your-address>`.
 3. If no proposal is waiting, run `make conversation`.
-4. Open the address on your phone, sign in as Leopold, add a passkey, and approve the proposal.
+4. Open the address on your phone, sign in as Greg, add a passkey, and approve the proposal.
 
 Anyone with the address can sign in, because the sample passwords are in this repository. Use it with the sample data only, and stop the tunnel when you finish. `make browser-demo` and `make deadline-passes` need a plain `make dev`, without `APP_ORIGIN`.
 
@@ -173,22 +173,22 @@ The seed is in `supabase/seed.sql`. Every password works on the local stack only
 
 | Person | Business | Role | Sign-in |
 |---|---|---|---|
-| Philippa Corrigall | Quillfeather Chimney Sweeps | Admin | `philippa@quillfeather.example`, `local-only-philippa` |
-| Leopold Ostrander | Quillfeather Chimney Sweeps | Supervisor | `leopold@quillfeather.example`, `local-only-leopold` |
-| Agathe Merrow | Both businesses | Supervisor | `agathe@quillfeather.example`, `local-only-agathe` |
-| Ione Petrakis | Quillfeather Chimney Sweeps | Scheduler, who can file but not decide | `ione@quillfeather.example`, `local-only-ione` |
+| Dana Cooper | Quillfeather Chimney Sweeps | Admin | `dana@quillfeather.example`, `local-only-dana` |
+| Greg Porter | Quillfeather Chimney Sweeps | Supervisor | `greg@quillfeather.example`, `local-only-greg` |
+| Beth Carter | Both businesses | Supervisor | `beth@quillfeather.example`, `local-only-beth` |
+| Tina Baker | Quillfeather Chimney Sweeps | Scheduler, who can file but not decide | `tina@quillfeather.example`, `local-only-tina` |
 | Scheduling assistant | Quillfeather Chimney Sweeps | Agent | `assistant@quillfeather.example`, used by `make converse` |
-| Cosmo Varga | Brackenford Gutter Works | Supervisor | `cosmo@brackenford.example`, `local-only-cosmo` |
+| Carl Dixon | Brackenford Gutter Works | Supervisor | `carl@brackenford.example`, `local-only-carl` |
 
-Agathe decides for one business at a time, because a passkey belongs to one business. The **Switch to** button at the top of each page changes which.
+Beth decides for one business at a time, because a passkey belongs to one business. The **Switch to** button at the top of each page changes which.
 
-Fennimore Hask (+1 555-0142) has a chimney inspection on Wednesday of next week at 10:00am. Quillfeather books weekdays from 8:00am to 5:00pm, no weekends without approval, and gives a supervisor 4 hours to decide.
+Mark Becker (+1 555-0142) has a chimney inspection on Wednesday of next week at 10:00am. Quillfeather books weekdays from 8:00am to 5:00pm, no weekends without approval, and gives a supervisor 4 hours to decide.
 
 ### Suggested demo flow
 
 1. File the Saturday request with `make conversation`.
-2. Try to sign in as Ione Petrakis, a scheduler. The pages refuse her, since only supervisors and admins decide.
-3. Approve Fennimore's request as Leopold with a passkey, and read the A2H RESPONSE.
+2. Try to sign in as Tina Baker, a scheduler. The pages refuse her, since only supervisors and admins decide.
+3. Approve Mark's request as Greg with a passkey, and read the A2H RESPONSE.
 4. Reset, file again, and let the deadline pass with `make deadline-passes`.
 
 ## How the messages map to A2H
@@ -226,7 +226,7 @@ The WebAuthn challenge is derived from the interaction id as the spec requires: 
 
 The claim is proven against this blueprint's own local Supabase stack, with a software passkey that signs real ES256 assertions:
 
-- `test/claim.test.ts` files the proposal from Fennimore's text and approves it through the Worker's own routes with a passkey. Then it calls the database directly: forged, missing, and wrong-key attestations are refused, there's no session-only decision function, a direct write is refused, and a CHECK refuses a decision that names no passkey, even from the service role. A replayed challenge, a challenge pointed at another proposal, decision, person, or business, and two concurrent requests with one assertion each decide at most once. The filer is refused, and a proposal past its deadline refuses a sign-off started before it and then takes its default through the Worker's scheduled handler.
+- `test/claim.test.ts` files the proposal from Mark's text and approves it through the Worker's own routes with a passkey. Then it calls the database directly: forged, missing, and wrong-key attestations are refused, there's no session-only decision function, a direct write is refused, and a CHECK refuses a decision that names no passkey, even from the service role. A replayed challenge, a challenge pointed at another proposal, decision, person, or business, and two concurrent requests with one assertion each decide at most once. The filer is refused, and a proposal past its deadline refuses a sign-off started before it and then takes its default through the Worker's scheduled handler.
 - `test/database.test.ts` checks row-level security on every table, that no API role can write a table or call an internal function, that nobody reads a challenge or the verifier key, who reads a passkey, the 30-minute rule for adding one, the limit of 5 unfinished sign-offs, who may remove one, and that no deadline outlasts the requested time.
 - `test/webauthn.test.ts` and `test/webauthn-hardening.test.ts` check the verifier with a software passkey, including every parsing rule from the security review of Visitline's verifier.
 - `test/units.test.ts` checks the A2H messages, the requested slot across a daylight saving change and when a message names more than one day, and what the assistant says in each state.

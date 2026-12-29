@@ -12,10 +12,10 @@ export const LOCAL_SUPABASE_URL = "http://127.0.0.1:54481";
 
 /** The customers in supabase/seed.sql. */
 export const CUSTOMERS = {
-  perpetua: { name: "Perpetua Vane", phone: "+15555550174" },
-  lysander: { name: "Lysander Quist", phone: "+15555550175" },
-  odile: { name: "Odile Marchetti", phone: "+15555550176" },
-  cosima: { name: "Cosima Thrale", phone: "+15555550177" },
+  becky: { name: "Becky Turner", phone: "+15555550174" },
+  doug: { name: "Doug Palmer", phone: "+15555550175" },
+  patty: { name: "Patty Duncan", phone: "+15555550176" },
+  tara: { name: "Tara Bennett", phone: "+15555550177" },
 } as const;
 
 export const localBindings = (): Record<string, string> => ({

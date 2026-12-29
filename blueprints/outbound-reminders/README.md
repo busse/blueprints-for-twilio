@@ -25,7 +25,7 @@ In the architecture picture, the database sits under both halves: it decides who
 
 The sequence shows the order that matters: the visit is read only after the identity check.
 
-![A reminder call in order: Postgres releases only the reminders every rule allows, Twilio places the call, the call object asks for Perpetua Vane by name and checks her yes in code, and only then reads the visit, lists open times, and reschedules to the one she picks.](docs/reminder-sequence.svg)
+![A reminder call in order: Postgres releases only the reminders every rule allows, Twilio places the call, the call object asks for Becky Turner by name and checks her yes in code, and only then reads the visit, lists open times, and reschedules to the one she picks.](docs/reminder-sequence.svg)
 
 [docs/architecture.md](docs/architecture.md) has the call's sequence, the components, and where each rule is enforced.
 
@@ -75,7 +75,7 @@ A production deployment still needs a person's record of each consent, a time zo
 
 ## Scenario
 
-Perpetua Vane has her annual boiler service booked with Ottersby Boiler Service for tomorrow. She agreed to reminder calls when she booked. The day before, the assistant calls her, asks for her by name, and once she says it's her, reminds her of the visit. The time no longer works, so she asks to move it. The assistant offers three open times with the same engineer, and she picks the second one. The visit moves, and the call ends.
+Becky Turner has her annual boiler service booked with Ottersby Boiler Service for tomorrow. She agreed to reminder calls when she booked. The day before, the assistant calls her, asks for her by name, and once she says it's her, reminds her of the visit. The time no longer works, so she asks to move it. The assistant offers three open times with the same engineer, and she picks the second one. The visit moves, and the call ends.
 
 ## Claim
 
@@ -107,7 +107,7 @@ make help            # List every target in workflow order
 make setup           # Check prerequisites and install dependencies
 make db-start        # Start this blueprint's own Supabase stack, with the schema and seed
 make dev             # Terminal 1: the fake-backed Worker on port 8792
-make conversation    # Terminal 2: fire the cron, then play Perpetua's reminder call
+make conversation    # Terminal 2: fire the cron, then play Becky's reminder call
 make check           # Type check, then every test, the claim test included
 make db-stop         # Stop this blueprint's stack and delete its data
 ```
@@ -125,7 +125,7 @@ The [workshop guide](docs/workshop-guide.md) walks through each step with a time
 
 In a second terminal, with `make dev` running:
 
-1. Run `make conversation`. It reseeds the data, fires the Worker's cron, answers Perpetua's call the way Twilio would, and plays her moving the visit. The last line shows what the database recorded.
+1. Run `make conversation`. It reseeds the data, fires the Worker's cron, answers Becky's call the way Twilio would, and plays her moving the visit. The last line shows what the database recorded.
 2. Run `make conversation SCENARIO=confirm` to keep the visit instead.
 3. Run `make conversation SCENARIO=someone-else`. Her husband answers, and the call ends without a word about the visit.
 4. Run `make conversation SCENARIO=stop`. She asks not to be called again, and her consent to calls reads `opted_out`.
@@ -137,14 +137,14 @@ The contact hours are real, so `make conversation` moves the fictional business 
 
 ### Seed data
 
-The seed is in `supabase/seed.sql`. Each visit is set a day and a few hours after the seed runs, with engineer Ignatius Fairlie, so each one is inside the 48 hour lead time.
+The seed is in `supabase/seed.sql`. Each visit is set a day and a few hours after the seed runs, with engineer Rick Dawson, so each one is inside the 48 hour lead time.
 
 | Customer | Number | Consent on record | What the job does |
 |---|---|---|---|
-| Perpetua Vane | +1 555-0174 | Calls and texts | Calls her |
-| Lysander Quist | +1 555-0175 | Agreed to calls, then said stop | Skips him, `opted_out` |
-| Odile Marchetti | +1 555-0176 | None | Skips her, `no_consent` |
-| Cosima Thrale | +1 555-0177 | Calls | Calls her |
+| Becky Turner | +1 555-0174 | Calls and texts | Calls her |
+| Doug Palmer | +1 555-0175 | Agreed to calls, then said stop | Skips him, `opted_out` |
+| Patty Duncan | +1 555-0176 | None | Skips her, `no_consent` |
+| Tara Bennett | +1 555-0177 | Calls | Calls her |
 
 The business's number is +1 555-0107.
 

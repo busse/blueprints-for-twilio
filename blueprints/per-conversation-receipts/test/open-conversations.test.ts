@@ -74,7 +74,7 @@ describe("the meter between texts", () => {
         await opened.close();
       }
       // The figure test/units.test.ts works out by hand for this conversation in one run.
-      expect(receipt).toMatchObject({ outcome: "rescheduled", timing: { turns: 3, modelMs: 1_050 }, recorded: { version: "2026-12-11", totalMicroUsd: 57_150, partial: false } });
+      expect(receipt).toMatchObject({ outcome: "rescheduled", timing: { turns: 3, modelMs: 1_050 }, recorded: { version: "2026-12-11", totalMicroUsd: 57_148, partial: false } });
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

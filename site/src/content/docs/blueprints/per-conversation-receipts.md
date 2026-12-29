@@ -18,7 +18,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Scenario
 
-Thistledown Piano Tuning, a fictional business, texts its customers about their tuning appointments. Marguerite Ellery asks whether her Thursday tuning is still on, moves it to Friday, and confirms. That conversation gets a receipt. At the end of the week, the owner wants one number: what the assistant cost for each appointment it kept on the calendar.
+Thistledown Piano Tuning, a fictional business, texts its customers about their tuning appointments. Kimberly Tucker asks whether her Thursday tuning is still on, moves it to Friday, and confirms. That conversation gets a receipt. At the end of the week, the owner wants one number: what the assistant cost for each appointment it kept on the calendar.
 
 ## Claim
 

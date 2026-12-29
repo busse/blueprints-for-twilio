@@ -11,7 +11,7 @@ import { createMeter, type Meter, type Outcome, type ProviderUsage } from "../sr
 
 export const BUSINESS_NAME = "Thistledown Piano Tuning";
 export const MODEL_NAME = "claude-haiku-5-5";
-export const CUSTOMER = { name: "Marguerite Ellery", phone: "+15555550161", appointmentId: "apt_tuning_0001" } as const;
+export const CUSTOMER = { name: "Kimberly Tucker", phone: "+15555550161", appointmentId: "apt_tuning_0001" } as const;
 
 /** The system prompt's fixed size in tokens. The first call writes it to the cache, and every later call reads it. */
 const SYSTEM_PROMPT_TOKENS = 1_800;
@@ -23,7 +23,7 @@ export type Reply = { text: string; outcome: Outcome | null };
 /** The rule-based assistant. An outcome ends the conversation. */
 export const replyTo = (message: string, pendingMove: boolean): Reply => {
   const words = message.toLowerCase();
-  if (/person|human|someone|call me/.test(words)) return { text: "I'll ask Pell, our tuner, to call you back today. Thanks for your patience.", outcome: "handed_to_person" };
+  if (/person|human|someone|call me/.test(words)) return { text: "I'll ask Kurt, our tuner, to call you back today. Thanks for your patience.", outcome: "handed_to_person" };
   if (/cancel/.test(words)) return { text: "Your tuning is cancelled. Text us when you'd like to book again.", outcome: "cancelled" };
   if (/move|friday|another|reschedule/.test(words)) return { text: "Friday at 2pm is open. Reply YES to move your tuning there.", outcome: null };
   if (/^\s*(yes|y|confirm|ok)\b/.test(words)) {

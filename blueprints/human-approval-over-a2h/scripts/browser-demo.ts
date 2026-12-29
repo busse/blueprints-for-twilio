@@ -1,6 +1,6 @@
 // Runs the passkey ceremony in a real browser with no person and no device:
 // a headless Chrome that this script launches, with a virtual WebAuthn
-// authenticator from the Chrome DevTools Protocol. Leopold Ostrander signs
+// authenticator from the Chrome DevTools Protocol. Greg Porter signs
 // in, adds a passkey, and approves the newest waiting proposal with it.
 // The page's own script and Chrome's own WebAuthn stack do the ceremony,
 // so this exercises the same path a phone would, except the authenticator.
@@ -121,9 +121,9 @@ const pageText = () => evaluate("document.querySelector('main').innerText");
 const step = (text: string) => console.log(`\n== ${text}`);
 
 try {
-  step("Sign in as Leopold Ostrander, a supervisor who didn't file the proposal");
+  step("Sign in as Greg Porter, a supervisor who didn't file the proposal");
   await goTo("/login");
-  const { email, password } = LOCAL.people.leopold;
+  const { email, password } = LOCAL.people.greg;
   await andWaitForLoad(() =>
     evaluate(`document.querySelector('[name=email]').value=${JSON.stringify(email)};document.querySelector('[name=password]').value=${JSON.stringify(password)};document.querySelector('form').submit()`),
   );

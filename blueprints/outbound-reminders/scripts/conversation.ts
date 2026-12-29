@@ -6,12 +6,12 @@
 // 1. Starts the data again from the seed, with the business moved to a time
 //    zone where it's daytime now, since the contact hours are real.
 // 2. Fires the Worker's cron, which places the reminder calls with the fake.
-// 3. Answers Perpetua Vane's call the way Twilio would: the signed request
+// 3. Answers Becky Turner's call the way Twilio would: the signed request
 //    with AnsweredBy, then the Twilio Conversation Relay socket.
 // 4. Says each of the scenario's lines and prints each reply, then the
 //    database's record of the call.
 //
-//   make conversation                     Perpetua moves her visit (the default)
+//   make conversation                     Becky moves her visit (the default)
 //   make conversation SCENARIO=confirm    She keeps it
 //   make conversation SCENARIO=someone-else, SCENARIO=stop, or SCENARIO=voicemail
 
@@ -22,7 +22,7 @@ import { BUSINESS_NUMBER, CUSTOMERS, FAKE_ACCOUNT_SID } from "../fakes/values";
 import { localStack, outboundCallFields, resetToDaytime, signedForm, table } from "../test/helpers";
 
 const SCENARIOS: Record<string, readonly string[]> = {
-  reschedule: ["Yes, this is Perpetua.", "No, could we move it to another day?", "The second one."],
+  reschedule: ["Yes, this is Becky.", "No, could we move it to another day?", "The second one."],
   confirm: ["Speaking.", "Yes, that works."],
   "someone-else": ["This is her husband. What's it about?"],
   stop: ["Please stop calling me."],
@@ -64,11 +64,11 @@ try {
 await fetch(`${origin}/__scheduled?cron=${encodeURIComponent("* * * * *")}`);
 const placed = (await records()).placedCalls.slice(before!);
 console.log(`The reminders job asked Twilio to place ${placed.length} call(s), to ${placed.map((call) => call.form["To"]).join(" and ") || "nobody"}.`);
-const call = placed.find((candidate) => candidate.form["To"] === CUSTOMERS.perpetua.phone) ?? fail("no call was placed to Perpetua Vane.");
+const call = placed.find((candidate) => candidate.form["To"] === CUSTOMERS.becky.phone) ?? fail("no call was placed to Becky Turner.");
 const reminderId = new URL(call.form["Url"] ?? "").searchParams.get("reminder") ?? "";
 
 const answeredBy = values.scenario === "voicemail" ? "machine_end_beep" : "human";
-const request = signedForm(origin, `/twiml/outbound?reminder=${reminderId}`, outboundCallFields(call.callSid, CUSTOMERS.perpetua.phone, { AnsweredBy: answeredBy }));
+const request = signedForm(origin, `/twiml/outbound?reminder=${reminderId}`, outboundCallFields(call.callSid, CUSTOMERS.becky.phone, { AnsweredBy: answeredBy }));
 const twiml = await (await fetch(request.url, request.init)).text();
 
 const decode = (text: string) => text.replace(/&amp;/g, "&").replace(/&apos;/g, "'").replace(/&quot;/g, '"');
@@ -86,7 +86,7 @@ if (greeting) {
     socket.addEventListener("open", resolve);
     socket.addEventListener("error", reject);
   });
-  socket.send(JSON.stringify({ type: "setup", sessionId: `VX${"0".repeat(32)}`, accountSid: FAKE_ACCOUNT_SID, callSid: call.callSid, from: BUSINESS_NUMBER, to: CUSTOMERS.perpetua.phone, direction: "outbound-api", callType: "PSTN", callStatus: "IN-PROGRESS", customParameters }));
+  socket.send(JSON.stringify({ type: "setup", sessionId: `VX${"0".repeat(32)}`, accountSid: FAKE_ACCOUNT_SID, callSid: call.callSid, from: BUSINESS_NUMBER, to: CUSTOMERS.becky.phone, direction: "outbound-api", callType: "PSTN", callStatus: "IN-PROGRESS", customParameters }));
   for (const line of lines) {
     const from = received.length;
     console.log(`Customer:  ${line}`);

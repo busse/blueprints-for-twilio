@@ -64,7 +64,7 @@ describe("the A2H mapping", () => {
 
   it("keeps the text free of the customer and the requested time, and the link free of any token", () => {
     const body = request("2026-12-11T15:00:00Z")?.render.body ?? "";
-    expect(body).not.toMatch(/Saturday|Fennimore|\+1555/);
+    expect(body).not.toMatch(/Saturday|Mark|\+1555/);
     expect(body).toContain(`https://approvals.example/approvals/${PROPOSAL.id}`);
     expect(body.split("https://approvals.example/approvals/")[1]).toBe(PROPOSAL.id);
   });

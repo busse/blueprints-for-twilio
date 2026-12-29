@@ -37,7 +37,7 @@ sequenceDiagram
     Call->>DB: reminder_call_answered: this reminder, this call, this number?
     DB-->>Call: The customer's name and number, no visit
     Call-->>Twilio: TwiML: Conversation Relay, greeting asks for the customer by name
-    Customer->>Call: "Yes, this is Perpetua."
+    Customer->>Call: "Yes, this is Becky."
     Call->>DB: reminder_call_outcome (answered)
     Call->>DB: reminder_visit, refused before that outcome
     Call-->>Customer: The visit, and does the time still work?

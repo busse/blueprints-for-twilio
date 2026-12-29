@@ -67,28 +67,28 @@ beforeEach(async () => {
 describe("claim: no reminder is released without consent, after an opt-out, in quiet hours, or outside the fixed contact hours, and two concurrent runs send each reminder once", () => {
   it("calls only customers who agreed to calls, and skips an opt-out and a customer with no consent", async () => {
     const voice = await runVoiceJob();
-    expect(voice.numbers()).toEqual([CUSTOMERS.perpetua.phone, CUSTOMERS.cosima.phone].sort());
-    expect(await reminderFor(CUSTOMERS.lysander.phone)).toMatchObject({ status: "skipped", reason: "opted_out", attempts: 0 });
-    expect(await reminderFor(CUSTOMERS.odile.phone)).toMatchObject({ status: "skipped", reason: "no_consent", attempts: 0 });
-    expect(await reminderFor(CUSTOMERS.perpetua.phone)).toMatchObject({ status: "calling", attempts: 1 });
+    expect(voice.numbers()).toEqual([CUSTOMERS.becky.phone, CUSTOMERS.tara.phone].sort());
+    expect(await reminderFor(CUSTOMERS.doug.phone)).toMatchObject({ status: "skipped", reason: "opted_out", attempts: 0 });
+    expect(await reminderFor(CUSTOMERS.patty.phone)).toMatchObject({ status: "skipped", reason: "no_consent", attempts: 0 });
+    expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "calling", attempts: 1 });
   });
 
   it("stops at once for an opt-out heard after the reminder was made, even if the row is put back to waiting", async () => {
     // Made at night, so it waits.
     await setBusiness({ time_zone: zoneWhereHourIs(NIGHT_HOURS) });
     await runVoiceJob();
-    expect(await reminderFor(CUSTOMERS.perpetua.phone)).toMatchObject({ status: "pending", reason: "outside_contact_hours" });
+    expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "pending", reason: "outside_contact_hours" });
 
-    expect(await database.call("contact_opt_out_by_phone", { p_phone: CUSTOMERS.perpetua.phone, p_channel: "voice" })).toBe(1);
-    const skipped = await reminderFor(CUSTOMERS.perpetua.phone);
+    expect(await database.call("contact_opt_out_by_phone", { p_phone: CUSTOMERS.becky.phone, p_channel: "voice" })).toBe(1);
+    const skipped = await reminderFor(CUSTOMERS.becky.phone);
     expect(skipped).toMatchObject({ status: "skipped", reason: "opted_out" });
 
     // Something outside the release puts it back to waiting and due. The release still refuses.
     await table(stack).update(`reminders?id=eq.${skipped?.id}`, { status: "pending", reason: null, due_at: new Date().toISOString() });
     await setBusiness({ time_zone: zoneWhereHourIs([10, 11, 12, 13, 14, 15, 16, 17, 18]) });
     const voice = await runVoiceJob();
-    expect(voice.numbers()).not.toContain(CUSTOMERS.perpetua.phone);
-    expect(await reminderFor(CUSTOMERS.perpetua.phone)).toMatchObject({ status: "skipped", reason: "opted_out", attempts: 0 });
+    expect(voice.numbers()).not.toContain(CUSTOMERS.becky.phone);
+    expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "skipped", reason: "opted_out", attempts: 0 });
   });
 
   it("holds every reminder inside the business's quiet hours, and lets it go once they end", async () => {
@@ -100,12 +100,12 @@ describe("claim: no reminder is released without consent, after an opt-out, in q
       await setBusiness(quiet);
       const voice = await runVoiceJob();
       expect(voice.calls, JSON.stringify(quiet)).toEqual([]);
-      expect(await reminderFor(CUSTOMERS.perpetua.phone)).toMatchObject({ status: "pending", reason: "quiet_hours", attempts: 0 });
+      expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "pending", reason: "quiet_hours", attempts: 0 });
     }
     // Quiet hours over, and the reminder due again: it goes.
     await setBusiness({ quiet_hours_start: "03:00", quiet_hours_end: "03:01" });
     await table(stack).update("reminders?status=eq.pending", { due_at: new Date().toISOString() });
-    expect((await runVoiceJob()).numbers()).toContain(CUSTOMERS.perpetua.phone);
+    expect((await runVoiceJob()).numbers()).toContain(CUSTOMERS.becky.phone);
   });
 
   it("holds every reminder outside the fixed contact hours, whatever quiet hours the business sets", async () => {
@@ -121,7 +121,7 @@ describe("claim: no reminder is released without consent, after an opt-out, in q
         await setBusiness({ time_zone: zoneWhereHourIs(hours), ...quiet });
         const voice = await runVoiceJob();
         expect(voice.calls, `${hours.join(",")} ${JSON.stringify(quiet)}`).toEqual([]);
-        expect(await reminderFor(CUSTOMERS.perpetua.phone)).toMatchObject({ status: "pending", reason: "outside_contact_hours", attempts: 0 });
+        expect(await reminderFor(CUSTOMERS.becky.phone)).toMatchObject({ status: "pending", reason: "outside_contact_hours", attempts: 0 });
       }
     }
   });
@@ -149,17 +149,17 @@ describe("claim: no reminder is released without consent, after an opt-out, in q
     await setBusiness({ reminder_channels: ["voice", "sms"] });
     const text = recordingTextPort();
     await runReminderJob({ database, voice: null, text: text.port });
-    expect(text.texts.map((message) => message.to)).toEqual([CUSTOMERS.perpetua.phone]);
-    expect(text.texts[0]?.body).toMatch(/^Ottersby Boiler Service: a reminder of your visit on \w+day, \w+ \d+ at \d+:\d\d(am|pm) with Ignatius Fairlie\. .* Reply STOP to stop these texts\.$/);
-    expect(await reminderFor(CUSTOMERS.perpetua.phone, "sms")).toMatchObject({ status: "completed", attempts: 1 });
+    expect(text.texts.map((message) => message.to)).toEqual([CUSTOMERS.becky.phone]);
+    expect(text.texts[0]?.body).toMatch(/^Ottersby Boiler Service: a reminder of your visit on \w+day, \w+ \d+ at \d+:\d\d(am|pm) with Rick Dawson\. .* Reply STOP to stop these texts\.$/);
+    expect(await reminderFor(CUSTOMERS.becky.phone, "sms")).toMatchObject({ status: "completed", attempts: 1 });
     // With no voice port, voice reminders wait for a sender.
-    expect(await reminderFor(CUSTOMERS.perpetua.phone, "voice")).toMatchObject({ status: "pending", reason: "no_sender" });
+    expect(await reminderFor(CUSTOMERS.becky.phone, "voice")).toMatchObject({ status: "pending", reason: "no_sender" });
   });
 
   it("opts a number out of texts when a text says only STOP, with no model, and leaves a longer message to the assistant", async () => {
     await setBusiness({ reminder_channels: ["sms"] });
-    expect(await handleTextOptOut(database, CUSTOMERS.perpetua.phone, "cancel my visit please")).toBeNull();
-    expect(await handleTextOptOut(database, CUSTOMERS.perpetua.phone, "  Stop. ")).toBe(TEXT_OPT_OUT_REPLY);
+    expect(await handleTextOptOut(database, CUSTOMERS.becky.phone, "cancel my visit please")).toBeNull();
+    expect(await handleTextOptOut(database, CUSTOMERS.becky.phone, "  Stop. ")).toBe(TEXT_OPT_OUT_REPLY);
     const [consent] = await table(stack).select(`contact_consents?select=status,source&channel=eq.sms&customer_id=eq.a0000000-0000-4000-8000-000000000174`);
     expect(consent).toEqual({ status: "opted_out", source: "stop_request" });
     const text = recordingTextPort();

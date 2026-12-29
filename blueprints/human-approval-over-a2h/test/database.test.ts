@@ -26,19 +26,19 @@ const TABLES = [
   "visits",
 ];
 
-let leopold: Person;
-let philippa: Person;
-let agathe: Person;
-let ione: Person;
-let cosmo: Person;
+let greg: Person;
+let dana: Person;
+let beth: Person;
+let tina: Person;
+let carl: Person;
 let assistant: Person;
 
 beforeAll(async () => {
-  leopold = await signIn(LOCAL.people.leopold);
-  philippa = await signIn(LOCAL.people.philippa);
-  agathe = await signIn(LOCAL.people.agathe);
-  ione = await signIn(LOCAL.people.ione);
-  cosmo = await signIn(LOCAL.people.cosmo);
+  greg = await signIn(LOCAL.people.greg);
+  dana = await signIn(LOCAL.people.dana);
+  beth = await signIn(LOCAL.people.beth);
+  tina = await signIn(LOCAL.people.tina);
+  carl = await signIn(LOCAL.people.carl);
   assistant = await signIn({ email: LOCAL.agentEmail, password: LOCAL.agentPassword });
 });
 
@@ -86,7 +86,7 @@ describe("the database's own rules", () => {
       ["uuid_v7", {}],
     ];
     for (const [name, args] of calls) {
-      expect((await philippa.client.rpc(name, args)).error?.code, name).toBe("42501");
+      expect((await dana.client.rpc(name, args)).error?.code, name).toBe("42501");
     }
   });
 
@@ -95,10 +95,10 @@ describe("the database's own rules", () => {
     for (const table of TABLES.filter((name) => !name.startsWith("passkey_challenges") && name !== "passkey_verifier")) {
       expect((await anonymous.from(table).select("*")).data, table).toEqual([]);
     }
-    await registerPasskey(leopold);
-    await leopold.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather });
+    await registerPasskey(greg);
+    await greg.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather });
     for (const table of ["passkey_challenges", "passkey_verifier"]) {
-      expect((await leopold.client.from(table).select("*")).error?.code, table).toBe("42501");
+      expect((await greg.client.from(table).select("*")).error?.code, table).toBe("42501");
       expect((await anonymous.from(table).select("*")).error?.code, table).toBe("42501");
     }
   });
@@ -106,28 +106,28 @@ describe("the database's own rules", () => {
   it("shows another business's rows to nobody", async () => {
     for (const table of ["businesses", "customers", "visits", "memberships"]) {
       const column = table === "businesses" ? "id" : "business_id";
-      const seen = (await cosmo.client.from(table).select(column)).data as Record<string, string>[];
+      const seen = (await carl.client.from(table).select(column)).data as Record<string, string>[];
       expect(seen.length, table).toBeGreaterThan(0);
       expect(new Set(seen.map((row) => row[column])), table).toEqual(new Set([LOCAL.brackenford]));
     }
   });
 
   it("lets a passkey's owner and the business's admins read it, and nobody else", async () => {
-    await registerPasskey(leopold);
-    expect((await leopold.client.from("passkey_credentials").select("id")).data).toHaveLength(1);
-    expect((await philippa.client.from("passkey_credentials").select("id")).data).toHaveLength(1);
-    expect((await agathe.client.from("passkey_credentials").select("id")).data).toEqual([]);
-    expect((await cosmo.client.from("passkey_credentials").select("id")).data).toEqual([]);
-    expect((await leopold.client.from("approval_numbers").select("user_id")).data).toEqual([{ user_id: leopold.userId }]);
+    await registerPasskey(greg);
+    expect((await greg.client.from("passkey_credentials").select("id")).data).toHaveLength(1);
+    expect((await dana.client.from("passkey_credentials").select("id")).data).toHaveLength(1);
+    expect((await beth.client.from("passkey_credentials").select("id")).data).toEqual([]);
+    expect((await carl.client.from("passkey_credentials").select("id")).data).toEqual([]);
+    expect((await greg.client.from("approval_numbers").select("user_id")).data).toEqual([{ user_id: greg.userId }]);
   });
 
   it("lets only an admin or a supervisor add a passkey, and only within 30 minutes of a password sign-in", async () => {
-    for (const person of [ione, assistant]) {
+    for (const person of [tina, assistant]) {
       expect((await person.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error?.code).toBe("42501");
     }
-    expect((await cosmo.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error?.code).toBe("42501");
+    expect((await carl.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error?.code).toBe("42501");
     const asOf = (minutesAgo: number) =>
-      createClient(stack.apiUrl, stack.anonKey, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${tokenSignedInAgo(leopold.userId, minutesAgo)}` } } });
+      createClient(stack.apiUrl, stack.anonKey, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${tokenSignedInAgo(greg.userId, minutesAgo)}` } } });
     const stale = await asOf(31).rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather });
     expect(stale.error).toMatchObject({ code: "42501", hint: "reauthentication_required" });
     expect((await asOf(5).rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error).toBeNull();
@@ -135,20 +135,20 @@ describe("the database's own rules", () => {
 
   it("refuses a sixth unfinished sign-off for one person", async () => {
     for (let index = 0; index < 5; index += 1) {
-      expect((await leopold.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error).toBeNull();
+      expect((await greg.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error).toBeNull();
     }
-    expect((await leopold.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error?.code).toBe("VL007");
+    expect((await greg.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })).error?.code).toBe("VL007");
   });
 
   it("lets only a passkey's owner or an admin remove it", async () => {
-    await registerPasskey(leopold);
+    await registerPasskey(greg);
     const { data } = await service.from("passkey_credentials").select("id").single();
     const id = (data as { id: string }).id;
-    expect((await agathe.client.rpc("passkey_credential_remove", { p_credential: id })).error?.code).toBe("42501");
-    expect((await cosmo.client.rpc("passkey_credential_remove", { p_credential: id })).error?.code).toBe("P0002");
-    expect((await philippa.client.rpc("passkey_credential_remove", { p_credential: id })).error).toBeNull();
+    expect((await beth.client.rpc("passkey_credential_remove", { p_credential: id })).error?.code).toBe("42501");
+    expect((await carl.client.rpc("passkey_credential_remove", { p_credential: id })).error?.code).toBe("P0002");
+    expect((await dana.client.rpc("passkey_credential_remove", { p_credential: id })).error).toBeNull();
     const { data: audit } = await service.from("audit_log").select("actor_id").eq("action", "passkey.removed").single();
-    expect(audit?.actor_id).toBe(philippa.userId);
+    expect(audit?.actor_id).toBe(dana.userId);
   });
 
   it("refuses the assistant a reschedule outside policy, and files the proposal's rules and default itself", async () => {
@@ -203,7 +203,7 @@ describe("the database's own rules", () => {
   });
 
   it("keeps the limit on unfinished sign-offs when requests arrive together", async () => {
-    const answers = await Promise.all(Array.from({ length: 20 }, () => leopold.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })));
+    const answers = await Promise.all(Array.from({ length: 20 }, () => greg.client.rpc("passkey_registration_begin", { p_business: LOCAL.quillfeather })));
     expect(answers.filter(({ error }) => error === null)).toHaveLength(5);
   });
 });

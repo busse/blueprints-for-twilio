@@ -153,8 +153,8 @@ describe("the guidance guard", () => {
 describe("the prompt and the tools", () => {
   const context: ConversationContext = {
     firm: { id: "f", name: "Quarrystone Adjusting", timeZone: ZONE, opensAt: "08:00", closesAt: "17:00" },
-    policyholder: { id: "p", name: "Ilsabet Thackeray" },
-    appointment: { id: "a", kind: "inspection", startsAt: TUESDAY_MORNING.startsAt, endsAt: TUESDAY_MORNING.endsAt, adjusterId: "d", adjusterName: "Mireille Danvers", contractorPhone: "+15555550170" },
+    policyholder: { id: "p", name: "Donna Keller" },
+    appointment: { id: "a", kind: "inspection", startsAt: TUESDAY_MORNING.startsAt, endsAt: TUESDAY_MORNING.endsAt, adjusterId: "d", adjusterName: "Kim Decker", contractorPhone: "+15555550170" },
   };
 
   it("puts one fixed sentence per guidance entry in the prompt, built from the typed parameters only", () => {

@@ -29,8 +29,8 @@ export const QUARRYSTONE: FakeFirm = {
   firmId: "c3000000-0000-4000-8000-000000000001",
   timeZone: "America/New_York",
   agent: { email: "assistant@quarrystone.example", password: "local-only-quarrystone-agent" },
-  supervisor: { email: "hester.galloway@quarrystone.example", password: "local-only-quarrystone-supervisor", name: "Hester Galloway" },
-  policyholder: { name: "Ilsabet Thackeray", phone: "+15555550142" },
+  supervisor: { email: "gail.potter@quarrystone.example", password: "local-only-quarrystone-supervisor", name: "Gail Potter" },
+  policyholder: { name: "Donna Keller", phone: "+15555550142" },
   appointmentId: "c3000000-0000-4000-8000-0000000000e1",
   contractor: { name: "Fernwhistle Roofing", phone: "+15555550170" },
 };
@@ -41,8 +41,8 @@ export const COBALT_FEN: FakeFirm = {
   firmId: "d4000000-0000-4000-8000-000000000002",
   timeZone: "America/Chicago",
   agent: { email: "assistant@cobalt-fen.example", password: "local-only-cobalt-fen-agent" },
-  supervisor: { email: "linnet.osric@cobalt-fen.example", password: "local-only-cobalt-fen-supervisor", name: "Linnet Osric" },
-  policyholder: { name: "Tobiah Wrenshaw", phone: "+15555550143" },
+  supervisor: { email: "debra.kane@cobalt-fen.example", password: "local-only-cobalt-fen-supervisor", name: "Debra Kane" },
+  policyholder: { name: "Todd Barker", phone: "+15555550143" },
   appointmentId: "d4000000-0000-4000-8000-0000000000e2",
   contractor: { name: "Heronsgate Roofing", phone: "+15555550171" },
 };

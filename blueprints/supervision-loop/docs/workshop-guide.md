@@ -8,7 +8,7 @@ The times are estimates. They come from one run in which an automated agent foll
 
 ## What you'll build
 
-You'll start this blueprint's own Supabase stack and run the Worker on your machine. Ilsabet Thackeray moves her roof inspection to a morning her roofer can't attend, the operators' results flag it, and Hester Galloway rules on the flag and publishes contractor guidance. Then you'll run the same conversation and see only afternoon times.
+You'll start this blueprint's own Supabase stack and run the Worker on your machine. Donna Keller moves her roof inspection to a morning her roofer can't attend, the operators' results flag it, and Gail Potter rules on the flag and publishes contractor guidance. Then you'll run the same conversation and see only afternoon times.
 
 ## 1. Check the prerequisites (10 minutes if they're installed)
 
@@ -55,7 +55,7 @@ In a second terminal, in the same directory:
 make conversation
 ```
 
-Ilsabet asks to move the inspection, the assistant offers the first open times, and she picks the first one. It's a morning, and Fernwhistle Roofing works afternoons only.
+Donna asks to move the inspection, the assistant offers the first open times, and she picks the first one. It's a morning, and Fernwhistle Roofing works afternoons only.
 
 ```sh
 make operator-results
@@ -68,7 +68,7 @@ make flags
 make rule
 ```
 
-As Hester Galloway, list the open flag, then rule it a problem. The ruling publishes guidance of the kind `contractor_availability` for inspections, with a note for staff that the assistant never sees.
+As Gail Potter, list the open flag, then rule it a problem. The ruling publishes guidance of the kind `contractor_availability` for inspections, with a note for staff that the assistant never sees.
 
 ```sh
 make conversation

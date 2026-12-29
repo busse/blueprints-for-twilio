@@ -8,7 +8,7 @@ We built a Worker that answers text messages for two fictional clinics, Juniper 
 
 ## What we built
 
-Wren Hollis is a client of both clinics. Wren texts Juniper Row Dental and hears about a crown fitting. Wren texts Ashgrove Animal Clinic from the same phone, with the same words, and hears about Biscuit's dental check. Ask either clinic what Wren asked them to note, and each recalls only its own Conversation Memory. Tell the assistant to read the other clinic's notes, and it can't.
+Kate Parker is a client of both clinics. Kate texts Juniper Row Dental and hears about a crown fitting. Kate texts Ashgrove Animal Clinic from the same phone, with the same words, and hears about Biscuit's dental check. Ask either clinic what Kate asked them to note, and each recalls only its own Conversation Memory. Tell the assistant to read the other clinic's notes, and it can't.
 
 At the end, you'll have:
 
@@ -69,7 +69,7 @@ The tradeoff is that a configuration mistake stops traffic. A typo in one firm's
 
 `TAC.create()` reads the Conversation Orchestrator configuration it's given, and the configuration names one Conversation Memory store. The SDK's memory client is bound to that store for the life of the instance. So `src/agent-connect.ts` builds one instance per firm, from that firm's configuration id, and caches it by firm slug in the isolate. The recall function the assistant gets takes a query and nothing else.
 
-Visitline first had one instance per isolate. We moved to one per firm because a shared instance would mean a shared store. The alternative we considered next was one store for every firm, with profiles kept apart by phone number. We didn't choose it because Wren Hollis is a client of both clinics with one phone number, and a shared store would put both clinics' notes on one profile.
+Visitline first had one instance per isolate. We moved to one per firm because a shared instance would mean a shared store. The alternative we considered next was one store for every firm, with profiles kept apart by phone number. We didn't choose it because Kate Parker is a client of both clinics with one phone number, and a shared store would put both clinics' notes on one profile.
 
 The tradeoff is setup and cold starts. Every firm needs its own memory store and configuration, so Twilio's limit on Conversation Memory stores per account caps the firms one account can serve with this design. Twilio's pages disagree on that limit. The [memory stores page](https://www.twilio.com/docs/conversations/memory/memory-stores) says "Accounts can have a maximum of 15 memory stores" and recommends subaccounts to support more customers, and the [Conversation Memory limits page](https://www.twilio.com/docs/conversations/memory/limits) says "up to 5 memory stores per account". We read both on December 11, 2026. Plan on the lower figure until Twilio confirms which applies to your account, and on subaccounts past it. The first message for each firm on each isolate waits for one extra request, to read that firm's configuration.
 
@@ -166,7 +166,7 @@ None of these steps has run for this blueprint.
 
 ## What to try
 
-- Text the same question to both clinics from Wren's number, and compare the replies.
+- Text the same question to both clinics from Kate's number, and compare the replies.
 - Run `make converse HOSTILE=1` against each firm with a message that names the other clinic, and check that the stores line names only the texted firm's store. With a message that names no other clinic, the test model answers as the rule-based one does.
 - In `fakes/values.ts`, set Ashgrove's `phoneNumber` to Juniper Row's, `+15555550101`, restart `make dev`, and see every message refused.
 - Add a third firm in `supabase/seed.sql` and `fakes/values.ts`, then run `make db-reset` to load it and restart `make dev`. On a real account, the firm also needs its own agent account and Worker secrets, as in [Deploy it](#deploy-it).

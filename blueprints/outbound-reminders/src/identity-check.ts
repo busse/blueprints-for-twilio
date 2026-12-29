@@ -10,7 +10,7 @@
 //    to its question. After the opening, "Who is this?" gets one short line
 //    that says who is calling and asks again.
 // 3. Each answer is read by classifyIdentityAnswer, which is code. Only a
-//    plain yes ("Yes", "Speaking", "This is Perpetua") confirms. Anything
+//    plain yes ("Yes", "Speaking", "This is Becky") confirms. Anything
 //    that names someone else ("I'm her husband", "she's out") is someone
 //    else. Anything else is asked once more, then treated as unconfirmed.
 //    A yes asked as a question ("Yes?", "Yes, hello?") is how people pick
@@ -119,7 +119,7 @@ export const isPickupGreeting = (text: string): boolean => {
   return words.every((word) => GREETINGS.has(word) || WHO_WORDS.has(word) || PICKUP_FILLER.has(word));
 };
 
-/** Whether a message gives the customer's name as the speaker's own: "This is Perpetua", "I'm Perpetua". */
+/** Whether a message gives the customer's name as the speaker's own: "This is Becky", "I'm Becky". */
 const givesOwnName = (text: string, customerName: string): boolean => {
   const words = wordsOf(text);
   const nameWords = new Set(wordsOf(customerName));
@@ -139,7 +139,7 @@ export const classifyIdentityAnswer = (text: string, customerName: string): Iden
   const words = wordsOf(text);
   if (words.length === 0 || words.length > 12) return "unclear";
   if (words.some((word) => SOMEONE_ELSE.has(word))) return "no";
-  // "Yes, is this Perpetua?" asks the question back.
+  // "Yes, is this Becky?" asks the question back.
   if (/\bis this\b(?! is\b)/.test(words.join(" "))) return "unclear";
   const nameWords = new Set(wordsOf(customerName));
   if (!words.every((word) => AFFIRMATIVES.has(word) || YES_FILLER.has(word) || nameWords.has(word))) return "unclear";

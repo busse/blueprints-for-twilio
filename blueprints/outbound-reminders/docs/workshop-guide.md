@@ -6,7 +6,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## What you'll build
 
-You'll start this blueprint's own Supabase stack, run the Worker on your machine, fire its cron, and answer Perpetua Vane's reminder call as Twilio would. Then you'll see what happens when someone else answers, when she says stop, and when a machine answers.
+You'll start this blueprint's own Supabase stack, run the Worker on your machine, fire its cron, and answer Becky Turner's reminder call as Twilio would. Then you'll see what happens when someone else answers, when she says stop, and when a machine answers.
 
 ## 1. Check the prerequisites (10 minutes)
 
@@ -53,10 +53,10 @@ In a second terminal, in the same directory:
 make conversation
 ```
 
-It starts the data again from the seed, moves the fictional business to a time zone where it's daytime now, fires the Worker's cron, and plays Perpetua's call:
+It starts the data again from the seed, moves the fictional business to a time zone where it's daytime now, fires the Worker's cron, and plays Becky's call:
 
-1. The job calls Perpetua and Cosima, who agreed to calls, and skips the other two.
-2. The assistant asks for Perpetua by name, and says nothing about the visit.
+1. The job calls Becky and Tara, who agreed to calls, and skips the other two.
+2. The assistant asks for Becky by name, and says nothing about the visit.
 3. She says yes, and the assistant names the visit and asks if the time still works.
 4. She asks to move it, and the assistant offers three open times with the same engineer.
 5. She picks the second, and the visit moves. The last line shows what the database recorded.
@@ -96,5 +96,5 @@ It stops this blueprint's stack and deletes its data.
 | `make db-start` says a port is already allocated | Another program uses a port from 54480 to 54489. Stop it, or change the ports in `supabase/config.toml`, `fakes/values.ts`, and `test/helpers.ts`. |
 | `make dev` says the local Supabase stack isn't running | Run `make db-start` first. |
 | `make conversation` says nothing answered on port 8792 | Start `make dev` in another terminal and wait for `Ready on`. |
-| `make conversation` says no call was placed to Perpetua Vane | Restart `make dev` so it picks up the stack's key, then try again. |
+| `make conversation` says no call was placed to Becky Turner | Restart `make dev` so it picks up the stack's key, then try again. |
 | The tests say the stack isn't running | Run `make db-start`, then `make check`. |

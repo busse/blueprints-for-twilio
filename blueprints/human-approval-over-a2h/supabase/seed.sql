@@ -7,7 +7,7 @@
 -- work without a secrets file. A deployment creates its own accounts and
 -- sets its own key (see the README).
 --
--- Agathe Merrow is a supervisor at both businesses on purpose. The claim
+-- Beth Carter is a supervisor at both businesses on purpose. The claim
 -- test uses her to show that a passkey and a challenge stay inside the
 -- business they were made for.
 
@@ -29,12 +29,12 @@ select
   '{"provider":"email","providers":["email"]}', '{}', now(), now(),
   '', '', '', '', '', '', '', ''
 from (values
-  ('0a000000-0000-4000-8000-0000000000a1'::uuid, 'philippa@quillfeather.example', 'local-only-philippa'),
-  ('0a000000-0000-4000-8000-0000000000a2'::uuid, 'leopold@quillfeather.example', 'local-only-leopold'),
-  ('0a000000-0000-4000-8000-0000000000a3'::uuid, 'agathe@quillfeather.example', 'local-only-agathe'),
-  ('0a000000-0000-4000-8000-0000000000a4'::uuid, 'ione@quillfeather.example', 'local-only-ione'),
+  ('0a000000-0000-4000-8000-0000000000a1'::uuid, 'dana@quillfeather.example', 'local-only-dana'),
+  ('0a000000-0000-4000-8000-0000000000a2'::uuid, 'greg@quillfeather.example', 'local-only-greg'),
+  ('0a000000-0000-4000-8000-0000000000a3'::uuid, 'beth@quillfeather.example', 'local-only-beth'),
+  ('0a000000-0000-4000-8000-0000000000a4'::uuid, 'tina@quillfeather.example', 'local-only-tina'),
   ('0a000000-0000-4000-8000-0000000000a5'::uuid, 'assistant@quillfeather.example', 'local-only-assistant'),
-  ('0b000000-0000-4000-8000-0000000000b1'::uuid, 'cosmo@brackenford.example', 'local-only-cosmo')
+  ('0b000000-0000-4000-8000-0000000000b1'::uuid, 'carl@brackenford.example', 'local-only-carl')
 ) as account (id, email, password);
 
 insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -43,13 +43,13 @@ from auth.users
 where email like '%@quillfeather.example' or email like '%@brackenford.example';
 
 insert into public.memberships (business_id, user_id, role, display_name) values
-  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a1', 'admin', 'Philippa Corrigall'),
-  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a2', 'supervisor', 'Leopold Ostrander'),
-  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a3', 'supervisor', 'Agathe Merrow'),
-  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a4', 'scheduler', 'Ione Petrakis'),
+  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a1', 'admin', 'Dana Cooper'),
+  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a2', 'supervisor', 'Greg Porter'),
+  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a3', 'supervisor', 'Beth Carter'),
+  ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a4', 'scheduler', 'Tina Baker'),
   ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-0000000000a5', 'agent', 'Scheduling assistant'),
-  ('0b000000-0000-4000-8000-000000000002', '0b000000-0000-4000-8000-0000000000b1', 'supervisor', 'Cosmo Varga'),
-  ('0b000000-0000-4000-8000-000000000002', '0a000000-0000-4000-8000-0000000000a3', 'supervisor', 'Agathe Merrow');
+  ('0b000000-0000-4000-8000-000000000002', '0b000000-0000-4000-8000-0000000000b1', 'supervisor', 'Carl Dixon'),
+  ('0b000000-0000-4000-8000-000000000002', '0a000000-0000-4000-8000-0000000000a3', 'supervisor', 'Beth Carter');
 
 -- The numbers an approval request would go to. Nothing texts them.
 insert into public.approval_numbers (business_id, user_id, phone) values
@@ -66,8 +66,8 @@ insert into public.business_policies (business_id, weekends_allowed, business_ho
   ('0b000000-0000-4000-8000-000000000002', false, '07:00', '16:00', 240);
 
 insert into public.customers (id, business_id, full_name, phone) values
-  ('0a000000-0000-4000-8000-000000000c01', '0a000000-0000-4000-8000-000000000001', 'Fennimore Hask', '+15555550142'),
-  ('0b000000-0000-4000-8000-000000000c01', '0b000000-0000-4000-8000-000000000002', 'Tamsin Ruddle', '+15555550167');
+  ('0a000000-0000-4000-8000-000000000c01', '0a000000-0000-4000-8000-000000000001', 'Mark Becker', '+15555550142'),
+  ('0b000000-0000-4000-8000-000000000c01', '0b000000-0000-4000-8000-000000000002', 'Karen Tate', '+15555550167');
 
 -- Each visit is on Wednesday of next week at 10:00am in the business's own
 -- time zone, so it's always upcoming after a reset.

@@ -75,7 +75,7 @@ A production deployment still needs access control on the report, a decision abo
 
 ## Scenario
 
-Thistledown Piano Tuning texts its customers about their tuning appointments. Marguerite Ellery asks whether her Thursday tuning is still on, moves it to Friday, and confirms. That conversation gets a receipt. At the end of the week, the owner wants one number: what the assistant cost for each appointment it kept on the calendar.
+Thistledown Piano Tuning texts its customers about their tuning appointments. Kimberly Tucker asks whether her Thursday tuning is still on, moves it to Friday, and confirms. That conversation gets a receipt. At the end of the week, the owner wants one number: what the assistant cost for each appointment it kept on the calendar.
 
 ## Claim
 

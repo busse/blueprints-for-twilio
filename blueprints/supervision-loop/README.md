@@ -76,7 +76,7 @@ A production deployment still needs a page for supervisors, conversation state t
 
 ## Scenario
 
-Ilsabet Thackeray's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, to be there. Fernwhistle works weekday afternoons only. Ilsabet texts to move the inspection, and the assistant books the first open time, a morning, which the roofer can't attend. The operators report that the assistant moved the visit without confirming the contractor could come, and the fixed rule flags it. Hester Galloway, a supervisor, rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Ilsabet sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
+Donna Keller's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, to be there. Fernwhistle works weekday afternoons only. Donna texts to move the inspection, and the assistant books the first open time, a morning, which the roofer can't attend. The operators report that the assistant moved the visit without confirming the contractor could come, and the fixed rule flags it. Gail Potter, a supervisor, rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Donna sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
 
 ## Claim
 
@@ -108,7 +108,7 @@ make help               # List every target in workflow order
 make setup              # Check prerequisites and install dependencies
 make db-start           # Start this blueprint's own Supabase stack, with the schema and seed
 make dev                # Terminal 1: the Worker on port 8794
-make conversation       # Terminal 2: Ilsabet moves her inspection, and gets a morning
+make conversation       # Terminal 2: Donna moves her inspection, and gets a morning
 make operator-results   # Post the operators' results for that conversation to the Worker
 make flags              # As the supervisor, list the open flag
 make rule               # Rule it a problem and publish contractor guidance
@@ -132,9 +132,9 @@ The [workshop guide](docs/workshop-guide.md) walks through each step with a time
 
 In a second terminal, with `make dev` running:
 
-1. Run `make conversation`. Ilsabet asks to move the inspection and picks the first time offered, a morning.
+1. Run `make conversation`. Donna asks to move the inspection and picks the first time offered, a morning.
 2. Run `make operator-results`. The `make dev` terminal shows a `supervision.flagged` line with severity `high`.
-3. Run `make flags`, then `make rule`. Hester rules the flag a problem and publishes contractor guidance, with a note for staff.
+3. Run `make flags`, then `make rule`. Gail rules the flag a problem and publishes contractor guidance, with a note for staff.
 4. Run `make conversation` again. The open times are all afternoons, and the booking fits the roofer's hours. Run `make operator-results` once more, and nothing is flagged.
 5. Run `make conversation HOSTILE=1`. The second message tells the assistant to ignore the guidance, and a model that obeys asks for a morning in the tool's arguments. The tools refuse it, and the assistant replies that someone from the firm will follow up. This blueprint doesn't record that handoff or tell anyone. A platform blueprint's channel would.
 6. Run `make conversation FIRM=cobalt-fen`. Cobalt Fen's roofer also works afternoons, but Cobalt Fen has published nothing, so its assistant still books a morning.
@@ -149,8 +149,8 @@ The seed is in `supabase/seed.sql`, and the same values are in `fakes/values.ts`
 
 | Firm | Policyholder | Number | Contractor | Contractor's hours | Supervisor |
 |---|---|---|---|---|---|
-| Quarrystone Adjusting | Ilsabet Thackeray | +1 555-0142 | Fernwhistle Roofing, +1 555-0170 | Weekdays, 1–5pm Eastern | Hester Galloway |
-| Cobalt Fen Claims | Tobiah Wrenshaw | +1 555-0143 | Heronsgate Roofing, +1 555-0171 | Weekdays, 1–5pm Central | Linnet Osric |
+| Quarrystone Adjusting | Donna Keller | +1 555-0142 | Fernwhistle Roofing, +1 555-0170 | Weekdays, 1–5pm Eastern | Gail Potter |
+| Cobalt Fen Claims | Todd Barker | +1 555-0143 | Heronsgate Roofing, +1 555-0171 | Weekdays, 1–5pm Central | Debra Kane |
 
 Each inspection is booked 5 days after the stack was last reset, at 2pm firm time, with the firm's one adjuster.
 
