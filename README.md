@@ -211,7 +211,7 @@ Every change goes through an audited database function that checks the caller's 
 | `intelligence_event_record` | Store a Conversation Intelligence result for one of the firm's own conversations, once per event | The agent |
 | `supervision_flag_record` | Record a flag a fixed rule raised from an operator result, once per event and rule | The agent |
 | `supervision_flag_raise` | Raise a flag about a policyholder's conversation by hand | Admins, supervisors, and adjusters |
-| `supervision_rule`, `guidance_withdraw` | Rule on a flag, optionally publishing typed guidance, and withdraw guidance. The person who raised a flag by hand can't rule on it. | Admins and supervisors |
+| `supervision_rule`, `supervision_rule_if_unchanged`, `guidance_withdraw` | Rule on a flag, optionally publishing typed guidance, and withdraw guidance. The person who raised a flag by hand can't rule on it. | Admins and supervisors |
 | `firm_policy_update` | Change the firm's settings, within the fixed limits | Admins |
 | `contact_consent_record`, `contact_opt_out_record`, `reminder_cancel` | Record a consent with how it was given, record an opt-out, or cancel a waiting reminder | Admins, supervisors, and adjusters |
 | `contact_opt_out_by_phone` | Record an opt-out the channel code heard (STOP by text, or "stop calling me") | The agent |
@@ -244,6 +244,7 @@ A row in another firm reads as missing, with the same error as a row that doesn'
 | `VL009` | The reminder can no longer change, or isn't being placed on that call |
 | `VL010` | The agent asked for a slot that breaks the firm's published guidance |
 | `VL013` | The change would leave the firm with no active admin |
+| `VL017` | The ruling in force on the flag isn't the one the person saw |
 
 ## Run the tests
 

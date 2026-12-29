@@ -109,6 +109,7 @@ Each audited function's error code becomes one message, written with no contract
 | `42501` with the hint `own_proposal` | You filed this proposal, so another supervisor or an admin must decide it |
 | `42501` with the hint `own_flag` | You raised this flag, so another supervisor or an admin must rule on it |
 | `VL008` | The flag already has that ruling in force |
+| `VL017` | Another person ruled on the flag after this page was opened, or the reader already did, so the ruling wasn't saved |
 | `42501` with the hint `passkey_required`, `passkey_missing`, or `assertion_invalid` | The firm decides with a passkey, the reader has none yet, or the passkey couldn't be verified, and what to do next |
 | `VL005`, `VL006`, or `VL007` | The sign-off expired or was already used, the passkey's counter went backwards, or too many sign-offs were started and not finished |
 | `42501` with the hint `attestation_mismatch` | Sign-off is set up wrongly on the server and the passkey was fine. The Worker's log has the reason code. |

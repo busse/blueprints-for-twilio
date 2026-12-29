@@ -36,7 +36,7 @@ The operators run once per conversation, never per communication. Twilio's lifec
 
 A policyholder whose inspection has a roofing contractor asks to move it. Before any guidance, the assistant offers the adjuster's first open times, which are mornings, and books one. The contractor works afternoons only. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule raises a high-severity flag.
 
-A supervisor rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. The same conversation then gets only afternoon times, and the one the policyholder picks fits.
+A supervisor rules that it was a problem and publishes "Offer only times in the contractor's hours" for inspections. The same conversation then gets only afternoon times, and the one the policyholder picks fits.
 
 The seed has one example of the loop's first half in Harbor Ridge: Linnea Corwood's inspection (claim HR2612004) has the same contractor, the assistant moved it from 1:00pm to a morning, the receipt for that turn says it rescheduled, and the agent recorded one open, high-severity flag from an operator result on her text conversation. A supervisor can open it on the Supervision page and rule.
 
@@ -71,9 +71,10 @@ Third-party availability raises nothing alone. A retried delivery raises nothing
 
 - Only supervisors and admins rule (`supervision.rule`).
 - The person who raised a flag by hand can't rule on it. The database refuses with `42501` and the hint `own_flag`.
-- A ruling is final. A later ruling supersedes the one in force, and any guidance the superseded ruling published is withdrawn in the same transaction.
+- A ruling is final. A later ruling supersedes the one in force. The guidance that one published ends in the same transaction, unless another ruling in force asked for the same kind and scope. Then the newest such version is active again.
+- A ruling from a page that shows an outdated ruling, or none, is refused with `VL017`, and the page says so and shows the ruling in force. The console rules through `supervision_rule_if_unchanged`, which compares the two under a lock, so two people who rule at the same moment can't replace each other's ruling unread.
 - A ruling identical to the one in force, with no new guidance, is refused with `VL008`.
-- Every ruling, publication, and withdrawal writes an audit row.
+- Every ruling, publication, withdrawal, and restored version writes an audit row.
 
 ## Guidance kinds
 
@@ -82,7 +83,7 @@ Third-party availability raises nothing alone. A retried delivery raises nothing
 | `contractor_availability` | `appointment_kind`: `inspection` or `policy_review` | For an appointment of that kind with a contractor, open-slot search keeps only slots inside the contractor's weekly windows, and a reschedule outside them is refused. A contractor with no windows on file fits no slot. | That the system checks the contractor's availability and offers only times that fit |
 | `minimum_notice` | `hours`: a whole number from 2 to 72 | Open-slot search and reschedules keep only slots at least that many hours away | That the firm needs that much notice |
 
-Publishing a kind and scope that already has active guidance replaces it with the next version. Every version stays, with who published it, from which ruling, and when it was replaced or withdrawn. `guidance_withdraw` withdraws active guidance, and the assistant stops following it at its next turn. Without guidance, the assistant behaves as it did before this feature.
+Publishing a kind and scope that already has active guidance replaces it with the next version. Every version stays, with who published it, from which ruling, and when it was replaced or withdrawn. `guidance_withdraw` withdraws active guidance for every ruling that asked for it, and the assistant stops following it at its next turn. Changing one of those rulings later doesn't bring it back. The Guidance page says when several rulings ask for the same. Without guidance, the assistant behaves as it did before this feature.
 
 Contractor availability is in `contractor_availability`: weekly windows in the firm's time zone, keyed by the contractor's number on the appointment. The seed writes it for every firm's contractor, as the service role, like offices and territories.
 
@@ -142,9 +143,10 @@ A result that names one of these operators but doesn't read is logged as `superv
 | `supervision_flag_record` | Record a flag from an operator result for one of the firm's own conversations, once per event and rule | The agent |
 | `supervision_flag_raise` | Raise a flag by hand about a policyholder | Admins, supervisors, and adjusters |
 | `supervision_rule` | Rule on a flag, optionally publishing guidance | Admins and supervisors, never the flag's own raiser |
-| `guidance_withdraw` | Withdraw active guidance | Admins and supervisors |
+| `supervision_rule_if_unchanged` | The same, only if the ruling in force is still the one the person saw | The same |
+| `guidance_withdraw` | Withdraw active guidance, for every ruling that asked for it | Admins and supervisors |
 
-`VL008` means the flag already has that ruling in force.
+`VL008` means the flag already has that ruling in force. `VL017` means the ruling in force isn't the one the person saw.
 
 ## Run the tests
 
@@ -153,7 +155,7 @@ npm test
 npm run test:stack
 ```
 
-`npm test` runs the reader, the rules, the guidance guard, the loop with fakes, the console pages, the setup script against a fake Twilio API, and the injection cases. `npm run test:stack` runs `test/stack/supervision.test.ts` after the approvals suite, against the separate test stack.
+`npm test` runs the reader, the rules, the guidance guard, the loop with fakes, the console pages, the setup script against a fake Twilio API, and the injection cases. `npm run test:stack` runs `test/stack/supervision.test.ts` after the approvals suite, against the separate test stack. `test/stack/guidance.test.ts` comes next. It changes and withdraws rulings that share guidance, rules from an outdated page, and runs the migration's correction of old rulings on rulings made with the functions as they were released.
 
 ## What isn't built or confirmed
 
