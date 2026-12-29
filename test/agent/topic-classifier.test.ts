@@ -106,8 +106,8 @@ describe("what an answer can do", () => {
 
   it("a yes hands the turn to a person, throws away the main model's result, and counts both calls' tokens", async () => {
     const classifierModel = createScriptedModel([{ text: "yes" }], { usagePerCall: { inputTokens: 70, outputTokens: 1 } });
-    // More than a question, so the turn doesn't answer it before the write (onlyAsks).
-    const { result, scripted, world } = await runTurn("The firm will foot the hotel, right?", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
+    // It asks to confirm, so the turn doesn't ask again before the write.
+    const { result, scripted, world } = await runTurn("Confirm it. The firm will foot the hotel, right?", [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }], {
       topicClassifier: createModelTopicClassifier({ model: classifierModel.model }),
     });
     // The main model runs at the same time as the classifier. Its confirm

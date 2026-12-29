@@ -753,6 +753,22 @@ describe("a call on the public demo line", () => {
   });
 });
 
+it("asks on an incoming call before it confirms the visit, when the answer isn't a plain yes", async () => {
+  const setup = createWorld({ model: createScriptedModel([{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }]).model });
+  await startCall(setup);
+  const runtime = setup.runtimes[0]!;
+  const spoken = () => runtime.sent.map((sent) => sent.token).join("");
+  await say(runtime, "When is my inspection?");
+  setup.fake.advance(20_000);
+  runtime.sent.length = 0;
+  await say(runtime, "That's still work time for me.");
+  expect(setup.world.writes).toEqual([]);
+  expect(spoken()).toBe("Your inspection is on Wednesday, December 16th at 10 AM with Corin. Would you like me to confirm it?");
+  setup.fake.advance(20_000);
+  await say(runtime, "Yes, that still works.");
+  expect(setup.world.writes).toMatchObject([{ operation: "confirm" }]);
+});
+
 describe("times that came by text", () => {
   const texted = ["2026-12-17T14:00:00.000Z", "2026-12-18T14:00:00.000Z", "2026-12-21T16:00:00.000Z"].map((startsAt, index) => ({ slotId: `slot-${index + 1}`, startsAt, endsAt: new Date(Date.parse(startsAt) + 7_200_000).toISOString() }));
   const spokenOf = (runtime: ReturnType<typeof createFakeRuntime>) => runtime.sent.map((sent) => sent.token).join("");

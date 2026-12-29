@@ -184,7 +184,7 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
 
   it.each([
     "That's still work time for me.", "That's work time", "I'll be there for work", "Okay so", "Will you book it", "Does that work for you", "That's okay, thanks", "That time is still work", "It will be work",
-    "You will be there", "Please", "Yes roofer", "Sure is early", "Right now", "Okay Friday", "Yes, the second one", "Yes and no", "Go", "Go ahead and move the other one",
+    "You will be there", "Please", "It still works", "I'll be there", "Yes roofer", "Sure is early", "Right now", "Okay Friday", "Yes, the second one", "Yes and no", "Go", "Go ahead and move the other one",
   ])("isn't a yes: %s", async (message) => {
     const { say, booked } = await asked();
     await say(message);
@@ -335,6 +335,25 @@ describe.each(CHANNELS)("the shared replies to a list, on %s", (channel) => {
 });
 
 describe("a yes right after a question about the booked visit", () => {
+  const CONFIRM: ScriptStep = { toolCalls: [{ name: "confirm_appointment", arguments: {} }] };
+
+  // This model confirms whatever they say.
+  it.each(["That's still work time for me.", "That's work time", "I'll be there for work", "Okay so", "My sister lives there"])("by text, asks before it confirms: %s", async (message) => {
+    const { say, booked } = talk("sms", [], [CONFIRM]);
+    expect((await say("When is my inspection?")).reply).toMatch(/Would you like me to confirm it\?$/);
+    expect((await say(message)).reply).toBe("Your inspection is on Wednesday, December 16 at 10:00am with Corin. Would you like me to confirm it?");
+    expect(booked()).toEqual([]);
+    expect((await say("Yes")).outcome).toBe("confirmed");
+    expect(booked()).toEqual(["confirm"]);
+  });
+
+  it.each(["It still works", "That works", "Yes ma'am", "👍", "Yes, confirm it, my sister will be home"])("by text, confirms: %s", async (message) => {
+    const { say, booked } = talk("sms", [], [CONFIRM]);
+    await say("When is my inspection?");
+    await say(message);
+    expect(booked()).toEqual(["confirm"]);
+  });
+
   it("confirms the visit, though a time from an earlier text was read back", async () => {
     const question = "I'm calling about your inspection on Wednesday, December 16 at 10:00am with Corin. Does that time still work for you?";
     const { say, booked } = talk("voice", MIXED, [], { asked: FRIDAY_NINE, askedUnheard: true, heardTimes: 0, transcript: [{ from: "assistant", text: question }] });

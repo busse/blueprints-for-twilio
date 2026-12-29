@@ -21,6 +21,7 @@ import { handleVoiceWebhook, type VoiceWebhookDependencies } from "../../../src/
 import { signingConfigurationFrom } from "../../../src/channels/webhook-signature";
 import { spokenOptOutReply } from "../../../src/reminders/opt-out";
 import { outboundAskAgain, outboundOpening, outboundVoicemail } from "../../../src/reminders/outbound-conversation";
+import { createScriptedModel } from "../../../src/agent/scripted-model";
 import { initialConversationState } from "../../../src/agent/turn";
 import { NOW, OWN, otherFirm, ownFirm } from "../../agent/fixtures";
 import { BINDINGS, FAKE_ACCOUNT_SID, FIRM_A, FIRM_B } from "../../sms/firms";
@@ -227,6 +228,18 @@ describe("a reminder call in the call session", () => {
     expect(setup.receipts).toHaveLength(1);
     expect(setup.receipts[0]!.outbound).toEqual({ reminderId: REMINDER_ID });
     expect(setup.receipts[0]!.receipt.outcome).toBe("confirmed");
+  });
+
+  it("asks before it confirms when the answer isn't a plain yes, though the model would confirm", async () => {
+    const setup = createWorld({ model: createScriptedModel([{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }]).model });
+    const { runtime } = await answerCall(setup);
+    await say(runtime!, "Yes, this is Avery.");
+    expect(lastReply(runtime!)).toContain("Does that time still work for you?");
+    await say(runtime!, "That's still work time for me.");
+    expect(setup.world.writes).toEqual([]);
+    expect(lastReply(runtime!)).toBe("Your inspection is on Wednesday, December 16th at 10 AM with Corin. Would you like me to confirm it?");
+    await say(runtime!, "It still works.");
+    expect(setup.world.writes).toMatchObject([{ operation: "confirm" }]);
   });
 
   it("confirms a plain yes to the visit question in code, so the whole call makes no model call", async () => {

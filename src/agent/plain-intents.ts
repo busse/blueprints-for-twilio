@@ -5,8 +5,8 @@
 //    stated the inspection's current time and asked whether it still works,
 //    a reply that is only an affirmation confirms the inspection. The
 //    question is recognized from the assistant's own last reply
-//    (asksWhetherTimeStillWorks), and the answer from a short, fixed list of
-//    words (isPlainAffirmation). Anything else goes to the model.
+//    (asksWhetherTimeStillWorks), and the answer from a fixed list of whole
+//    phrases (saysTimeWorks). Anything else goes to the model.
 // 2. A request to move to a named day. "Can I move it to Tuesday?" names a
 //    day and asks to move, so the turn lists open times from that day
 //    itself (readMoveToDay). The day is read by resolveDay in dates.ts, the
@@ -38,44 +38,7 @@ import { isoWeekdayOf, type LocalDate } from "../domain/time";
 import { wordsOf } from "./closed-vocabulary";
 import { resolveDay, WEEKDAY_NAMES } from "./dates";
 
-// ------------------------------------------------------------ a plain yes
-
-/** Words that say yes on their own. A plain affirmation holds at least one. */
-const AFFIRMATION_HEADS = new Set([
-  "yes", "yeah", "yea", "yep", "yup", "ya", "sure", "ok", "okay", "alright", "fine", "perfect", "great", "good",
-  "correct", "absolutely", "definitely", "works", "work", "confirm", "confirmed",
-]);
-
-/**
- * Words that may sit around an affirmation without adding anything to it.
- * The list has no day, time, negation, question word, or insurance word, and
- * no verb of a request other than confirming.
- */
-const AFFIRMATION_FILLER = new Set([
-  "that", "that's", "thats", "that'll", "thatll", "it", "it's", "its", "this", "time", "still", "for", "me", "us", "is",
-  "will", "would", "should", "does", "the", "um", "uh", "oh", "well", "thanks", "thank", "you", "please", "sounds", "sound",
-  "be", "i'll", "ill", "there", "all", "right", "and", "so", "very", "much", "totally", "go", "ahead", "to",
-]);
-
-/** The longest message read as a plain affirmation, in characters and in words. */
-const LONGEST_AFFIRMATION_CHARACTERS = 80;
-const MOST_AFFIRMATION_WORDS = 10;
-
-/**
- * Whether a message is only an affirmation: "Yes", "Yes, that time works",
- * "That's fine", "Yep that works for me". Every word must be on the fixed
- * lists above, and at least one must say yes. A question mark, a digit, or
- * any other word (a day, a time, "but", "no", "actually", "what", "move")
- * means the message says more than yes, and it isn't one.
- */
-export const isPlainAffirmation = (message: string): boolean => {
-  const trimmed = message.trim();
-  if (trimmed.length === 0 || trimmed.length > LONGEST_AFFIRMATION_CHARACTERS) return false;
-  if (/[?\d]/.test(trimmed)) return false;
-  const words = wordsOf(trimmed);
-  if (words.length === 0 || words.length > MOST_AFFIRMATION_WORDS) return false;
-  return words.every((word) => AFFIRMATION_HEADS.has(word) || AFFIRMATION_FILLER.has(word)) && words.some((word) => AFFIRMATION_HEADS.has(word));
-};
+// ------------------------------------------------------------ a request to wait
 
 /** "One second", "hold on". "The second one" and "one second option" aren't. */
 const PAUSE =
@@ -90,14 +53,24 @@ export const withoutPause = (message: string): string => (message.search(PAUSE) 
 export const asksToWait = (message: string): boolean =>
   withoutPause(message) !== message && wordsOf(withoutPause(message)).every((word) => AROUND_A_PAUSE.has(word));
 
-// The answers to "Should I book it?". Each is a list of whole phrases. A
-// message is a yes or a no only when these phrases, and nothing else, make up
-// all of it, so any word nobody listed means the question is asked again.
+// ------------------------------------------------------------ a plain yes or no
+
+// Each question has its own list of whole phrases. A message is a yes or a no
+// only when these phrases, and nothing else, make up all of it, so any word
+// nobody listed means it isn't one. "That's still work time for me" isn't.
+const WORKS = "(?:works|will work|is fine|is good|is great|is perfect)(?: for (?:me|us))?";
 const YES_PHRASES = [
   "yes", "yeah", "yea", "yep", "yup", "ya", "y", "ok", "okay", "k", "sure", "sure thing", "absolutely", "definitely", "of course", "correct", "exactly", "right",
   "that's right", "that's correct", "perfect", "great", "fine", "alright", "all right", "sounds good", "sounds great", "uh huh", "mm hmm", "mhm", "please do",
-  "go ahead", "go for it", "do it", "do that", "do that one", "let's do it", "let's do that", "let's do that one", "book it", "book that", "book that one", "i'll take it", "i'll take that one",
-  "that one", "that's the one", "that works", "that works for me", "works for me", "that's fine", "that's good", "that's great", "that's perfect", "that'd be great", "that would be great",
+  "go ahead", "go for it", "do it", "let's do it", "works for me", "works for us", "that'd be great", "that would be great", `(?:that|it|that time) ${WORKS}`,
+];
+/** To "Should I book it?". "It still works" could mean the time that's booked now, so it isn't here. */
+const BOOK_IT_PHRASES = [
+  ...YES_PHRASES, "do that", "do that one", "let's do that", "let's do that one", "book it", "book that", "book that one", "i'll take it", "i'll take that one", "that one", "that's the one",
+];
+/** To "Does that time still work for you?" and "Would you like me to confirm it?". */
+const TIME_WORKS_PHRASES = [
+  ...YES_PHRASES, "works", `(?:(?:that|it|that time) )?still ${WORKS}`, "(?:that|it|that time) is still (?:fine|good)", "it does", "(?:i'll|we'll|i will|we will) be there", "see you then", "confirm", "confirm it", "please confirm", "please confirm it",
 ];
 const NO_PHRASES = [
   "no", "nope", "nah", "not that one", "not that day", "not that time", "don't", "please don't", "don't book it", "that's wrong", "never mind", "nevermind",
@@ -109,20 +82,31 @@ const wholePhrases = (phrases: readonly string[]): RegExp => {
   const phrase = `(?:${[...phrases].sort((left, right) => right.length - left.length).join("|")})`;
   return new RegExp(`^(?:(?:um|uh|oh|well) )*${phrase}(?: ${POLITE}| (?:and )?${phrase})*$`);
 };
-const YES = wholePhrases(YES_PHRASES);
+const BOOK_IT = wholePhrases(BOOK_IT_PHRASES);
+const TIME_WORKS = wholePhrases(TIME_WORKS_PHRASES);
 const NO = wholePhrases(NO_PHRASES);
 
-/** The words of an answer, with a thumbs up as a yes. */
-const answerWords = (message: string): string => wordsOf(message.replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, " yes ")).map((word) => (word === "thats" ? "that's" : word === "lets" ? "let's" : word)).join(" ");
+/** The words of an answer, with short forms written out and a thumbs up as a yes. */
+const answerWords = (message: string): string =>
+  wordsOf(message.replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, " yes "))
+    .join(" ")
+    .replace(/\blets\b/g, "let's")
+    .replace(/\b(that|it)(?:'s|s)(?= (?:still )?(?:fine|good|great|perfect)\b)/g, "$1 is")
+    .replace(/\b(that|it)'?ll\b/g, "$1 will");
+
+const isAll = (phrases: RegExp, message: string): boolean => !message.includes("?") && phrases.test(answerWords(message));
 
 /** Whether the whole message is a yes to "Should I book it?". */
-export const saysBookIt = (message: string): boolean => !message.includes("?") && YES.test(answerWords(message));
+export const saysBookIt = (message: string): boolean => isAll(BOOK_IT, message);
+
+/** Whether the whole message is a yes to "Does that time still work for you?" or "Would you like me to confirm it?". */
+export const saysTimeWorks = (message: string): boolean => isAll(TIME_WORKS, message);
 
 /** What follows a yes that opens the message: "Thursday" in "Yes, Thursday". Null when it doesn't open with one, or nothing follows. */
 export const afterYes = (message: string): string | null => /^\s*(?:yes|yeah|yea|yep|yup|ok|okay|sure|right|correct)\b[\s,.]*(\S.*)$/is.exec(message)?.[1] ?? null;
 
 /** Whether the whole message is a no to it. */
-export const saysDoNotBook = (message: string): boolean => !message.includes("?") && NO.test(answerWords(message));
+export const saysDoNotBook = (message: string): boolean => isAll(NO, message);
 
 const MONTH_WORDS = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const WEEKDAY_WORDS = new RegExp(`\\b(${WEEKDAY_NAMES.join("|")}|today|tomorrow|tonight)\\b`, "i");

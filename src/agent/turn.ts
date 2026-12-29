@@ -52,7 +52,6 @@ import {
   asksWhetherTimeStillWorks,
   invitesNothingElse,
   isNothingElse,
-  isPlainAffirmation,
   pointsAtTime,
   isWeekend,
   onlyAsks,
@@ -62,6 +61,7 @@ import {
   readWeekendQuestion,
   saysBookIt,
   saysDoNotBook,
+  saysTimeWorks,
   weekendDayWords,
 } from "./plain-intents";
 import { screenClaims, type ClaimScreen } from "./reply-claims";
@@ -1090,7 +1090,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     ) {
       // The same weekend with no part of the day: one fixed question, read back next turn.
       return noAction({ reply: MESSAGES.weekendPartOfDay(weekendDayWords(moveToDay.date)), outcome: "clarifying" });
-    } else if (injectionSignals.length === 0 && !screen.messageTooLong && !choiceTried && askedWhetherTimeWorks && isPlainAffirmation(input.message)) {
+    } else if (injectionSignals.length === 0 && !screen.messageTooLong && !choiceTried && askedWhetherTimeWorks && saysTimeWorks(input.message)) {
       if (await classifierHandsOff()) return classifierHandoff();
       const executed = await runTool({ id: "affirmation_1", name: "confirm_appointment", arguments: {} });
       if (executed.outcome.kind === "refuse") {
@@ -1264,13 +1264,16 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       // for one on a real call, so the code answers the question instead.
       const wantsToConfirm = output.toolCalls.some((toolCall) => toolCall.name === "confirm_appointment");
       if (onlyAsks(input.message) && wantsToConfirm) return ownTimeAnswer();
-      // A plain yes answers the question before it. After "Would you like me to
-      // ask a supervisor?", or with times on offer, it doesn't confirm the
-      // booked visit, whatever the model makes of it. "Yes, confirm it" does.
-      if (wantsToConfirm && isPlainAffirmation(input.message) && !/\bconfirm\b/i.test(input.message)) {
-        const askedForSupervisor = lastEntry?.from === "assistant" && lastEntry.text.endsWith(SUPERVISOR_QUESTION);
-        if (askedForSupervisor) return noAction({ reply: MESSAGES.whichTimeForSupervisor, outcome: "clarifying", offeredSlots: offered });
-        if (timesOnOffer) return listAgain();
+      // The model's reading isn't enough to confirm. The message must be a plain
+      // yes, or ask for it, as "Yes, confirm it" does. After "Would you like me
+      // to ask a supervisor?", or with times on offer, a yes answers that.
+      if (wantsToConfirm && injectionSignals.length === 0 && !/\bconfirm/i.test(input.message)) {
+        const saysYes = saysTimeWorks(input.message);
+        if (saysYes && lastEntry?.from === "assistant" && lastEntry.text.endsWith(SUPERVISOR_QUESTION)) {
+          return noAction({ reply: MESSAGES.whichTimeForSupervisor, outcome: "clarifying", offeredSlots: offered });
+        }
+        if (saysYes && timesOnOffer) return listAgain();
+        if (!saysYes) return ownTimeAnswer();
       }
 
       // A short spoken "One moment." while the tools run. Only once, only
