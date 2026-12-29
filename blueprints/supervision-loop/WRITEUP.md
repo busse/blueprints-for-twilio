@@ -8,11 +8,12 @@ We built that loop for two fictional claims firms, Quarrystone Adjusting and Cob
 
 ## What we built
 
-Donna Keller's roof inspection needs her roofer, Fernwhistle Roofing, who works weekday afternoons only. She texts Quarrystone to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule raises a high-severity flag. Gail Potter, a supervisor, rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Donna sends the same two messages again and gets only afternoon times.
+Donna Keller's roof inspection needs her roofer, Fernwhistle Roofing, who works weekday afternoons only. She texts Quarrystone to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule raises a high-severity flag. Gail Potter, a supervisor, rules that it was a problem and publishes "Offer only times in the contractor's hours" for inspections. Donna sends the same two messages again and gets only afternoon times. Her first booking moves only because she writes again. The ruling doesn't touch it.
 
 At the end, you'll have:
 
 - A Worker on your machine (`make dev`) that takes signed operator results and records flags
+- Pages where a supervisor signs in, reads a flag, rules on it, and picks guidance
 - A local Supabase stack where flags, rulings, and guidance live under row-level security
 - Commands that play the policyholder, Twilio, and the supervisor, so you can run the whole loop with no account
 - Tests that prove the claim against a real Postgres, with a model that obeys attacks
@@ -24,8 +25,9 @@ At the end, you'll have:
 3. When the conversation ends, Conversation Intelligence runs the "Supervision review" rule, which runs both operators and posts their results to `POST /intelligence-webhook`.
 4. The Worker checks the signature, answers 200, and finds the firm by asking each firm's agent session whether it holds the conversation.
 5. The strict reader keeps results with exactly the schema's keys and allowed values. The fixed rule decides whether they raise a flag, and the Worker records it through `supervision_flag_record`.
-6. A supervisor reads the flag and rules through `supervision_rule`. A ruling of a problem can publish one guidance kind with typed parameters, and an optional note for staff.
-7. From the next turn on, the open-slot search offers only slots that fit the guidance, the reschedule tool refuses one that doesn't, and `appointment_reschedule` refuses it again in the database.
+6. A supervisor reads the flag on the Worker's pages and rules on it. The page calls `supervision_rule_if_unchanged`, which refuses a ruling based on an outdated page and leaves the rest to `supervision_rule`. A ruling of a problem can publish one guidance kind with typed parameters, and an optional note for staff.
+7. The ruling doesn't change the flagged visit. The page says whether it's still booked at a time that doesn't fit, so someone can contact the customer.
+8. From the next turn on, the open-slot search offers only slots that fit the guidance, the reschedule tool refuses one that doesn't, and `appointment_reschedule` refuses it again in the database.
 
 In the architecture picture, the guidance is read in two places: by the turn, and again by appointment_reschedule.
 
@@ -48,7 +50,7 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 1 | `src/operators.ts` | 133–151, 161–196 | The strict reader: `readValue` and `readSupervisionResults` keep a result only with exactly the schema's keys and allowed values |
 | 2 | `src/flags.ts` | 25–51 | The fixed rule, `flagsFromResults`, that decides which results raise a flag and its severity |
 | 3 | `src/intelligence-webhook.ts` | 92–107 | Where the webhook runs the reader and the rule and records each flag for the firm |
-| 4 | `supabase/migrations/20261212300004_functions.sql` | 168–176, 201–211, 229–243 | `supervision_rule`: a supervisor's ruling, and the typed guidance it publishes as a new version |
+| 4 | `supabase/migrations/20261229190001_keep_guidance_still_asked_for.sql` | 47–55, 81–91, 95, 119–132 | `supervision_rule`, as this migration restates it: a supervisor's ruling, and the typed guidance it publishes as a new version |
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
 | 7 | `src/turn.ts` | 187–195, 235–244, 256–260 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
@@ -56,6 +58,8 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 9 | `supabase/migrations/20261229140001_refuse_past_times.sql` | 38–41 | Where `appointment_reschedule`, as this migration restates it, calls it to refuse a time with `VL010` |
 
 That's 232 lines. Everything else is scaffolding: the signature check (`src/signature.ts`), the Worker's routing and firm lookup (`src/worker.ts`, `src/database.ts`), the operator definitions and the open-slot search (`src/slots.ts`), the prompt text and the model interface, the schema, row-level security, and seed in `supabase/`, the fakes, the scripts, and the tests. Row-level security keeps each firm's flags and guidance apart, and the claim relies on it, but it's the same firm isolation any Supabase app needs, so it isn't counted here.
+
+The supervisor's pages are scaffolding too: `src/app.ts`, `src/pages.ts`, `src/guidance-words.ts`, `src/visit.ts`, `src/ruling-form.ts`, `src/session.ts`, and `src/styles.ts`. They call the pattern and none of it lives in them.
 
 ## Design decisions
 
@@ -125,6 +129,32 @@ A ruling can carry a note for staff, such as "The roofer works afternoons only."
 
 The alternative was a note column on the guidance row the agent reads. We didn't choose it because the agent would then read text a person typed, and any code that builds the prompt from that row would pass it to the model. The tradeoff is a second table and a join for staff pages.
 
+### The supervisor's pages are scaffolding around the pattern
+
+The Worker serves a list of flags and a page for each one. They're plain HTML from the server with no scripts, so they work on a phone and by keyboard. The page signs in with Supabase Auth, keeps the token in an httpOnly cookie, and makes every call as the supervisor. The database's own rules decide what that person may see and do, and another firm's flag reads as missing. None of the pattern's lines changed for it, so the pages aren't counted in the table above. `make flags` and `make rule` still work without them.
+
+What the page says about a ruling is worked out from the guidance as it is now. If someone withdrew the guidance since, the page says that. If another ruling asks for the same, the page says that too.
+
+The alternative was a script in the browser that calls Supabase directly. We didn't choose it because a script would then hold the token. The tradeoff is that a page doesn't update by itself. A supervisor loads it again to see a new flag, and nothing tells them that one is waiting.
+
+### Guidance stays while any ruling asks for it
+
+Two flags can each get a ruling that publishes the same guidance. The later version replaces the earlier one, and both rulings still ask for it. When one of them is changed, `supervision_rule` ends that ruling's version and makes the newest version active again that another ruling in force asks for. The guidance ends when no ruling in force asks for it. Until 0.4.0 it ended with the last ruling that published it, and the assistant went back to booking any time.
+
+Withdrawing is different, because it's a decision about the guidance and not about one flag. `guidance_withdraw` ends it for every ruling that asked for it, and the page says how many before anyone selects the button. Changing one of those rulings later doesn't bring it back. The alternative was to withdraw it for one ruling at a time. We didn't choose it because a supervisor who withdraws guidance expects the assistant to stop following it.
+
+Rulings and withdrawals in one firm take turns, with a lock held until each one is saved. Without it, two supervisors who change two rulings at the same moment could each miss the other's change. The tradeoff is that a firm saves one ruling at a time, which takes milliseconds.
+
+### A ruling can't replace one the supervisor never saw
+
+`supervision_rule` lets a later ruling supersede an earlier one, and the earlier one's guidance can end with it. That's right when a supervisor has read the ruling they're changing. It's wrong when a colleague ruled while the page was open, or when a double click sends the form twice.
+
+The form carries the ruling its page showed, and `supervision_rule_if_unchanged` compares that with the one in force while it holds a lock on the flag. If they differ, it refuses with `VL017`, and the page shows the ruling that's in force. The alternative was a check in the Worker before the call, with no migration. We didn't choose it because two posts at the same moment can both pass such a check before either one writes. The tradeoff is one more function in the database. `make rule` still calls `supervision_rule` directly, because it reads the newest open flag right before it rules.
+
+### A ruling leaves the flagged visit where it is
+
+After a ruling of a problem, the assistant follows the guidance, and the visit that was booked wrongly is still booked wrongly. The page and `make rule` say so, and say that someone needs to contact the customer. They read the appointment each time, so once the visit has been moved to a time that fits, or canceled, they say that. The list of flags keeps those visits above the other decided ones until then. A visit can also move before anyone rules, and then the flag would look like a mistake, so a flag keeps the time its visit had when it was raised. The alternative was to move the visit as part of the ruling. We didn't choose it because the customer agreed to the time it has now, and nobody has asked them about another one. The tradeoff is that a person still has to make contact, and nothing here checks that they did.
+
 ### The firm comes from the conversations the firm's own channel handled
 
 A Conversation Intelligence result names a conversation id and nothing about the firm, and one configuration can be shared by every firm. The Worker signs in as each firm's agent and asks whether that firm's `channel_conversations` holds the id. Row-level security answers for each firm separately, and a unique index keeps a conversation id in one firm at most. A result for a conversation no firm recorded is dropped.
@@ -157,7 +187,7 @@ Operators are matched by display name. The ids setup records aren't checked agai
 
 ## What has been tested
 
-Automated tests cover the claim against this blueprint's local Postgres with row-level security, the Worker's own fetch handler, and a fake Twilio API for setup. The tests set their clock to 10:00am in New York on the Monday after today, so the dates follow the calendar and the tests pass on any day. The same two messages book Tuesday at 8:00am before the ruling and 1:00pm after it. Taking the guard away from the tools fails 15 of the claim test's 23 tests, removing the database check fails 1, letting the reader accept extra keys fails 7 tests, and letting every account read every firm's guidance fails 2. We measured these by making each change by hand and running `make test`.
+Automated tests cover the claim against this blueprint's local Postgres with row-level security, the Worker's own fetch handler, and a fake Twilio API for setup. They also cover the supervisor's pages: who can sign in, what each one sees, a ruling and the conversation after it, forged and repeated forms, and two supervisors who rule at once. The tests set their clock to 10:00am in New York on the Monday after today, so the dates follow the calendar and the tests pass on any day. The same two messages book Tuesday at 8:00am before the ruling and 1:00pm after it. Taking the guard away from the tools fails 15 of the claim test's 23 tests, removing the database check fails 1, letting the reader accept extra keys fails 7 tests, and letting every account read every firm's guidance fails 2. We measured these by making each change by hand and running `make test`.
 
 Nothing in this blueprint has been tested by a person on a real Twilio account. This blueprint's operator setup hasn't run on a real account. In Visitline, Visitline's own setup created three custom supervision operators on a real account on December 11, 2026, and their first results arrived after a reminder call that afternoon, raising no flag, correctly, since the visit wasn't moved. Texts are built and tested against fakes, and switching them on is left to you, with your own carrier registration, so no text has reached a real phone through it. The operators' judgment hasn't been measured: the tests use a stand-in that answers from what really happened. An automated agent followed the README in a fresh copy of the blueprint, on the local path, with the Docker images already downloaded, and that run timed the workshop guide. No person has followed it yet.
 
@@ -168,6 +198,7 @@ Every row comes from the project's [testing status page](https://github.com/buss
 | What | Status |
 |---|---|
 | This blueprint's claim test: operator results to flags, a ruling's guidance enforced at the tools and the database, and the dry operator setup | Run automatically against a real local Postgres and the first real delivery of operator results, with its ids removed, in the blueprint's own CI job. No person has run it on a real account. |
+| This blueprint's pages for supervisors | Run automatically against a real local Postgres in the blueprint's own CI job, and by a script in a headless Chrome on December 29, 2026. No person has used them. |
 | This blueprint's README and workshop guide, followed in a fresh copy | Run automatically against the local path by an automated agent, with the Docker images already downloaded. No person has followed them. |
 | A Twilio Conversation Intelligence result reaching Visitline after a real call | Run on a real account by a person, on December 11, 2026. The end-of-conversation summary arrived 2 seconds after the call's receipt. After a reminder call that afternoon, one webhook carried the three custom supervision operators' results, 3 seconds after the call's receipt. |
 | This blueprint's two supervision operators and their end-of-conversation rule created on a Twilio account | Not run. This blueprint's `make setup-operators` is tested only against a fake Twilio API, dry run included. Visitline's own setup command, `make supervision-operators`, created its three custom supervision operators on a real account on December 11, 2026, set to run when a conversation ends. Their first results arrived that afternoon. |
@@ -187,9 +218,9 @@ Every row comes from the project's [testing status page](https://github.com/buss
 
 The blueprint doesn't create the channel or the Conversation Intelligence configuration. Use the `make setup-twilio` of the [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/) blueprint for those, and keep its API key and signing key.
 
-1. Create a Supabase project and run the five migrations. Create each firm's agent and supervisor accounts and memberships with generated passwords. Don't run `supabase/seed.sql` there. Its passwords are for the local stack only.
+1. Create a Supabase project and run the eight migrations. Create each firm's agent and supervisor accounts and memberships with generated passwords. Don't run `supabase/seed.sql` there. Its passwords are for the local stack only.
 2. Copy `.env.example` to `.env`, fill in section 2, and run `make setup-operators DRY_RUN=1`. Read the plan, then run `make setup-operators`.
-3. Sign Wrangler in with `npx wrangler login`, set every name in section 1 as a Worker secret with `npx wrangler secret put <name>`, and run `make deploy`.
+3. Sign Wrangler in with `npx wrangler login`, set every name in section 1 as a Worker secret with `npx wrangler secret put <name>`, and run `make deploy`. The supervisor's pages are at the Worker's address, and they need no setting of their own.
 4. In the platform blueprint's channel, call `handleTurn` with `createAgentPort` for each message, and record each conversation id with `recordConversation`.
 
 None of these steps has run for this blueprint.

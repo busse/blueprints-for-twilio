@@ -1,6 +1,7 @@
-// The Worker. It answers one route, POST /intelligence-webhook, and nothing
-// else. The conversation itself runs in the platform blueprint's channel,
-// which calls handleTurn (./turn.ts) with a port from ./database.ts.
+// The Worker. It answers Twilio's POST /intelligence-webhook here, and hands
+// every other request to the supervisor's pages (./app.ts). The conversation
+// itself runs in the platform blueprint's channel, which calls handleTurn
+// (./turn.ts) with a port from ./database.ts.
 //
 // Bindings it reads, all strings:
 //   FIRM_SLUGS                         the firms this Worker serves, such as "quarrystone,cobalt-fen"
@@ -15,8 +16,10 @@
 // each firm separately, and a unique index keeps a conversation id in one
 // firm at most. The firm whose agent finds it records the flags.
 
+import { app } from "./app";
 import { holdsConversation, recordFlag, signIn, type Session } from "./database";
 import { handleIntelligenceWebhook, INTELLIGENCE_WEBHOOK_PATH, type FirmLookup, type WebhookDependencies } from "./intelligence-webhook";
+import type { PageBindings } from "./session";
 import { signingConfigurationFrom } from "./signature";
 
 type Bindings = Readonly<Record<string, unknown>>;
@@ -65,7 +68,7 @@ export const webhookDependencies = (bindings: Bindings): WebhookDependencies => 
 
 export default {
   fetch: (request: Request, bindings: Bindings, context: ExecutionContext): Promise<Response> | Response => {
-    if (new URL(request.url).pathname !== INTELLIGENCE_WEBHOOK_PATH) return new Response("not found", { status: 404 });
+    if (new URL(request.url).pathname !== INTELLIGENCE_WEBHOOK_PATH) return app.fetch(request, bindings as PageBindings, context);
     return handleIntelligenceWebhook(request, webhookDependencies(bindings), (work) => context.waitUntil(work));
   },
 };

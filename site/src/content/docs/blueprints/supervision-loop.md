@@ -19,7 +19,7 @@ An operator is a prompt Conversation Intelligence runs over a finished conversat
 
 ## Scenario
 
-Donna Keller's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, a fictional contractor that works weekday afternoons only. She texts to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule flags it. A supervisor rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Donna sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
+Donna Keller's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, a fictional contractor that works weekday afternoons only. She texts to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule flags it. A supervisor rules that it was a problem and publishes "Offer only times in the contractor's hours" for inspections. Donna sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
 
 ## Claim
 
@@ -42,16 +42,17 @@ Read the loop clockwise from the top. Only step 4 is a person, and nothing a per
 | Strict reader and fixed rule | Reads two operators' enum and boolean results, and raises a flag by a rule in code |
 | Firm lookup | Finds the firm from the conversation id, through each firm's own agent session |
 | Typed guidance | A ruling publishes a kind from a fixed list with typed parameters, never free text |
+| Supervisor's pages | A supervisor signs in, reads a flag, rules on it, picks guidance, and sees what the assistant does differently from now on. A ruling doesn't move the flagged visit, and the page says when someone still has to contact the customer |
 | Two checks | The assistant's tools offer and book only times that fit, and the database refuses a time that doesn't |
 
 ## Set it up
 
-You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Line Tools), and either Docker with the Supabase CLI or a Mac with Apple silicon, where the database also runs without them. You don't need a Twilio account: you play the policyholder, Conversation Intelligence, and the supervisor with `make` targets. The blueprint's workshop guide times the path at about 35 minutes.
+You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Line Tools), and either Docker with the Supabase CLI or a Mac with Apple silicon, where the database also runs without them. You don't need a Twilio account: you play the policyholder and Conversation Intelligence with `make` targets, and the supervisor in a browser. The blueprint's workshop guide times the path at about 35 minutes.
 
 1. Run `git clone https://github.com/busse/blueprints-for-twilio.git`, then `cd blueprints-for-twilio/blueprints/supervision-loop`.
 2. Run `make setup`, then `make db-start`, or `make db-start-direct` without Docker. The stack uses ports 54500 to 54509, so it runs next to any other local stack.
 3. Run `make dev` and leave it running.
-4. In a second terminal, run `make conversation`, `make operator-results`, `make flags`, and `make rule`.
+4. In a second terminal, run `make conversation` and `make operator-results`. Then rule on the flag at http://localhost:8794. The blueprint's README has the sign-in. `make flags` and `make rule` do the same in the terminal.
 5. Run `make conversation` again, and compare the open times.
 6. Run `make check`, then `make db-stop`.
 
@@ -101,6 +102,7 @@ Every row comes from the project's [testing status page](https://github.com/buss
 | What | Status |
 |---|---|
 | This blueprint's claim test: operator results to flags, a ruling's guidance enforced at the tools and the database, and the dry operator setup | Run automatically against a real local Postgres and the first real delivery of operator results, with its ids removed, in the blueprint's own CI job. No person has run it on a real account. |
+| This blueprint's pages for supervisors | Run automatically against a real local Postgres in the blueprint's own CI job, and by a script in a headless Chrome on December 29, 2026. No person has used them. |
 | This blueprint's README and workshop guide, followed in a fresh copy | Run automatically against the local path by an automated agent, with the Docker images already downloaded. No person has followed them. |
 | A Twilio Conversation Intelligence result reaching Visitline after a real call | Run on a real account by a person, on December 11, 2026. The end-of-conversation summary arrived 2 seconds after the call's receipt. After a reminder call that afternoon, one webhook carried the three custom supervision operators' results, 3 seconds after the call's receipt. |
 | This blueprint's two supervision operators and their end-of-conversation rule created on a Twilio account | Not run. This blueprint's `make setup-operators` is tested only against a fake Twilio API, dry run included. Visitline's own setup command, `make supervision-operators`, created its three custom supervision operators on a real account on December 11, 2026, set to run when a conversation ends. Their first results arrived that afternoon. |
