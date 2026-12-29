@@ -41,7 +41,7 @@ On December 28, 2026, we gave Claude Code the prompt from the receipts blueprint
 | It read the page and the instructions, downloaded the code, and had the blueprint running | 1 minute 13 seconds |
 | It compared the pattern with a small made-up bike shop app, proposed a plan, and moved the pattern in after a yes | 8 minutes 58 seconds |
 
-The app's 3 tests still passed, and 15 of the blueprint's 20 tests came along under their own names. The other five covered parts the app didn't use, or were changed, and the tool said which. It also told us what our documents had left out, so we wrote [the guide to using receipts in your own project](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/adopting.md).
+The app's 3 tests still passed, and 15 of the 20 tests the blueprint had that day came along under their own names. The other five covered parts the app didn't use, or were changed, and the tool said which. It also told us what our documents had left out, so we wrote [the guide to using receipts in your own project](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/adopting.md).
 
 It was one run of one tool, on made-up data. Another AI tool wrote the developer's three messages, so it doesn't show how it goes for a person.
 

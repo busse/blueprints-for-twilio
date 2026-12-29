@@ -32,7 +32,8 @@ describe("the README's first screen and the site's home page", () => {
     expect(homePage).toContain(testedBox);
     expect(homeOpening).toContain('class="blueprint-cards"');
     expect(testedDays(readmeOpening)).toEqual([]);
-    expect(testedDays(homeOpening)).toEqual([]);
+    // The home page dates its bill comparison (10) and its timed run with an AI tool (28). Nothing else is dated there.
+    expect(testedDays(homeOpening)).toEqual([10, 28]);
   });
 
   it("name the same days of testing by a person", () => {

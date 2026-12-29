@@ -22,6 +22,12 @@ hero:
       variant: minimal
 ---
 
+<div class="phone-links">
+
+[Blueprints](/blueprints/) [Build with AI](/build-with-ai/) [What we learned](/what-we-learned/) [To production](/production/)
+
+</div>
+
 <div class="pick-up">
 
 <h2 id="build">Build with the AI tool you already use</h2>
@@ -38,7 +44,7 @@ I'm building an AI agent with Twilio Agent Connect. Read https://blueprints.chri
 <li><strong>You decide what changes.</strong> Ask for a plan before it touches your own project, and approve anything that costs money.</li>
 </ol>
 
-One coding tool, Claude Code, took the receipts blueprint from this kind of prompt to a running copy in 1 minute 13 seconds, on December 28, 2026. It then moved the pattern into a small made-up app. That was one run, and another AI tool wrote the developer's side of it. [See how to build with AI](/build-with-ai/), or read the code yourself: each blueprint has a write-up that names the lines that matter.
+One coding tool, Claude Code, took the receipts blueprint from this kind of prompt to a running copy in 1 minute 13 seconds, on December 28, 2026. It then moved the pattern into a small made-up app. That was one run, and another AI tool wrote the developer's side of it. Receipts is a good first try, because it needs no Twilio account and no database server. Cloudflare Workers needs a Twilio account, and the other four need a local database, usually in Docker. [See how to build with AI](/build-with-ai/), or read the code yourself: each blueprint has a write-up that names the lines that matter.
 
 </div>
 
@@ -51,7 +57,7 @@ Six blueprints, of two kinds. One is a platform to run your agent on. Five are p
 <div class="blueprint-cards blueprint-cards-platform">
 <article class="blueprint-card">
 <h4><a href="/blueprints/agent-connect-on-cloudflare-workers/">Run on Cloudflare Workers</a></h4>
-<p>One assistant answers your number's texts and calls, with no server to look after. Each live call gets a Durable Object of its own. It's one more place to run Agent Connect, next to the reference projects for Amazon Bedrock AgentCore and Microsoft Azure.</p>
+<p>One assistant answers your number's texts and calls, with no server to look after. Each live call gets a Durable Object of its own. Twilio has packages for AWS, Microsoft, and Google Cloud, and this independent project adds one more place to run Agent Connect.</p>
 <p class="blueprint-name">Twilio Agent Connect on Cloudflare Workers</p>
 </article>
 </div>
@@ -86,15 +92,15 @@ Six blueprints, of two kinds. One is a platform to run your agent on. Five are p
 </article>
 </div>
 
-None of the six is ready for production as it is. [From blueprint to production](/production/) says what's left to do. "Upcoming release" marks two whose patterns are already in Visitline. Each waits for a first try on a real Twilio account as its own project before it gets a repository of its own.
+None of the six is ready for production as it is. [From blueprint to production](/production/) says what's left to do. "Upcoming release" marks two whose patterns are already in Visitline. None of the six has run on a real Twilio account as its own project yet.
 
 ## What a real bill taught us
 
 On December 10, 2026, we compared our receipts with Twilio's usage records for four real test calls. The receipts said $0.08 to $0.16 a call. The real cost averaged about $0.73.
 
-Most of the difference was one setting. A check of the caller's mood ran on every message, and Twilio's documentation says each run is billed for the whole conversation so far. We turned it off. The next call cost $0.19, and its receipt said $0.16. Then we added the missing prices to the list.
+Most of the difference was one setting. A check of the caller's mood ran on every message, and Twilio bills each check on the conversation's transcript. We turned it off. The next call cost $0.19, and its receipt said $0.16. Then we added the missing prices to the list.
 
-It's five calls on one day, so treat it as one example. [See the whole comparison](/costs/#compared-with-a-real-account), or start with [per-conversation receipts](/blueprints/per-conversation-receipts/).
+It's five calls on one day, so treat it as one example. [See the whole comparison](/costs/#december-10-by-hand), or start with [per-conversation receipts](/blueprints/per-conversation-receipts/).
 
 <div class="home-columns">
 <div>
@@ -110,7 +116,7 @@ The code is open under the [MIT license](/license/), so you can use it in your o
 
 ## See them work together
 
-Visitline is the demo that the six blueprints were cut from, and it shows all six patterns together. Each blueprint works alone, and none plugs into another, so joining two is work you do in your own project. Visitline schedules inspections for insurance claims. A customer calls to move a visit to Saturday, the rules say a person has to decide, and the request reaches a supervisor on this page.
+Visitline is the demo that the six blueprints were cut from, and it shows all six together. Each blueprint works alone, and none plugs into another, so joining two is work you do in your own project. Visitline schedules inspections for insurance claims. A customer calls to move a visit to Saturday, the rules say a person has to decide, and the request reaches a supervisor on this page.
 
 ![The Approvals page in Visitline, with a request to move an inspection to a Saturday, why it needs a person, what the policyholder asked for, and the assistant's recommendation.](./console-approval.png)
 

@@ -3,7 +3,9 @@ title: Blueprints
 description: The six Twilio Agent Connect blueprints, what each one's test proves, and where each one stands today.
 ---
 
-A blueprint is a small reference project for Twilio Agent Connect with one directory, one scenario, and one write-up. Each of the six is cut from working code in the Visitline demo and trimmed to one scenario. All six are built, each in its own directory under the repository's `blueprints/`. None has run on a real Twilio account as its own project yet. Four are in the first release. We plan to give each of those a repository of its own, and those repositories don't exist yet, so start from the directory. Outbound reminders and the supervision loop are upcoming releases. Both patterns are already in Visitline, and the blueprints follow when they've been tried on a real account.
+A blueprint is a small reference project for Twilio Agent Connect with one directory, one scenario, and one write-up. Each of the six is cut from working code in the Visitline demo and trimmed to one scenario. All six are built, each in its own directory under the repository's `blueprints/`. None has run on a real Twilio account as its own project yet.
+
+Four are in the first release. We plan to give each of those a repository of its own, and those repositories don't exist yet, so start from the directory. Outbound reminders and the supervision loop are upcoming releases. Both patterns are already in Visitline.
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
@@ -25,7 +27,9 @@ New blueprints start from a template in the repository, `blueprints/template/`. 
 
 ### The platform
 
-It answers where your agent runs. Twilio Agent Connect also has reference projects for [Amazon Bedrock AgentCore](https://github.com/aws-samples/sample-bedrock-agentcore-twilio-agent-connect-reference) and [Microsoft Azure](https://www.twilio.com/en-us/blog/developers/tutorials/integrations/voice-sms-ai-twilio-agent-connect-microsoft-azure), made by others. This one adds Cloudflare Workers.
+It answers where your agent runs. Twilio's [Agent Connect documentation](https://www.twilio.com/docs/conversations/agent-connect/overview) (read December 29, 2026) has packages for AWS Bedrock, Microsoft Foundry, and Google Cloud, and an adapter for OpenAI. This blueprint adds one more place to run it, for teams who build on Cloudflare.
+
+The same page says that Agent Connect keeps track of open conversations in one server's memory. With several servers, a message can reach a different one from the one that holds the conversation, so Twilio recommends a shared store or routing by conversation. On Workers, this blueprint gives each call its own Durable Object, where the call's voice webhooks and its live connection meet. It covers calls only. Texts have no history yet, and nothing has been deployed to Cloudflare.
 
 | Blueprint | Release | What its test proves | State today |
 |---|---|---|---|
