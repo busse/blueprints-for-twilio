@@ -54,6 +54,6 @@ The workflow does nothing until it's switched on. Its jobs run only in `busse/bl
 
 After that, each push to `main` that changes `blueprints/` pushes one commit to each generated repository whose folder changed. The commit message names the source range and lists the source commits that touched the folder. A run by hand covers the current commit only. A repository already up to date gets no commit.
 
-To publish a blueprint that was held back, create its repository the same way, add it to the token, set its `publish` to `true`, remove the "isn't ready yet" line from its README and its page on the site, and run the workflow by hand.
+To publish a blueprint that was held back, create its repository the same way, add it to the token, set its `publish` to `true`, remove the "upcoming release" paragraph from its README and its page on the site, and run the workflow by hand.
 
 To switch it off, set `SPLIT_ENABLED` to anything other than `true`. The generated repositories keep what they have.

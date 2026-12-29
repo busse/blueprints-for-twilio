@@ -50,7 +50,7 @@ describe("the target mapping", () => {
     for (const target of targets.blueprints) expect(target.repository).toBe(`busse/blueprint-${target.folder}`);
   });
 
-  it("publishes the first release's four, and holds back the two that aren't ready", () => {
+  it("publishes the first release's four, and holds back the two upcoming releases", () => {
     const foldersWhere = (publish: boolean) => targets.blueprints.filter((target) => target.publish === publish).map((target) => target.folder);
     expect(foldersWhere(true)).toEqual(["agent-connect-on-workers", "human-approval-over-a2h", "multi-tenant-agent-connect", "per-conversation-receipts"]);
     expect(foldersWhere(false)).toEqual(["outbound-reminders", "supervision-loop"]);
@@ -64,10 +64,10 @@ describe("the target mapping", () => {
     expect(targets.topics).toContain("twilio");
   });
 
-  it("marks the two that aren't ready in their own README", () => {
+  it("marks the two upcoming releases in their own README", () => {
     for (const target of targets.blueprints) {
       const readme = readSource(`blueprints/${target.folder}/README.md`);
-      expect(readme.includes("This blueprint isn't ready yet."), target.folder).toBe(!target.publish);
+      expect(readme.includes("This blueprint is an upcoming release."), target.folder).toBe(!target.publish);
     }
   });
 });

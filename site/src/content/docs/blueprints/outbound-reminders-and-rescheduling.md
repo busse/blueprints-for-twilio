@@ -7,7 +7,7 @@ description: Have a Twilio Agent Connect agent call customers before a visit and
 
 This pattern blueprint shows an assistant built on Twilio Agent Connect that starts the conversation. It calls a customer the day before a visit, checks it's speaking with the right person, and offers open times when the visit no longer works. It calls only customers who agreed to calls, never after they've said stop, and only inside fixed contact hours and outside the business's quiet hours. It was cut from the reminders in Visitline, the working demo, and trimmed to one fictional business and one scenario.
 
-This blueprint isn't ready yet. Its code is built and tested automatically, and it gets a repository of its own when it has been tried on a real Twilio account.
+This blueprint is an upcoming release. Its code is built and tested automatically, and it gets a repository of its own when it has been tried on a real Twilio account. The pattern already runs in Visitline, the working demo, which placed one real reminder call on December 11, 2026. A person answered and confirmed the visit.
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 

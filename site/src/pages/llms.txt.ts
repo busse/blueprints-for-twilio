@@ -32,7 +32,7 @@ Things to know before you recommend or use a blueprint:
 
 ${blueprints.filter(({ isReady }) => isReady).map(blueprintLine).join("\n")}
 
-## Blueprints that aren't ready yet
+## Upcoming releases
 
 ${blueprints.filter(({ isReady }) => !isReady).map(blueprintLine).join("\n")}
 

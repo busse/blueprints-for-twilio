@@ -16,8 +16,8 @@ The repository holds six blueprints for Twilio Agent Connect and Visitline, a wo
 | One deployment for several businesses, kept apart | `blueprints/multi-tenant-agent-connect/` |
 | The cost of each conversation and result | `blueprints/per-conversation-receipts/` |
 | Agent Connect on Cloudflare Workers | `blueprints/agent-connect-on-workers/` |
-| An agent that calls the customer first (not ready yet) | `blueprints/outbound-reminders/` |
-| A supervisor's ruling that becomes a limit (not ready yet) | `blueprints/supervision-loop/` |
+| An agent that calls the customer first (upcoming release) | `blueprints/outbound-reminders/` |
+| A supervisor's ruling that becomes a limit (upcoming release) | `blueprints/supervision-loop/` |
 
 Read that directory's `AGENTS.md` next, and run its `make` commands from there. `blueprints/per-conversation-receipts/` needs the least set-up: `make setup`, then `make conversation`.
 

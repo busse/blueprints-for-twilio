@@ -48,16 +48,16 @@ hero:
 <article class="blueprint-card">
 <h3><a href="/blueprints/outbound-reminders-and-rescheduling/">Call the customer first</a></h3>
 <p>The agent calls before a visit and offers a new time if the customer needs one. The database checks consent, opt-outs, and calling hours before each call.</p>
-<p class="blueprint-name">Outbound reminders and rescheduling <span class="state">Not ready yet</span></p>
+<p class="blueprint-name">Outbound reminders and rescheduling <span class="state">Upcoming release</span></p>
 </article>
 <article class="blueprint-card">
 <h3><a href="/blueprints/supervision-loop/">Correct a mistake for good</a></h3>
 <p>A supervisor reviews what went wrong in a conversation and rules on it. The ruling becomes a limit the agent follows from its next turn.</p>
-<p class="blueprint-name">Supervision loop <span class="state">Not ready yet</span></p>
+<p class="blueprint-name">Supervision loop <span class="state">Upcoming release</span></p>
 </article>
 </div>
 
-None of the six is ready for production as it is. "Not ready yet" marks two that wait for a first try on a real Twilio account before they get a repository of their own.
+None of the six is ready for production as it is. "Upcoming release" marks two whose patterns are already in Visitline. Each waits for a first try on a real Twilio account as its own project before it gets a repository of its own.
 
 <div class="pick-up">
 
