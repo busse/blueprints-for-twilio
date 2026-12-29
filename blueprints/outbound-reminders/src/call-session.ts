@@ -44,8 +44,8 @@ const MAX_FAILED_TOKEN_CHECKS = 5;
 const MAX_VISIT_QUESTION_REPEATS = 2;
 
 export const REFUSAL = "Sorry, this call cannot continue right now. Goodbye.";
-/** Said when a turn fails. Nothing tells a person to call the customer, so it doesn't say that one will. */
-const failureLine = (callBackNumber: string): string => `Sorry, I cannot finish that right now. Please call us at ${spokenNumber(callBackNumber)}. Goodbye.`;
+/** Said when a turn fails. Nothing tells a person to call the customer, so it doesn't say that one will. The turn may have failed after a change was saved, so it doesn't say where the visit stands. */
+const failureLine = (callBackNumber: string): string => `Sorry, I cannot finish that right now. Please call us at ${spokenNumber(callBackNumber)} to check your visit. Goodbye.`;
 const TIME_LIMIT_LINE = "This call has reached its time limit. Goodbye.";
 
 /** What the Worker sends when Twilio asks for the answered call's TwiML. */

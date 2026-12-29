@@ -231,7 +231,7 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     try {
       const failed = await relay.say("No, could we move it to another day?");
       expect(failed.ended, failed.reply).toBe(true);
-      expect(failed.reply).toBe("Sorry, I cannot finish that right now. Please call us at 5 5 5, 5 5 5, 0 1 0 8. Goodbye.");
+      expect(failed.reply).toBe("Sorry, I cannot finish that right now. Please call us at 5 5 5, 5 5 5, 0 1 0 8 to check your visit. Goodbye.");
     } finally {
       failingFunction = null;
     }

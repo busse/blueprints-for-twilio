@@ -230,8 +230,8 @@ describe("the rescheduling turn's readers", () => {
     const two = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 2)), ruleBasedIntentModel);
     expect(two.reply).toBe("Rick Bell has two open times. The first option is Monday, December 14 at 9:00am. The second option is Monday, December 14 at 1:00pm. Which one works for you?");
     const one = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 1)), ruleBasedIntentModel);
-    expect(one.reply).toBe("Rick Bell has one open time: Monday, December 14 at 9:00am. To take it, say the first one.");
-    expect((await rescheduleTurn("The first one", one.state, toolsWith(offered), ruleBasedIntentModel)).ends).toBe("rebooked");
+    expect(one.reply).toBe("Rick Bell has one open time: Monday, December 14 at 9:00am. To take it, say Monday.");
+    expect((await rescheduleTurn("Monday", one.state, toolsWith(offered), ruleBasedIntentModel)).ends).toBe("rebooked");
   });
 
   it("asks the customer to call when there's no open time, and doesn't promise that a person will", async () => {

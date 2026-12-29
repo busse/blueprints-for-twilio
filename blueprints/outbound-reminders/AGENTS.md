@@ -13,6 +13,7 @@ This repo calls the customers of a fictional business, Ottersby Boiler Service, 
 Tell the developer these before you plan to use the blueprint in their project.
 
 - It only places calls and can't answer one. Five of its messages ask for a call: to a customer who wants to cancel, to one who finds no open time, when a turn fails, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
+- It can act on an answer that the customer didn't mean as a choice. After it reads the open times, "One second, please" books the second one. When it asks whether the visit still works, "That's not a good time" confirms it. Fix this before you call real customers ([issue 26](https://github.com/busse/blueprints-for-twilio/issues/26)).
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Project structure

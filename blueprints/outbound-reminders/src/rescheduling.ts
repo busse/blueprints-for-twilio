@@ -133,7 +133,7 @@ const ordinals = ["first", "second", "third"];
 /** The open times as a list to hear. "The first option" can't be taken for a day of the month, the way "the first" can. */
 const offer = (visit: Visit, times: readonly string[]): string => {
   const [only] = times;
-  if (only !== undefined && times.length === 1) return `${visit.engineerName} has one open time: ${formatWhen(only, visit.timeZone)}. To take it, say the first one.`;
+  if (only !== undefined && times.length === 1) return `${visit.engineerName} has one open time: ${formatWhen(only, visit.timeZone)}. To take it, say ${WEEKDAY_NAMES[localDateTime(new Date(only), visit.timeZone).isoWeekday - 1]}.`;
   const options = times.map((time, index) => `The ${ordinals[index]} option is ${formatWhen(time, visit.timeZone)}.`).join(" ");
   return `${visit.engineerName} has ${times.length === 2 ? "two" : "three"} open times. ${options} Which one works for you?`;
 };
