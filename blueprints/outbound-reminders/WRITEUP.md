@@ -36,7 +36,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 [docs/architecture.md](docs/architecture.md) draws the call and marks where each rule is enforced.
 
-## The pattern in 346 lines
+## The pattern in 473 lines
 
 Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
 
@@ -44,13 +44,14 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 167–231 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
+| 3 | `src/call-session.ts` | 157–243 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling, with how much of the last line was heard |
 | 4 | `src/opt-out.ts` | 30–48 | The spoken phrases that opt a number out with no model |
 | 5 | `src/identity-check.ts` | 133–193 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
-| 7 | `src/rescheduling.ts` | 320–378 | `answerToOffer` and `rescheduleTurn`, one turn after the visit question: a choice read in code, a time read back when the answer is unsure, and tools bound to that visit |
+| 7 | `src/heard.ts` | 30–64 | `whatWasHeard` and `hasHeard`, which work out how much of a line the customer had heard when they answered |
+| 8 | `src/rescheduling.ts` | 361–489 | `meantTime`, `answerToOffer`, and `rescheduleTurn`, one turn after the visit question: a choice read in code and booked only if they heard that time, a time read back when the answer is unsure, and tools bound to that visit |
 
-That's 346 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+That's 473 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
 ## Design decisions
 
@@ -100,6 +101,14 @@ The blueprint has no inbound text route and no real text sender, since no text r
 
 After the visit question, the model's only job is to say whether the customer wants to confirm, move, or end the call. Code reads a choice among offered times ("the second one", "Tuesday", "1pm") with no model, as Visitline does. An answer that may be a choice, such as "the first", which can also be a day of the month, is read back, and only a yes to it books the time. Confirming works the same way. When the model hears a yes and the words hold more than one, as in "Yes, how much is it?", the call asks before it confirms. The tools are bound to the visit the database tied to this call before any model runs. `appointment_reschedule` refuses any time that isn't one of `open_times`, so a weekend, a night, or another customer's slot can't be booked.
 
+People also talk over a list, so a plain choice isn't enough. The customer must have heard that time. When they cut a line off, Twilio Conversation Relay reports the words spoken until then, and `src/heard.ts` finds them in the line. A customer who hears "The second option is Wednesday, December 30 at 1:00pm" and says "that one" gets it at once. One who says "the second one" before any time was read out hears that time read back, and a yes books it.
+
+A number belongs to the list it was heard in. When a time has been taken, the new list numbers the times differently, and a customer who cuts in on the apology means the old list. The call reads that time back, or offers the new list again if their time is the one that's gone. A day and hour mean the same time in either list. After three answers in a row that came before the time was heard, the call gives the number to call and ends, with the visit unchanged.
+
+Twilio doesn't say that the report arrives before the customer's words, so the call waits a quarter of a second for one when the line may still have been playing. If none comes, it judges by the time from when the line was sent to about when the customer began to talk, at a slow speaking rate. The tradeoff is that a customer sometimes hears a time read back that they had already heard. If the report is lost and the voice is slower than that rate, a time can still count as heard too early.
+
+After "Done", the call sends the goodbye and ends, and it doesn't act on anything said over it. The alternative was to stay on the line for a correction. We didn't choose it because the visit has already moved, and Twilio is told to end the call as soon as the last line is sent. The tradeoff is that a customer who changes their mind at that moment has to call back.
+
 A request to cancel wins over a yes, so "Yes, please cancel it" never confirms. The blueprint has no way to cancel a visit, so the call says that, reads out the number in `CALL_BACK_NUMBER`, and leaves the visit as it is.
 
 The alternative was a model with booking tools that take a time as an argument. We didn't choose it for a reminder call, because the call has one visit and a short list of open times, and a model adds nothing a closed list can't do. The tradeoff is a narrow conversation: the assistant can't answer "do you also clean radiators". The blueprint ships a rule-based model, and a real one goes behind the same `IntentModel` type.
@@ -126,7 +135,7 @@ The alternative was unit tests of the call object with a fake database. We didn'
 
 The pattern was shown on Cloudflare Workers and Supabase, through this blueprint's own tests. It hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints.
 
-Automated tests cover the claim against a real local Postgres and a fake Twilio. Taking out the row lock fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 7. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
+Automated tests cover the claim against a real local Postgres and a fake Twilio. Taking out the row lock fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 13. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
 
 | What | Status |
 |---|---|

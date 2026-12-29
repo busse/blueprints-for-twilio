@@ -26,6 +26,8 @@ const bundleDirectory = join(blueprintRoot, ".wrangler/call-test");
 const escapedRequests: string[] = [];
 /** A database function that answers with an error while a test sets it. */
 let failingFunction: string | null = null;
+/** A database function that takes half a second while a test sets it. */
+let slowFunction: string | null = null;
 let miniflare: Miniflare;
 let stack: LocalStack;
 
@@ -77,9 +79,14 @@ const openRelay = async (call: PlacedCall, twiml: string) => {
     throw new Error("no matching Conversation Relay message in time");
   };
   /** Says something as the customer and returns the whole reply, and whether the call is ending. */
-  const say = async (prompt: string): Promise<{ reply: string; ended: boolean }> => {
+  const say = async (prompt: string, late?: { heard: string; afterMs: number }): Promise<{ reply: string; ended: boolean }> => {
     const from = received.length;
     socket.send(JSON.stringify({ type: "prompt", voicePrompt: prompt, lang: "en-US", last: true }));
+    // An interrupt that arrives after the words that caused it.
+    if (late) {
+      await pause(late.afterMs);
+      interrupt(late.heard);
+    }
     await waitFor((message) => message.type === "text" && message.last === true, from);
     // The end message, when there is one, follows the last line.
     await waitFor((message) => message.type === "end", from, 400).catch(() => undefined);
@@ -89,7 +96,14 @@ const openRelay = async (call: PlacedCall, twiml: string) => {
   };
   /** The customer starts talking over the line being spoken, as Conversation Relay reports it. */
   const interrupt = (heard: string) => socket.send(JSON.stringify({ type: "interrupt", utteranceUntilInterrupt: heard, durationUntilInterruptMs: 400 }));
-  return { say, interrupt, close: () => socket.close(1000, "done") };
+  /** Says something the call shouldn't answer, and returns whatever came back. */
+  const sayUnanswered = async (prompt: string): Promise<RelayMessage[]> => {
+    const from = received.length;
+    socket.send(JSON.stringify({ type: "prompt", voicePrompt: prompt, lang: "en-US", last: true }));
+    await pause(700);
+    return received.slice(from);
+  };
+  return { say, sayUnanswered, interrupt, close: () => socket.close(1000, "done") };
 };
 
 const attemptOf = async (reminderId: string) =>
@@ -117,6 +131,7 @@ beforeAll(async () => {
         const url = new URL(request.url);
         if (url.hostname === "127.0.0.1" && url.port === "54481") {
           if (failingFunction !== null && url.pathname.endsWith(`/rpc/${failingFunction}`)) return new MiniflareResponse("{}", { status: 500 });
+          if (slowFunction !== null && url.pathname.endsWith(`/rpc/${slowFunction}`)) await pause(500);
           const headers = new Headers(request.headers);
           for (const name of ["content-length", "host", "cf-worker"]) headers.delete(name);
           const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();
@@ -208,6 +223,7 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     expect((await relay.say("No.")).reply).toBe(`All right. ${offered.reply}`);
     expect((await records()).modelCalls).toBe(before + 1);
 
+    relay.interrupt(offered.reply);
     const rebooked = await relay.say("The second one.");
     expect(rebooked.ended).toBe(true);
     expect(rebooked.reply).toMatch(/^Done\. Your annual boiler service is now on .+ with Rick Dawson\. Thank you, goodbye\.$/);
@@ -302,6 +318,88 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     const spoofed = signedForm(ORIGIN, answerPath(call.reminderId), { ...fields, From: "+15555550199" });
     expect(await (await miniflare.dispatchFetch(spoofed.url, spoofed.init)).text()).toContain("cannot continue");
     expect(await attemptOf(call.reminderId)).toMatchObject({ outcome: null });
+  });
+
+  describe("a customer who talks over the open times", () => {
+    const BECKY_VISIT = "appointments?select=starts_at&id=eq.b0000000-0000-4000-8000-000000000174";
+    const visitStartsAt = async () => (await table(stack).select(BECKY_VISIT))[0]?.["starts_at"];
+    const optionsIn = (list: string): string[] => [...list.matchAll(/The \w+ option is (.+?)\. /g)].map((match) => match[1] ?? "");
+    /** Plays a new call up to the list of open times. */
+    const hearList = async () => {
+      const call = (await placeReminderCalls()).get(CUSTOMERS.becky.phone)!;
+      const relay = await openRelay(call, (await answer(call)).twiml);
+      const question = await relay.say("Yes, this is Becky.");
+      relay.interrupt(question.reply);
+      const list = (await relay.say("No, could we move it to another day?")).reply;
+      expect(optionsIn(list)).toHaveLength(3);
+      return { relay, list, options: optionsIn(list) as [string, string, string], startedAt: await visitStartsAt() };
+    };
+
+    it("reads back a time they haven't heard, and books it after a yes", async () => {
+      const { relay, options, startedAt } = await hearList();
+      relay.interrupt("Rick Dawson has three");
+      const readBack = await relay.say("The second one.");
+      expect(readBack).toEqual({ reply: `That's ${options[1]}. Should I book it?`, ended: false });
+      expect(await visitStartsAt()).toBe(startedAt);
+      relay.interrupt(readBack.reply);
+      expect((await relay.say("Yes.")).reply).toContain(`is now on ${options[1]} with`);
+      expect(await visitStartsAt()).not.toBe(startedAt);
+      relay.close();
+    });
+
+    it("takes a number from the list they heard when their time was just taken", async () => {
+      const { relay, list, options, startedAt } = await hearList();
+      // Tara's visit moves to the first time offered, with the same engineer.
+      const [first] = await table(stack).rpc("open_times", { p_appointment_id: "b0000000-0000-4000-8000-000000000174", p_limit: 1 });
+      const startsAt = String(first?.["starts_at"]);
+      await table(stack).update("appointments?id=eq.b0000000-0000-4000-8000-000000000177", { starts_at: startsAt, ends_at: new Date(Date.parse(startsAt) + 60 * 60_000).toISOString() });
+      relay.interrupt(list);
+      const taken = await relay.say("The first one.");
+      expect(taken.reply).toMatch(/^Sorry, that time was just taken\. Rick Dawson has three open times\./);
+      expect(optionsIn(taken.reply).slice(0, 2)).toEqual(options.slice(1));
+      relay.interrupt("Sorry, that time was just");
+      expect(await relay.say("The second one.")).toEqual({ reply: `That's ${options[1]}. Should I book it?`, ended: false });
+      expect(await visitStartsAt()).toBe(startedAt);
+      relay.close();
+    });
+
+    it("ignores a late report about the line before", async () => {
+      const call = (await placeReminderCalls()).get(CUSTOMERS.becky.phone)!;
+      const relay = await openRelay(call, (await answer(call)).twiml);
+      await relay.say("Yes, this is Becky.");
+      relay.interrupt("Hello, this is Ottersby Boiler Service's automated assistant, calling for Becky Turner about a visit. Is this");
+      expect((await relay.say("No, could we move it to another day?")).reply).toMatch(/^Rick Dawson has three open times\./);
+      relay.close();
+    });
+
+    it("waits for a report that comes after their answer, and books the time it says they heard", async () => {
+      const { relay, list, options } = await hearList();
+      const heard = list.slice(0, list.indexOf(options[1]) + options[1].length);
+      const booked = await relay.say("That one.", { heard, afterMs: 60 });
+      expect(booked.ended).toBe(true);
+      expect(booked.reply).toMatch(/^Done\. /);
+      expect(booked.reply).toContain(options[1]);
+      relay.close();
+    });
+
+    it("says what it booked when a report arrives during the booking, and does nothing more after the goodbye", async () => {
+      const { relay, list, options } = await hearList();
+      relay.interrupt(list);
+      slowFunction = "appointment_reschedule";
+      try {
+        const booked = await relay.say("The second one.", { heard: list, afterMs: 200 });
+        expect(booked.ended).toBe(true);
+        expect(booked.reply).toMatch(/^Done\. .+ Thank you, goodbye\.$/);
+        expect(booked.reply).toContain(options[1]);
+      } finally {
+        slowFunction = null;
+      }
+      const bookedAt = await visitStartsAt();
+      relay.interrupt("Done. Your annual");
+      expect(await relay.sayUnanswered("No, wait, the third one.")).toEqual([]);
+      expect(await visitStartsAt()).toBe(bookedAt);
+      relay.close();
+    });
   });
 
   it("sent nothing off the machine, and every Twilio request went to a host the fake answered", async () => {

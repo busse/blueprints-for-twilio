@@ -2,6 +2,22 @@
 
 This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
 
+## 0.4.0, December 29, 2026
+
+**What to do:** if you copied the code, take `src/heard.ts` too and pass `rescheduleTurn` its new last argument. Otherwise, nothing.
+
+- The call books a time at once only if the customer had heard it. "The second one", said over the start of the list, used to book a time they never heard. The call now reads that time back and asks.
+- When a time has been taken, a number said over the apology means the list the customer heard. It used to pick from the new list. If their time is the one that's gone, the call offers the new list again.
+- "That one", said as a time is read out, books that time.
+- The call waits a quarter of a second when Twilio's report of the words heard may arrive after the answer. A late report also used to silence the reply, even after a booking.
+- After three answers in a row that came before the time was heard, the call gives your number and ends, with the visit unchanged.
+- `make conversation SCENARIO=confirm` confirms the visit again. The script now answers after each line was heard.
+
+If you copied the code, these also changed:
+
+- `rescheduleTurn` needs a fifth argument, how much of the last reply was heard. For text messages, pass `heardInFull(reply)` from `src/heard.ts`.
+- `ConversationState` has three new optional fields: `heardTimes`, `earlier`, and `cutShort`.
+
 ## 0.3.0, December 29, 2026
 
 **What to do:** nothing in your own project. If you use this folder's `make` commands, run `make setup` again, because `pg` is a new development dependency.

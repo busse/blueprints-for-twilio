@@ -16,10 +16,17 @@
 // is confirmed the same way: an answer that isn't plainly a yes gets a
 // question, even when the model reads it as one.
 //
+// It also has to be a time the customer had heard when they chose it, since
+// people talk over a list. A number counts only in the list it was heard
+// in: after a time is taken, "the second one" is another time on the new
+// list. When it isn't certain which time they mean, the call reads one back
+// or offers the list again.
+//
 // The blueprint ships a rule-based model and no model key. A real model
 // goes behind the same IntentModel type.
 
 import { spokenNumber } from "./call-back";
+import { hasHeard, lettersOf, lettersUpTo, type HeardLine } from "./heard";
 import { formatWhen, localDateTime, WEEKDAY_NAMES } from "./local-time";
 
 export type Intent = "confirm" | "move" | "cancel" | "done" | "unclear";
@@ -51,6 +58,12 @@ export type ConversationState = {
   isChecking?: boolean;
   /** How many answers in a row weren't understood. */
   misses?: number;
+  /** The times on offer that the customer has heard, each with its number in this list. */
+  heardTimes?: readonly string[];
+  /** The last list before this one that the customer heard any of. Their number may be from it. */
+  earlier?: { times: readonly string[]; heardTimes: readonly string[] } | null;
+  /** How many answers in a row came before the time they're about was heard. */
+  cutShort?: number;
 };
 
 /** How the call ends after this reply, or null when it goes on. */
@@ -147,7 +160,8 @@ const answerWords = (message: string): string[] =>
     .split(/\s+/)
     .filter(Boolean);
 
-type Choice = { startsAt: string; isPlain: boolean };
+/** The offered times an answer fits. A choice fits one. */
+type Reading = { matching: readonly string[]; isPlain: boolean };
 
 /**
  * Finds the offered time an answer names, in code: by position, weekday,
@@ -155,7 +169,7 @@ type Choice = { startsAt: string; isPlain: boolean };
  * may be one, so the call reads the time back before it books. Null when
  * the answer names no offered time, asks about one, or turns one down.
  */
-const readChoice = (message: string, offered: readonly string[], timeZone: string): Choice | "ambiguous" | null => {
+const readChoice = (message: string, offered: readonly string[], timeZone: string): Reading | null => {
   const words = answerWords(message);
   if (offered.length === 0 || words.length === 0 || words.length > 12) return null;
   const text = words.join(" ");
@@ -201,27 +215,20 @@ const readChoice = (message: string, offered: readonly string[], timeZone: strin
       return true;
     });
   });
-  const [startsAt] = matching;
-  if (!names || startsAt === undefined) return null;
-  return matching.length > 1 ? "ambiguous" : { startsAt, isPlain };
+  return names && matching.length > 0 ? { matching, isPlain } : null;
 };
 
-/** The offered time an answer plainly chooses, which the call books at once. */
+/** The offered time an answer plainly chooses, which the call books at once if the customer heard it. */
 export const resolveChoice = (message: string, offered: readonly string[], timeZone: string): string | "ambiguous" | null => {
-  const choice = readChoice(message, offered, timeZone);
-  return choice === null || choice === "ambiguous" ? choice : choice.isPlain ? choice.startsAt : null;
+  const reading = readChoice(message, offered, timeZone);
+  if (reading === null) return null;
+  return reading.matching.length > 1 ? "ambiguous" : reading.isPlain ? (reading.matching[0] ?? null) : null;
 };
 
 /** The offered time an answer may mean, which the call reads back before it books. */
 export const possibleChoice = (message: string, offered: readonly string[], timeZone: string): string | null => {
-  const choice = readChoice(message, offered, timeZone);
-  return choice === null || choice === "ambiguous" || choice.isPlain ? null : choice.startsAt;
-};
-
-/** The one offered time an answer names, however sure it is. */
-const timeNamed = (message: string, offered: readonly string[], timeZone: string): string | null => {
-  const choice = readChoice(message, offered, timeZone);
-  return choice === null || choice === "ambiguous" ? null : choice.startsAt;
+  const reading = readChoice(message, offered, timeZone);
+  return reading === null || reading.matching.length > 1 || reading.isPlain ? null : (reading.matching[0] ?? null);
 };
 
 const YES_WORDS = new Set(["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "correct", "right", "works", "good", "great", "fine", "perfect", "take", "book", "yessir", "absolutely", "definitely", "certainly", "alright"]);
@@ -236,6 +243,15 @@ const ASKS_BACK = /\b(?:is (?:that|it|this)|do (?:i|you)|would (?:i|you|that|it)
 export const isPlainYes = (message: string): boolean => {
   const words = answerWords(answerWords(message).join(" ").replace(YES_PHRASES, "yes"));
   return words.length <= 10 && !ASKS_BACK.test(words.join(" ")) && !message.trimEnd().endsWith("?") && words.some((word) => YES_WORDS.has(word)) && words.every((word) => YES_WORDS.has(word) || YES_FILLER.has(word));
+};
+
+const POINTS = /^(?:that|this)$|\b(?:that|this) (?:one|time|option)\b|\b(?:take|do|book) (?:that|this|it)\b/;
+/** "That one", said as the time is read out. It names no time, so it needs the place where the line stopped. */
+const pointsAtATime = (message: string): boolean => {
+  const words = answerWords(message);
+  const text = words.join(" ");
+  const isOnlyThat = words.every((word) => word === "this" || CHOICE_FILLER.test(word) || YES_WORDS.has(word) || YES_FILLER.has(word));
+  return POINTS.test(text) && isOnlyThat && !asksAboutATime(text, message);
 };
 
 const PLAIN_NO = /^(?:um |uh |oh )?(?:(?:no|nope|nah)(?: (?:thanks|thank you|sorry|it isn't|it's not|it doesn't|that's wrong|that's not right))?|it doesn't|that doesn't|that's wrong|wrong)$/;
@@ -261,21 +277,40 @@ const WANTS_REPEAT = /\b(?:repeat|say (?:that|it|them|those) again|one more time
 /** How many answers in a row the call can't read before it stops asking. */
 const MAX_MISSES = 3;
 
+/** How many times in a row a line is said again, or a time read back, because the customer answered before they heard it. */
+export const MAX_CUT_SHORT = 2;
+
 const ordinals = ["first", "second", "third"];
 
 /** Asked in every line that a plain yes answers with a booking. */
 const BOOK_IT = "Should I book it?";
 
-/** The open times as a list to hear. "The first option" can't be taken for a day of the month, the way "the first" can. */
+/** One time as the list says it. "The first option" can't be taken for a day of the month, the way "the first" can. */
+const optionIn = ({ timeZone }: Visit, times: readonly string[], index: number): string => {
+  const when = formatWhen(times[index] ?? "", timeZone);
+  return times.length === 1 ? `one open time: ${when}` : `The ${ordinals[index]} option is ${when}`;
+};
+
+/** The open times as a list to hear. */
 const offer = (visit: Visit, times: readonly string[]): string => {
-  const [only] = times;
-  if (only !== undefined && times.length === 1) return `${visit.engineerName} has one open time: ${formatWhen(only, visit.timeZone)}. ${BOOK_IT}`;
-  const options = times.map((time, index) => `The ${ordinals[index]} option is ${formatWhen(time, visit.timeZone)}.`).join(" ");
+  if (times.length === 1) return `${visit.engineerName} has ${optionIn(visit, times, 0)}. ${BOOK_IT}`;
+  const options = times.map((_, index) => `${optionIn(visit, times, index)}.`).join(" ");
   return `${visit.engineerName} has ${times.length === 2 ? "two" : "three"} open times. ${options} Which one works for you?`;
 };
 
-/** Waits for a choice among these times. With one time, a plain yes books it. */
-const offering = (state: ConversationState, times: readonly string[]): ConversationState => ({ ...state, offered: times, asked: times.length === 1 ? (times[0] ?? null) : null, paused: null, isChecking: false });
+/** Waits for a choice among these times. With one time, a plain yes books it. A new list has been heard by nobody yet, and the last one heard is kept. */
+const offering = (state: ConversationState, times: readonly string[]): ConversationState => {
+  const waiting = { ...state, offered: times, asked: times.length === 1 ? (times[0] ?? null) : null, paused: null, isChecking: false };
+  if (times.join() === state.offered.join()) return waiting;
+  const heardTimes = state.heardTimes ?? [];
+  return { ...waiting, heardTimes: [], earlier: heardTimes.length > 0 ? { times: state.offered, heardTimes } : (state.earlier ?? null) };
+};
+
+/** Adds the times heard in the last line, when it was the list. */
+const noteHeard = (state: ConversationState, heard: HeardLine): ConversationState => ({
+  ...state,
+  heardTimes: state.offered.filter((time, index) => state.heardTimes?.includes(time) || hasHeard(heard, optionIn(state.visit, state.offered, index))),
+});
 
 /** Reads a time back. Only a plain yes books it. */
 const readBack = (startsAt: string, state: ConversationState): TurnResult => ({
@@ -317,38 +352,114 @@ const askAgain = (state: ConversationState, question: string): TurnResult => {
   return { reply: `Sorry, I didn't catch that. ${wayOut}${question}`, state: { ...state, misses, isChecking: false }, ends: null };
 };
 
+/** Answers a customer who spoke before they heard the time, and gives up when it keeps happening. */
+const heardTooLittle = (turn: TurnResult): TurnResult => {
+  const cutShort = turn.state.cutShort ?? 0;
+  return cutShort >= MAX_CUT_SHORT ? giveUp(turn.state) : { ...turn, state: { ...turn.state, cutShort: cutShort + 1 } };
+};
+
+/** The time an answer means, and whether it's certain: the customer had heard it, under the number they used. */
+type Meant = { startsAt: string; isPlain: boolean; isHeard: boolean };
+
+/**
+ * Reads a choice against what the customer heard. A time heard in the list
+ * on offer is certain. If they've heard none of that list, their number is
+ * from the last one they did hear. "gone" is a time from that list that isn't
+ * open anymore.
+ */
+const meantTime = (message: string, state: ConversationState, heard: HeardLine): Meant | "ambiguous" | "gone" | null => {
+  const { visit, offered, heardTimes = [], earlier } = state;
+  const now = readChoice(message, offered, visit.timeZone);
+  const isPlain = now?.isPlain ?? false;
+  const heardNow = now?.matching.filter((time) => heardTimes.includes(time)) ?? [];
+  if (now && heardNow.length === 1) return { startsAt: heardNow[0] ?? "", isPlain: isPlain && now.matching.length === 1, isHeard: true };
+  const inEarlier = earlier ? readChoice(message, earlier.times, visit.timeZone) : null;
+  const before = inEarlier?.matching.length === 1 && earlier?.heardTimes.includes(inEarlier.matching[0] ?? "") ? inEarlier.matching[0] : undefined;
+  const only = now?.matching.length === 1 ? now.matching[0] : undefined;
+  if (before !== undefined && before === only) return { startsAt: before, isPlain, isHeard: true };
+  if (before !== undefined && (heardTimes.length === 0 || now === null)) {
+    if (!offered.includes(before)) return "gone";
+    // The call has just read this time back, and they chose it again.
+    const isAgreed = before === state.asked && hasHeard(heard, formatWhen(before, visit.timeZone));
+    return { startsAt: before, isPlain: inEarlier?.isPlain ?? false, isHeard: isAgreed };
+  }
+  if (now === null) return null;
+  if (only === undefined) return "ambiguous";
+  return { startsAt: only, isPlain, isHeard: only === state.asked && hasHeard(heard, formatWhen(only, visit.timeZone)) };
+};
+
+/** What the list says before it names the next day. Anything heard past that may be about the next time. */
+const NEXT_OPTION = lettersOf("The second option is");
+
+/** The time being read out when an interrupt stopped the list, and whether "that one" can only mean it. */
+const timeAtTheCut = ({ visit, offered }: ConversationState, heard: HeardLine): Meant | null => {
+  if (!heard.isReported || offered.length < 2) return null;
+  const dayOf = (option: number): string => optionIn(visit, offered, option).replace(/,.*/, "");
+  const index = offered.filter((_, option) => hasHeard(heard, dayOf(option))).length - 1;
+  const startsAt = offered[index];
+  if (startsAt === undefined) return null;
+  const option = optionIn(visit, offered, index);
+  const end = lettersUpTo(heard.line, option) ?? 0;
+  return { startsAt, isPlain: heard.letters - end <= NEXT_OPTION.length, isHeard: hasHeard(heard, option) };
+};
+
 /** An answer after open times were offered, read in code. Null leaves it to the model. */
-const answerToOffer = async (message: string, state: ConversationState, tools: VisitTools): Promise<TurnResult | null> => {
+const answerToOffer = async (message: string, state: ConversationState, tools: VisitTools, heard: HeardLine): Promise<TurnResult | null> => {
   const { visit, offered, asked } = state;
   if (offered.length === 0) return null;
-  const heard = { ...state, misses: 0 };
-  if (asked && isPlainYes(message)) return book(asked, heard, tools);
-  const choice = resolveChoice(message, offered, visit.timeZone);
-  if (choice === "ambiguous") return askAgain(offering(state, offered), `Which one did you mean? Please say ${offered.length === 2 ? "the first one or the second one" : "the first one, the second one, or the third one"}.`);
-  if (choice !== null) {
-    // "Tuesday is fine" may mean the Tuesday the visit is already on.
-    const isVisitDay = localDateTime(new Date(choice), visit.timeZone).isoWeekday === localDateTime(new Date(visit.startsAt), visit.timeZone).isoWeekday;
-    const namesDay = WEEKDAY_NAMES.some((name) => answerWords(message).join(" ").includes(name.toLowerCase()));
-    return isVisitDay && namesDay && choice !== asked ? readBack(choice, heard) : book(choice, heard, tools);
+  const understood = { ...state, misses: 0 };
+  const hasHeardAll = state.heardTimes?.length === offered.length;
+  const isYes = isPlainYes(message);
+  const points = pointsAtATime(message);
+  if (asked && (isYes || points)) {
+    return hasHeard(heard, formatWhen(asked, visit.timeZone)) ? book(asked, understood, tools) : heardTooLittle({ reply: heard.line, state: understood, ends: null });
+  }
+  if ((isYes || points) && !state.paused) {
+    const cut = timeAtTheCut(state, heard);
+    if (cut && !cut.isHeard) return heardTooLittle(readBack(cut.startsAt, understood));
+    if (cut) return points && cut.isPlain ? book(cut.startsAt, understood, tools) : readBack(cut.startsAt, understood);
+    if (!hasHeardAll) return heardTooLittle({ reply: offer(visit, offered), state: offering(understood, offered), ends: null });
   }
   const corrected = message.replace(NO_THEN, "");
-  const possible = possibleChoice(message, offered, visit.timeZone) ?? (corrected === message ? null : timeNamed(corrected, offered, visit.timeZone));
-  if (possible !== null) return readBack(possible, heard);
-  if (state.paused && isPlainYes(message)) return readBack(state.paused, heard);
+  const meant = meantTime(message, state, heard);
+  if (meant === "ambiguous") {
+    const names = offered.length === 2 ? "the first one or the second one" : "the first one, the second one, or the third one";
+    return askAgain(offering(state, offered), hasHeardAll ? `Which one did you mean? Please say ${names}.` : offer(visit, offered));
+  }
+  const correction = meant === null && corrected !== message ? meantTime(corrected, state, heard) : null;
+  if (meant === "gone" || correction === "gone") return heardTooLittle({ reply: `Sorry, that time isn't open anymore. ${offer(visit, offered)}`, state: offering(understood, offered), ends: null });
+  if (meant !== null) {
+    const { startsAt, isPlain, isHeard } = meant;
+    if (!isHeard) return heardTooLittle(readBack(startsAt, understood));
+    // "Tuesday is fine" may mean the Tuesday the visit is already on.
+    const isVisitDay = localDateTime(new Date(startsAt), visit.timeZone).isoWeekday === localDateTime(new Date(visit.startsAt), visit.timeZone).isoWeekday;
+    const namesDay = WEEKDAY_NAMES.some((name) => answerWords(message).join(" ").includes(name.toLowerCase()));
+    return !isPlain || (isVisitDay && namesDay && startsAt !== asked) ? readBack(startsAt, understood) : book(startsAt, understood, tools);
+  }
+  // "No, the second one" about the second one means another list, so they hear the times again.
+  if (correction !== null && correction !== "ambiguous" && correction.startsAt !== asked) return correction.isHeard ? readBack(correction.startsAt, understood) : heardTooLittle(readBack(correction.startsAt, understood));
+  if (state.paused && isPlainYes(message)) return readBack(state.paused, understood);
   const text = answerWords(message).join(" ");
   if (/\bcancel/.test(text)) return null;
   if (KEEPS_VISIT.test(text)) return { reply: "Thank you. Your visit stays as it is. Goodbye.", state, ends: "caller_done" };
   // "Hold on, no" is a no.
   const isNo = PLAIN_NO.test(text.replace(PAUSE, " ").trim()) || (Boolean(asked) && REFUSES.test(text));
-  if (isNo && asked && offered.length > 1) return { reply: `All right. ${offer(visit, offered)}`, state: offering(heard, offered), ends: null };
+  if (isNo && asked && offered.length > 1) return { reply: `All right. ${offer(visit, offered)}`, state: offering(understood, offered), ends: null };
   if (isNo || NONE_OF_THEM.test(text)) return { reply: `All right. ${staysAsBooked(state, "To find another time")}`, state, ends: "caller_done" };
   return null;
 };
 
-/** One turn after the visit question. */
-export const rescheduleTurn = async (message: string, state: ConversationState, tools: VisitTools, model: IntentModel): Promise<TurnResult> => {
+/** One turn after the visit question. `heard` is how much of the last reply the customer had heard when they answered. */
+export const rescheduleTurn = async (message: string, before: ConversationState, tools: VisitTools, model: IntentModel, heard: HeardLine): Promise<TurnResult> => {
+  const turn = await takeTurn(message, noteHeard(before, heard), tools, model, heard);
+  // An answer to something they heard starts the count again.
+  const cutShort = turn.state.cutShort ?? 0;
+  return { ...turn, state: { ...turn.state, cutShort: cutShort > (before.cutShort ?? 0) ? cutShort : 0 } };
+};
+
+const takeTurn = async (message: string, state: ConversationState, tools: VisitTools, model: IntentModel, heard: HeardLine): Promise<TurnResult> => {
   const { visit, offered } = state;
-  const answered = await answerToOffer(message, state, tools);
+  const answered = await answerToOffer(message, state, tools, heard);
   if (answered) return answered;
   const text = answerWords(message).join(" ");
   const confirmVisit = async (): Promise<TurnResult> => {

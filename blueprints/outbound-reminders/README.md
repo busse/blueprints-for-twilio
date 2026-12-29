@@ -8,7 +8,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/outbound-reminders` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-outbound-reminders` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
-This is version 0.3.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+This is version 0.4.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
 
 Ottersby Boiler Service is a fictional business. All data in this repo is synthetic.
 
@@ -16,6 +16,7 @@ Ottersby Boiler Service is a fictional business. All data in this repo is synthe
 
 - It only places calls and can't answer one. Eight of its messages ask for a call: to a customer who wants to cancel, to one who asks for a person, to one who turns down every time, to one who finds no open time, after three answers it can't read, when a turn fails, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - Rules in code decide which spoken answers are clear enough to act on. They were tried with made-up answers, in English, and not yet with a real caller. Listen to your first calls.
+- A time is booked only when the customer had heard it. When they talk over the list, the call goes by the words Twilio reports they heard. If no report comes, it judges by the time that passed, so with a slow voice it can count a time as heard too early. After "Done", nothing the customer says changes the booking, and if they talk over that line they may not hear which time it was.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Architecture
@@ -32,7 +33,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 [docs/architecture.md](docs/architecture.md) has the call's sequence, the components, and where each rule is enforced.
 
-## The pattern in 346 lines
+## The pattern in 473 lines
 
 Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
 
@@ -40,13 +41,14 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 167–231 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling |
+| 3 | `src/call-session.ts` | 157–243 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling, with how much of the last line was heard |
 | 4 | `src/opt-out.ts` | 30–48 | The spoken phrases that opt a number out with no model |
 | 5 | `src/identity-check.ts` | 133–193 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
-| 7 | `src/rescheduling.ts` | 320–378 | `answerToOffer` and `rescheduleTurn`, one turn after the visit question: a choice read in code, a time read back when the answer is unsure, and tools bound to that visit |
+| 7 | `src/heard.ts` | 30–64 | `whatWasHeard` and `hasHeard`, which work out how much of a line the customer had heard when they answered |
+| 8 | `src/rescheduling.ts` | 361–489 | `meantTime`, `answerToOffer`, and `rescheduleTurn`, one turn after the visit question: a choice read in code and booked only if they heard that time, a time read back when the answer is unsure, and tools bound to that visit |
 
-That's 346 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+That's 473 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
 ## Security and production readiness
 
@@ -166,10 +168,10 @@ The business's number is +1 555-0107.
 The claim is proven against this blueprint's own local Supabase stack:
 
 - `test/claim.test.ts` runs the real reminders job with ports that record every call and text. Only customers who agreed to calls are called. An opt-out stops a reminder at once, and the release still refuses it if the row is put back to waiting. Every reminder waits inside quiet hours, and outside the fixed contact hours for every quiet-hours setting tried, in the night and in the evening. The business has no setting for the fixed hours. Six runs started together place each reminder once. Text reminders go only to customers who agreed to texts, and `handleTextOptOut`, called directly, opts a number out when a text is only STOP. The anon role can't call or read anything.
-- `test/call.test.ts` bundles the fake-backed Worker with a Wrangler dry run and runs it in Miniflare with the real Agent Connect SDK, against the same stack. It fires the cron, reads the calls the fake Twilio was asked to place, and plays Twilio's side of each one. The greeting names the customer and nothing else, an instruction to skip the check is asked again, and no model runs until she confirms. Then she moves the visit to the second open time. Someone else answering, "stop calling me", and a voicemail each end the call with no visit detail and no model, and each is recorded. A forged request, a moved reminder id, and a call the database didn't place are refused. Nothing leaves the machine.
-- `test/units.test.ts` checks 14 answers from someone who isn't the customer, the opt-out phrases, the Calls adapter and its off switch, and how a choice among open times is read.
+- `test/call.test.ts` bundles the fake-backed Worker with a Wrangler dry run and runs it in Miniflare with the real Agent Connect SDK, against the same stack. It fires the cron, reads the calls the fake Twilio was asked to place, and plays Twilio's side of each one. The greeting names the customer and nothing else, an instruction to skip the check is asked again, and no model runs until she confirms. Then she moves the visit to the second open time. In five more calls she talks over the assistant, once after a time was taken and once with Twilio's report arriving late, and only a time she heard is booked. Someone else answering, "stop calling me", and a voicemail each end the call with no visit detail and no model, and each is recorded. A forged request, a moved reminder id, and a call the database didn't place are refused. Nothing leaves the machine.
+- `test/units.test.ts` checks 14 answers from someone who isn't the customer, the opt-out phrases, the Calls adapter and its off switch, how a choice among open times is read, and what the call does with an answer said over the list.
 
-The parent repository's CI copies the blueprint to an empty directory, starts its Supabase stack with the Supabase CLI, and runs `make check`. Taking out the row lock in `reminders_release` fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 7.
+The parent repository's CI copies the blueprint to an empty directory, starts its Supabase stack with the Supabase CLI, and runs `make check`. Taking out the row lock in `reminders_release` fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 13.
 
 ## What has run against real Twilio
 
