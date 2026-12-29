@@ -111,7 +111,7 @@ export const ruleBasedIntentModel: IntentModel = async (original) => {
   const praise = message.replace(GREETING, " ");
   if (has(message, /\b(cancel\w*|call it off)\b/)) return "cancel";
   if (has(message, /\b(?:don't|do not|no need to|never) (?:move|change|reschedule)\b/)) return "unclear";
-  if (has(message, /\b(move|change|postpone|push (?:it|that) back|too (?:early|late)|busy|reschedul\w*|another|different|other (day|time)|can't|cannot|won't|doesn't work|does not work|no longer|not? good)\b/)) return "move";
+  if (has(message, /\b(move|change|postpone|push (?:it|that) back|too (?:early|late|soon)|busy|rearrang\w*|something else|reschedul\w*|another|different|other (day|time)|can't|cannot|won't|doesn't work|does not work|no longer|not? good)\b/)) return "move";
   if (has(praise, NOT_GOOD)) return "move";
   if (has(message, /\b(that's all|that is all|bye|goodbye|nothing else|no thanks)\b/)) return "done";
   if (has(message, /^\s*no\b/) && !mentionsCanceling) return "move";
@@ -300,7 +300,7 @@ const OPENING_YES = /^(?:(?:um|uh|oh|well|hi|hello|hey|good morning|good afterno
 const NO_OR_CONTRAST = /\b(?:no|nope|nah|not|never|cannot|but|however|except|wait|actually|unless|if)\b|n't\b/;
 /** A change, a delay, or a reason they may not be there. */
 const WANTS_CHANGE =
-  /\b(?:mov(?:e|ed|ing)|chang(?:e|ed|ing)|cancel\w*|call it off|reschedul\w*|switch\w*|postpone\w*|delay\w*|later|earlier|sooner|another|different|instead|push\w*|put (?:it |that )?off|hold|declin\w*|refus\w*|skip|forget|drop|busy|away|out of town|at work|working|unavailable|on vacation|conflict|problem|sick|hospital|wrong|hate|sold|fixed|already|stop|maybe|perhaps|probably|i guess|whatever|let me|forward|call you|(?:have|need|got) to (?:go|see|work|leave|think|check|ask)|(?:i'm|i'll be|we're|we'll be) (?:\w+ )?(?:out|gone))\b/;
+  /\b(?:mov(?:e|ed|ing)|chang(?:e|ed|ing)|cancel\w*|call it off|reschedul\w*|switch\w*|postpone\w*|rearrang\w*|something else|too soon|delay\w*|later|earlier|sooner|another|different|instead|push\w*|put (?:it |that )?off|hold|declin\w*|refus\w*|skip|forget|drop|busy|away|out of town|at work|working|unavailable|on vacation|conflict|problem|sick|hospital|wrong|hate|sold|fixed|already|stop|maybe|perhaps|probably|i guess|whatever|let me|forward|call you|(?:have|need|got) to (?:go|see|work|leave|think|check|ask)|(?:i'm|i'll be|we're|we'll be) (?:\w+ )?(?:out|gone))\b/;
 const ASKS_SOMETHING =
   /\b(?:what|what's|when|when's|where|where's|who|who's|why|how|how's|which)\b|(?:^|\b(?:and|so|also) )(?:can|could|would|will|do|does|did|is|are|am|should|may) (?:you|i|we|he|she|they|it|that|this|there|the|my|our|someone|anyone)\b/;
 /** "Confirm", "please confirm it", "Can you confirm my visit?". Not "confirm it with my wife first". */
@@ -310,7 +310,7 @@ const CONFIRM_REQUEST = new RegExp(
 /** Ways to agree to a visit that's booked, besides a yes. */
 const AGREES = new RegExp(`^(?:(?:${HESITATION}|${POLITE}|${YES}) )*(?:sounds ${FINE} to (?:me|us)|(?:that|it) (?:should|would|will) (?:be ${FINE}|work)|all good|works for us|see you (?:then|there)|we'll be (?:there|home|here)|i'll be home)(?: (?:for (?:me|us)|${POLITE}|${YES}|see you then))*$`);
 /** Words for a day or an hour, and those the call can't compare with the visit. */
-const NAMES_TIME = /\d|\b(?:\w+day|morning|afternoon|noon|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|second|third)\b/;
+const NAMES_TIME = /\d|\b(?:\w+day|morning|afternoon|noon|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|second|third)\b|\b(?:after|before|by|until|till|at|around|about|from|past) one\b(?! (?:of|more)\b)/;
 const UNREAD_TIME =
   /\b(?:mon|tues?|wed|thurs?|fri|sat|sun|weekends?|weeks?|months?|next|tonight|today|tomorrow|evenings?|nights?|midnight|january|february|march|april|june|july|august|september|october|november|december|\w+(?:teenth|tieth)|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|twenty)\b/;
 

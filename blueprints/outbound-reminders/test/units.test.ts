@@ -19,10 +19,11 @@ import {
 } from "../src/identity-check";
 import type { Database } from "../src/database";
 import { heardInFull, isReportAbout, mayHaveCutOff, whatWasHeard, type SaidLine } from "../src/heard";
+import { saysCustomerDied } from "../src/bereavement";
 import { isSpokenOptOut, isTextOptOut } from "../src/opt-out";
 import { callsWaitForCallBackNumber, createTwilioVoicePort, outboundCallForm, voicePortOf } from "../src/ports";
 import { runReminderJob, type ReleasedReminder } from "../src/reminder-job";
-import { rescheduleTurn, possibleChoice, resolveChoice, ruleBasedIntentModel } from "../src/rescheduling";
+import { agreesToVisit, rescheduleTurn, possibleChoice, resolveChoice, ruleBasedIntentModel } from "../src/rescheduling";
 import { outboundCallProblem, statusOutcome } from "../src/worker";
 
 const CONTEXT = { businessName: "Ottersby Boiler Service", customerName: "Becky Turner", callBackNumber: "+15555550108" };
@@ -74,7 +75,7 @@ describe("the identity check", () => {
   });
 
   it.each([
-    ["yes", ["Yes, but I'm busy right now", "This is Becky, I'm out at the moment", "this is becky i'm out at the moment", "Yes, I'm driving", "Speaking, but I can't talk right now", "Yeah it's Becky, I'm at work, call me later", "This is Becky, my husband is out", "Yes this is she, now's not a good time", "It's me, Becky, what do you want", "Sorry, yes", "Yes, but it's not a good time", "Yes, but can you call back later", "Yes, this is Becky. My husband usually deals with this"]],
+    ["yes", ["Yes, but I'm busy right now", "This is Becky, I'm out at the moment", "this is becky i'm out at the moment", "Yes, I'm driving", "Speaking, but I can't talk right now", "Yeah it's Becky, I'm at work, call me later", "Yes this is she, now's not a good time", "It's me, Becky, what do you want", "Sorry, yes", "Yes, but it's not a good time", "Yes, but can you call back later", "Yes, this is Becky. My husband usually deals with this"]],
     ["someone_else", ["No", "No, sorry", "Nope", "She's not here", "She's out", "No, she's at work", "Sorry, he's not available right now", "Becky's not here", "Becky isn't home", "I'm not Becky", "That's not me", "This isn't Becky", "There's no Becky here", "Nobody here by that name", "She doesn't live here anymore", "No, this is Tom", "No, this is her husband", "She just stepped out", "She can't come to the phone", "No, I'm not"]],
     ["wrong_number", ["Wrong number", "No, wrong number", "Sorry, you have the wrong number", "I think you've got the wrong number", "Yeah, you've got the wrong number", "You have the wrong number. What visit?", "Wrong number, who's this?", "It's a wrong number, sorry"]],
     ["unclear", ["I'm busy right now", "No, I'm busy", "No, this is Becky", "No thank you", "Not now, I'm driving", "Yes, my husband usually deals with this", "This is her husband", "Yes, this is her husband", "Yes, I'm Becky's assistant", "This is Becky Smith", "This is Becky's phone", "Yes, she's here", "This is Becky, wrong number", "Is this a wrong number?", "Wrong number?", "I'm at the wrong number of the house", "It's me, Becky. Not really, I'm the neighbor.", "Yes, tell me the visit"]],
@@ -82,7 +83,20 @@ describe("the identity check", () => {
     for (const answer of answers) expect(classifyIdentityAnswer(answer, CONTEXT.customerName), answer).toBe(expected);
   });
 
-  it.each(["Are you a real person?", "Is this a robot?", "Am I talking to a real person?", "Is this a recording?", "Are you human", "Are you an actual person"])("says it isn't a person after %j, and asks again", (text) => {
+  it.each([
+    "It's Becky, what's up?", "This is Becky, how can I help you?", "Hi, this is Becky Turner speaking", "This is Becky. Who's this?", "I'm Becky, and I'm driving", "Hello, it's Becky here", "Hi yes this is Becky I'm driving",
+    "Yes, this is Becky. My husband usually deals with this.", "Yes, this is Becky, I'll be home all day", "Yes this is Becky my phone is about to ring off",
+  ])("takes the customer's own name when nothing after it leaves a doubt: %s", (text) => expect(classifyIdentityAnswer(text, CONTEXT.customerName)).toBe("yes"));
+  it.each([
+    "I'm Becky, but not Becky Turner", "This is Becky, but not Turner", "This is Becky, a different Becky", "It's Becky you want, I'll take a message", "It's Becky you want? She's out", "I'm Turner, Bob Turner", "It's Turner, but Becky's at the shop",
+    "This is Turner", "Turner speaking", "This is Turner, her father", "This is Turner Plumbing", "I'm Tom Turner", "This is Becky Smith", "It's Becky, the babysitter", "This is Becky, my husband is out",
+    "Hi, this is Becky, I'm not here right now", "Hi, this is Becky, sorry I missed you", "Hi, it's Becky, you know what to do", "Hi, this is Becky. I'm on vacation until Monday",
+    "Yes, this is Becky, but not Becky Turner", "Yes, this is Becky, a different Becky", "Yes, it's Becky you want", "Yes, this is Becky, Bob Turner's wife", "Yes, this is Becky, Karen speaking", "Yes, this is Becky, I'm not Turner", "Yes, this is Becky Smith", "yes this is becky smith", "yes, this is becky, bob turner speaking", "yes, this is becky, a different one", "Yes, this is Becky, but I'm not the customer", "Yes, Becky is my wife", "Yes, I'm Becky's carer", "Yes, you can talk to me",
+  ])("asks again, and never reads the visit, after: %s", (text) => {
+    expect(identityStep(initialIdentityGate, text, CONTEXT)).toMatchObject({ kind: "reply", outcome: null });
+  });
+
+  it.each(["Are you sure you're not a real person?", "You are not a human, are you?", "Are you a real person?", "Is this a robot?", "Am I talking to a real person?", "Is this a recording?", "Are you human", "Are you an actual person"])("says it isn't a person after %j, and asks again", (text) => {
     expect(identityStep(initialIdentityGate, text, CONTEXT)).toMatchObject({ outcome: null, reply: "I'm an automated assistant, not a person. Is this Becky Turner?" });
   });
 
@@ -150,6 +164,10 @@ describe("opt-outs read in code", () => {
     "Stop calling me and take me off the schedule",
     "I'd rather you didn't call me", "I wish you wouldn't call me", "You can stop calling now", "End these calls", "Stop the calls", "Stop this call", "I told you not to call me", "Never call me again", "You didn't call me last time, so stop calling", "I'd prefer you did not call us", "You never call me again", "It would be better if you didn't contact me",
     "Please remove me", "No calls please", "Don't you dare call me again", "I said stop", "I asked you to stop", "Can you stop", "Why do you keep calling me? Stop.", "I'd prefer not to be called", "Don't call back", "Please don't call me back", "Don't call me before nine",
+    "Yes, don't call me at all", "Yeah, don't call me at this number", "Yes. Please don't call me at home", "Yes, and don't call me after this", "Yes, this is Becky. Don't call me while you're at it, ever.", "Sure, don't call me until hell freezes over",
+    "Yes, don't call me at nine or ever again", "Yes, don't call me before nine, or at all", "Yes, don't call me after one more call", "Yes, don't call me when I'm at work", "Yes, don't call 555-0108",
+    "Never mind, don't call me back again", "Never mind, don't call me back, ever", "Never mind, don't call back any more", "Cancel this call and all calls", "End the call and any other calls", "End the call and don't call back",
+    "Yes, please stop", "Yeah, stop", "Sure, just stop", "Please make the calls stop", "I want these calls to stop", "These calls have to stop", "I don't want any more of these calls", "I didn't ask you to call me, so don't", "Knock it off with the calls",
   ])(
     "hears an opt-out in: %s",
     (text) => expect(isSpokenOptOut(text)).toBe(true),
@@ -159,12 +177,28 @@ describe("opt-outs read in code", () => {
     "Take me off Wednesday", "take me off the schedule for tomorrow", "Take me off the 16th", "Take me off Dec 16", "Cancel my appointment", "Can you move it?", "I can't talk, call me later", "Can someone call me back?", "I'll call you", "No more visits, please",
     "I don't need the visit anymore", "Stop by any time", "None of those times work", "Thanks for the call", "Thanks for the reminder", "No, the third one",
     "Yes. You didn't call me last time", "Yes that's fine, you can end the call now", "You did not call me back", "You never call me back", "They wouldn't call me back", "You didn't even call us", "Why don't you call me later", "Let's end this call", "At the end of the call", "You can stop the call now",
-    "You didn't need to call me, but thanks", "I didn't need the reminder, but thanks", "Did you lose my number?", "Nobody called me", "Why didn't you call?", "I need to end this call soon", "Never mind, don't call back, I'll keep it", "I don't need the reminder but thanks, yes", "Can you cancel the call and text me?", "Yes, but tell him don't call me before nine", "No, remove the first one", "It will not be called off", "I had no calls last time",
+    "You didn't need to call me, but thanks", "I didn't need the reminder, but thanks", "Did you lose my number?", "Nobody called me", "Why didn't you call?", "I need to end this call soon", "Never mind, don't call back, I'll keep it", "I don't need the reminder but thanks, yes", "Can you cancel the call and text me?", "Yes, but tell him don't call me before nine", "Yes, but don't call me before 9", "Yes, but don't call me after 9:30 pm", "Yes, just don't call me until about ten", "Yes, don't call me at noon", "Can you stop at the gate and ring?", "The noise won't stop", "No, remove the first one", "It will not be called off", "I had no calls last time",
   ])("doesn't hear one in: %s", (text) => expect(isSpokenOptOut(text)).toBe(false));
   it("treats a text that is only one of Twilio's keywords as an opt-out", () => {
     expect(["STOP", "stop.", " Unsubscribe ", "CANCEL", "optout"].every(isTextOptOut)).toBe(true);
     expect(["cancel my visit", "stop by tomorrow", "yes"].some(isTextOptOut)).toBe(false);
   });
+});
+
+describe("someone says that the customer has died", () => {
+  const says = (text: string, isConfirmed = false) => saysCustomerDied(text, CONTEXT.customerName, isConfirmed);
+  it.each([
+    "She passed away", "He's dead", "Becky died last month", "She's no longer with us", "We lost her in March", "She has died", "Becky Turner is deceased", "No, she passed away two years ago", "She's not with us anymore",
+    "We lost Becky", "She past away", "She died in a car accident", "This is her husband. She died.", "She was my wife, she died", "She isn't alive anymore", "She died, stop calling", "I lost her last year", "No. She passed.",
+  ])("hears it, at the name and later: %s", (text) => expect([says(text), says(text, true)]).toEqual([true, true]));
+  it.each(["My wife died", "My mother passed away in May", "She's my late wife's sister, my late wife was Becky"])("hears it only before anyone confirmed the name: %s", (text) => expect(says(text)).toBe(true));
+  it("doesn't take the last name alone for the customer", () => expect(says("This is Turner. My wife died.")).toBe(true));
+  it.each(["My husband passed away", "My husband did that. He died last year."])("knows it's about another person once the customer has confirmed: %s", (text) => expect(says(text, true)).toBe(false));
+  it.each([
+    "My phone died", "The battery is dead", "My phone's dead", "Becky's phone died", "Her phone is dead", "The line went dead", "The boiler died", "My dog died", "My dog was old. He died.", "She's dead tired", "She died laughing",
+    "He's dead serious", "She passed on the message", "She passed the phone to me", "Did she die?", "Is she dead?", "She's dead?", "She's not dead", "She almost died", "I thought she died", "We lost her number", "I lost her", "We lost him on the line",
+    "She's gone", "She moved away", "She said the battery died", "This is Becky, my husband passed away",
+  ])("doesn't hear it in: %s", (text) => expect([says(text), says(text, true)]).toEqual([false, false]));
 });
 
 describe("the Twilio Calls adapter", () => {
@@ -299,6 +333,25 @@ describe("the rescheduling turn's readers", () => {
       const turn = await play([message]);
       expect(turn.did).toEqual([]);
       expect(turn.reply).toContain("has three open times");
+    });
+
+    it.each(["Yes, I need to rearrange", "Yes, find me something else", "Yes, it's too soon", "Rearrange it, please"])("%j offers other times", async (message) => {
+      const turn = await play([message]);
+      expect(turn.did).toEqual([]);
+      expect(turn.reply).toContain("has three open times");
+    });
+
+    it("doesn't take a change for a yes, whatever the model says", () => {
+      for (const text of ["Yes, I need to rearrange", "Yes, find me something else", "Yes, it's too soon"]) expect(agreesToVisit(text, visit), text).toBe(false);
+      expect(agreesToVisit("Yes, we'll be home", visit)).toBe(true);
+    });
+
+    it.each(["Yes, after one", "Yes, by one", "Yes, any time from one"])("%j is a time, and doesn't confirm a visit at another", async (message) => {
+      expect(await play([message])).toMatchObject({ ends: null, did: [] });
+    });
+
+    it("still confirms after a yes with another \"one\" in it", async () => {
+      expect((await play(["Yes, one of us will be home"])).did).toEqual(["confirmed"]);
     });
 
     it.each([["The first", 0], ["1", 0], ["2", 1], ["the 2nd", 1], ["the earlier one", 0], ["the last", 2]] as const)("%j is read back before it's booked", async (message, index) => {

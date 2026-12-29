@@ -37,6 +37,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 16 * 1024;
 /** Where a call keeps a number whose request to stop isn't in the database yet. */
 const UNSAVED_OPT_OUT = "unsaved-opt-out";
+/** The same, for a record that the customer has died. */
+const UNSAVED_DEATH = "unsaved-death";
+type UnsavedDeath = { reminderId: string; callSid: string };
 const OPT_OUT_RETRY_MILLISECONDS = 60_000;
 const OBJECT_ORIGIN = "https://call-session";
 
@@ -165,16 +168,28 @@ export const createWorker = (options: { model?: IntentModel; closing?: ClosingPa
         await state.storage.put(UNSAVED_OPT_OUT, phone);
         await state.storage.setAlarm(Date.now() + retryMilliseconds);
       };
-      this.session = createCallSession(bindings, { database: databaseFrom(bindings), model, keepOptOut, ...(options.closing ? { closing: options.closing } : {}), isOpeningHeard: options.isOpeningHeard ?? false });
+      const keepDeath = async (call: UnsavedDeath): Promise<void> => {
+        await state.storage.put(UNSAVED_DEATH, call);
+        await state.storage.setAlarm(Date.now() + retryMilliseconds);
+      };
+      this.session = createCallSession(bindings, { database: databaseFrom(bindings), model, keepOptOut, keepDeath, ...(options.closing ? { closing: options.closing } : {}), isOpeningHeard: options.isOpeningHeard ?? false });
     }
-    /** Saves a request to stop that the database couldn't take during the call. It tries every minute until it's saved, so no later reminder goes out first. */
+    /** Saves a request to stop, or a record that the customer has died, that the database couldn't take during the call. It tries every minute until it's saved, so no later reminder goes out first. */
     async alarm(): Promise<void> {
       const phone = await this.state.storage.get<string>(UNSAVED_OPT_OUT);
-      if (phone === undefined) return;
+      const death = await this.state.storage.get<UnsavedDeath>(UNSAVED_DEATH);
+      if (phone === undefined && death === undefined) return;
       try {
-        await databaseFrom(this.bindings)!.call("contact_opt_out_by_phone", { p_phone: phone, p_channel: "voice" });
-        await this.state.storage.delete(UNSAVED_OPT_OUT);
-        log({ event: "voice.opted_out_later" });
+        if (phone !== undefined) {
+          await databaseFrom(this.bindings)!.call("contact_opt_out_by_phone", { p_phone: phone, p_channel: "voice" });
+          await this.state.storage.delete(UNSAVED_OPT_OUT);
+          log({ event: "voice.opted_out_later" });
+        }
+        if (death !== undefined) {
+          await databaseFrom(this.bindings)!.call("reminder_call_outcome", { p_reminder_id: death.reminderId, p_call_sid: death.callSid, p_outcome: "customer_died" });
+          await this.state.storage.delete(UNSAVED_DEATH);
+          log({ event: "voice.death_recorded_later" });
+        }
       } catch {
         log({ event: "voice.opt_out_failed" });
         await this.state.storage.setAlarm(Date.now() + retryMilliseconds);

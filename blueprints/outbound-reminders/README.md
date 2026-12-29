@@ -14,12 +14,13 @@ Ottersby Boiler Service is a fictional business. All data in this repo is synthe
 
 ## Know before you use it
 
-- It only places calls and can't answer one. Twelve of its messages ask for a call: to a customer who wants to cancel, to one who asks for a person, to one who turns down every time, to one who finds no open time, after three answers it can't read, when a turn fails, when a request to stop can't be saved, to someone else who picks up, when it can't tell who picked up, to voicemail, and in two goodbyes to a silent line. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
+- It only places calls and can't answer one. Thirteen of its messages ask for a call: to a customer who wants to cancel, to one who asks for a person, to one who turns down every time, to one who finds no open time, after three answers it can't read, when a turn fails, when a request to stop can't be saved, to someone else who picks up, when it can't tell who picked up, to voicemail, in two goodbyes to a silent line, and when someone says that the customer has died. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - Rules in code decide which spoken answers are clear enough to act on. They were tried with made-up answers, in English, and not yet with a real caller. Listen to your first calls.
 - A time is booked only when the customer had heard it. When they talk over the list, the call goes by the words Twilio reports they heard. If no report comes, it judges by the time that passed, so with a slow voice it can count a time as heard too early. After "Done", nothing the customer says changes the booking.
 - The call judges silence and the end of a goodbye by the length of each line, at a slow speaking rate. Twilio Conversation Relay can send events about who is speaking, but its documentation doesn't show what they hold, so the call doesn't use them. After a question, an ordinary voice is followed by about five seconds of quiet before the call speaks again. After the longest line that can be 2 seconds with a slow voice and 15 with a very fast one. A voice slower than 90 milliseconds a character could have its goodbye cut off.
 - "Stop calling me" is recorded until the line closes. If someone starts to say it in the last half second, they may not hear the answer. If the database is down, the call says so, and the Worker tries again every minute until it's saved.
-- Only "wrong number" ends the tries, and for that visit only. Nothing marks the number as wrong, so the customer's next visit is called about too, until you correct it. After "she's not here", the call is tried again later.
+- When someone says that the customer has died, the call says it's sorry and ends, and no more reminders go out for that visit. The reminder is skipped with the reason `customer_died`. The visit stays booked, and the customer's other visits still get calls until a person sees to them, so look for that reason every day. The wordings are a fixed list, in English.
+- Besides that, only "wrong number" ends the tries, and for that visit only. Nothing marks the number as wrong, so the customer's next visit is called about too, until you correct it. After "she's not here", the call is tried again later.
 - A customer with two visits, or two customers who share a number, can get two calls in one run.
 - An answer that opens with a clear yes confirms the visit, since it's already booked: "Yes, we'll be home". Words that point at a problem make the call ask, but the list can miss one.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
@@ -38,7 +39,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 [docs/architecture.md](docs/architecture.md) has the call's sequence, the components, and where each rule is enforced.
 
-## The pattern in 678 lines
+## The pattern in 751 lines
 
 Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
 
@@ -46,14 +47,15 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 249–462 | What the call does with a request to stop, with silence, and with one answer, in that order: a stop counts until the line closes, silence is asked about twice, and an answer goes to the identity check, then the visit question until the time is heard, then rescheduling |
-| 4 | `src/opt-out.ts` | 31–91 | The spoken phrases that opt a number out with no model |
-| 5 | `src/identity-check.ts` | 243–331 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code, drop a "Hello?" said over the opening, and take no answer before the name |
+| 3 | `src/call-session.ts` | 252–498 | What the call does with a request to stop, with news that the customer has died, with silence, and with one answer, in that order: a stop counts until the line closes, silence is asked about twice, and an answer goes to the identity check, then the visit question until the time is heard, then rescheduling |
+| 4 | `src/opt-out.ts` | 31–100 | The spoken phrases that opt a number out with no model |
+| 5 | `src/identity-check.ts` | 256–346 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code, drop a "Hello?" said over the opening, and take no answer before the name |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
 | 7 | `src/heard.ts` | 52–82 | `whatWasHeard` and `hasHeard`, which work out how much of a line the customer had heard when they answered |
 | 8 | `src/rescheduling.ts` | 463–603 | `meantTime`, `answerToOffer`, and `rescheduleTurn`, one turn after the visit question: a choice read in code and booked only if they heard that time, a time read back when the answer is unsure, and tools bound to that visit |
+| 9 | `src/bereavement.ts` | 13–41 | `saysCustomerDied`, which hears that the customer has died with no model |
 
-That's 678 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+That's 751 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
 ## Security and production readiness
 

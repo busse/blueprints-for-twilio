@@ -79,7 +79,7 @@ const attribute = (twiml: string, name: string): string | null =>
 type Line = { text: string; startedAt: number; canInterrupt: boolean; stoppedAt: number | null };
 
 /** Answers Becky Turner's reminder call. `refuse`, `hang` and `slow` name database functions that fail, never answer, or take that many milliseconds. `voice` is how fast the assistant speaks, in milliseconds a character. */
-export const answerPhone = async (options: { refuse?: string[]; hang?: string[]; slow?: Record<string, number>; openTimes?: string[]; voice?: number; reminderPhone?: string; setupCallSid?: string; keepOptOut?: (phone: string) => Promise<void> } = {}) => {
+export const answerPhone = async (options: { refuse?: string[]; hang?: string[]; slow?: Record<string, number>; openTimes?: string[]; voice?: number; reminderPhone?: string; setupCallSid?: string; keepOptOut?: (phone: string) => Promise<void>; keepDeath?: (call: { reminderId: string; callSid: string }) => Promise<void> } = {}) => {
   const msPerCharacter = options.voice ?? VOICE_MS_PER_CHARACTER;
   vi.useFakeTimers({ now: new Date("2026-12-15T16:00:00Z") });
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -110,7 +110,7 @@ export const answerPhone = async (options: { refuse?: string[]; hang?: string[];
       return (answers[name] ?? null) as Result;
     },
   };
-  const session = createCallSession(localBindings(), { database, model: ruleBasedIntentModel, ...(options.keepOptOut ? { keepOptOut: options.keepOptOut } : {}) });
+  const session = createCallSession(localBindings(), { database, model: ruleBasedIntentModel, ...(options.keepOptOut ? { keepOptOut: options.keepOptOut } : {}), ...(options.keepDeath ? { keepDeath: options.keepDeath } : {}) });
   const post = (path: string, body: unknown) => session.fetch(new Request(`https://call-session${path}`, { method: "POST", body: JSON.stringify(body) }));
   const answered = await post("/answered", { fields: { CallSid: CALL_SID, To: CUSTOMERS.becky.phone, From: BUSINESS_NUMBER }, publicHost: PUBLIC_HOST, reminderId: REMINDER_ID });
   const twiml = await answered.text();
