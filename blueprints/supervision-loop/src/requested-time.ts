@@ -210,8 +210,8 @@ export const readPlainChoice = (message: string): Reading | null => {
   return { ...reading, text };
 };
 
-/** Whether the whole message is a plain choice of this shown time. The shown times are in the order of their numbers. */
-export const choosesPlainly = (message: string, startsAt: string, shown: readonly { startsAt: string }[], currentStartsAt: string, timeZone: string, now: Date): boolean => {
+/** Whether the whole message is a plain choice of this shown time. The shown times are in the order of their numbers. Pass null for the current visit when the message can't mean it. */
+export const choosesPlainly = (message: string, startsAt: string, shown: readonly { startsAt: string }[], currentStartsAt: string | null, timeZone: string, now: Date): boolean => {
   const reading = readPlainChoice(message);
   if (!reading) return false;
   const isThis = (time: { startsAt: string } | undefined): boolean => time !== undefined && Date.parse(time.startsAt) === Date.parse(startsAt);
@@ -222,5 +222,5 @@ export const choosesPlainly = (message: string, startsAt: string, shown: readonl
   if (fits.length !== 1 || !isThis(fits[0])) return false;
   // "Tuesday is fine" can mean the Tuesday the visit is already on. "The Tuesday one" is on the list.
   const saysWhichList = new RegExp(`\\b${PLACE}\\b`).test(reading.text) || reading.dates.length + reading.daysAhead.length > 0;
-  return saysWhichList || comparisons(reading, localSlot(currentStartsAt, timeZone, now)).flat().includes(false);
+  return currentStartsAt === null || saysWhichList || comparisons(reading, localSlot(currentStartsAt, timeZone, now)).flat().includes(false);
 };
