@@ -103,11 +103,11 @@ describe("claim: one deployment serves two firms, and no firm can read the other
     expect(juniper.status).toBe(200);
     expect(juniper.body).toEqual({ status: "answered", firm: "juniper-row" });
     expect(juniper.replies).toHaveLength(1);
-    expect(juniper.replies[0]).toMatch(/^Odette Fairweather, your next appointment at Juniper Row Dental is a cleaning on /);
+    expect(juniper.replies[0]).toMatch(/^Brenda Cook, your next appointment at Juniper Row Dental is a cleaning on /);
 
     const ashgrove = await text({ firm: ASHGROVE, from: "+15555550131", message: "When is my next appointment?" });
     expect(ashgrove.body).toEqual({ status: "answered", firm: "ashgrove" });
-    expect(ashgrove.replies[0]).toMatch(/^Lucan Pemberly, your next appointment at Ashgrove Animal Clinic is a vaccination visit on /);
+    expect(ashgrove.replies[0]).toMatch(/^Peter Garner, your next appointment at Ashgrove Animal Clinic is a vaccination visit on /);
   });
 
   it("gives a client of both firms only the firm they texted", async () => {

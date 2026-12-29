@@ -1,5 +1,5 @@
 // A conversation on this machine, with a receipt at the end. You play the
-// customer, Marguerite Ellery, texting Thistledown Piano Tuning about her
+// customer, Kimberly Tucker, texting Thistledown Piano Tuning about her
 // Thursday tuning. The assistant is the local stand-in (local/assistant.ts),
 // and the receipt is the real pattern: each text's usage is saved to the
 // local D1 database as it happens, as it would be between two webhooks, and

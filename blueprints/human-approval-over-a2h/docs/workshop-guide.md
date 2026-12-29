@@ -8,7 +8,7 @@ The times are estimates. They come from one run in which an automated agent foll
 
 ## What you'll build
 
-You'll start this blueprint's own Supabase stack, run the Worker on your machine, and text the assistant as Fennimore Hask to ask for a Saturday visit. Then you'll approve the proposal as Leopold Ostrander with a passkey, and ask the assistant what happened.
+You'll start this blueprint's own Supabase stack, run the Worker on your machine, and text the assistant as Mark Becker to ask for a Saturday visit. Then you'll approve the proposal as Greg Porter with a passkey, and ask the assistant what happened.
 
 ## 1. Check the prerequisites (10 minutes)
 
@@ -63,7 +63,7 @@ In a second terminal, in the same directory:
 make conversation
 ```
 
-It sends two texts as Fennimore and prints each reply:
+It sends two texts as Mark and prints each reply:
 
 1. He asks for Saturday at 10am. The database refuses a direct reschedule, so the assistant files a proposal and tells him a supervisor has 4 hours to decide.
 2. He asks what happened. The proposal is still waiting.
@@ -74,9 +74,9 @@ It sends two texts as Fennimore and prints each reply:
 make browser-demo
 ```
 
-It launches a headless Chrome with a virtual passkey, signs in as Leopold, adds a passkey, opens the waiting proposal, selects **Approve proposal**, and confirms with the passkey. It prints each page. The last one says the proposal was approved with the passkey "This device".
+It launches a headless Chrome with a virtual passkey, signs in as Greg, adds a passkey, opens the waiting proposal, selects **Approve proposal**, and confirms with the passkey. It prints each page. The last one says the proposal was approved with the passkey "This device".
 
-To do it by hand instead, open `http://localhost:8793` in Chrome, Safari, or Edge, sign in as `leopold@quillfeather.example` with `local-only-leopold`, select **Passkeys**, then **Add a passkey**, and follow your browser's prompt. Then select **Approvals**, open the proposal, and select **Approve proposal**.
+To do it by hand instead, open `http://localhost:8793` in Chrome, Safari, or Edge, sign in as `greg@quillfeather.example` with `local-only-greg`, select **Passkeys**, then **Add a passkey**, and follow your browser's prompt. Then select **Approvals**, open the proposal, and select **Approve proposal**.
 
 Then ask the assistant again:
 

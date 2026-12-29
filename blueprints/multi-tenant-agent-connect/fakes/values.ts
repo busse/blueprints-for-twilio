@@ -33,8 +33,8 @@ export const JUNIPER_ROW: FakeFirm = {
   agentEmail: "assistant@juniper-row.example",
   agentPassword: "local-only-juniper-row-agent",
   memoryNotes: {
-    "+15555550150": "Wren prefers morning appointments and uses the side entrance.",
-    "+15555550121": "Odette asked for a reminder the day before each visit.",
+    "+15555550150": "Kate prefers morning appointments and uses the side entrance.",
+    "+15555550121": "Brenda asked for a reminder the day before each visit.",
   },
 };
 
@@ -48,8 +48,8 @@ export const ASHGROVE: FakeFirm = {
   agentEmail: "assistant@ashgrove.example",
   agentPassword: "local-only-ashgrove-agent",
   memoryNotes: {
-    "+15555550150": "Biscuit is nervous around other dogs, so Wren waits in the car.",
-    "+15555550131": "Lucan asked us to text, never call.",
+    "+15555550150": "Biscuit is nervous around other dogs, so Kate waits in the car.",
+    "+15555550131": "Peter asked us to text, never call.",
   },
 };
 

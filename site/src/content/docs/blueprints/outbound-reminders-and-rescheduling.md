@@ -18,7 +18,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Scenario
 
-Perpetua Vane has her annual boiler service booked with Ottersby Boiler Service for tomorrow, and she agreed to reminder calls when she booked. The assistant calls her, asks for her by name, and once she says it's her, reminds her of the visit. The time no longer works, so it offers three open times with the same engineer, and she picks the second.
+Becky Turner has her annual boiler service booked with Ottersby Boiler Service for tomorrow, and she agreed to reminder calls when she booked. The assistant calls her, asks for her by name, and once she says it's her, reminds her of the visit. The time no longer works, so it offers three open times with the same engineer, and she picks the second.
 
 ## Claim
 
@@ -34,7 +34,7 @@ In the architecture picture, the database sits under both halves: it decides who
 
 The sequence shows the order that matters: the visit is read only after the identity check.
 
-![A reminder call in order: Postgres releases only the reminders every rule allows, Twilio places the call, the call object asks for Perpetua Vane by name and checks her yes in code, and only then reads the visit, lists open times, and reschedules to the one she picks.](./outbound-reminders-and-rescheduling-reminder-sequence.svg)
+![A reminder call in order: Postgres releases only the reminders every rule allows, Twilio places the call, the call object asks for Becky Turner by name and checks her yes in code, and only then reads the visit, lists open times, and reschedules to the one she picks.](./outbound-reminders-and-rescheduling-reminder-sequence.svg)
 
 | Part | What it does |
 |---|---|
@@ -52,7 +52,7 @@ You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Li
 2. Run `make setup`.
 3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54480 to 54489, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.
-5. In a second terminal, run `make conversation`. It fires the cron and plays Perpetua's call. Add `SCENARIO=someone-else`, `SCENARIO=stop`, or `SCENARIO=voicemail` to try the others.
+5. In a second terminal, run `make conversation`. It fires the cron and plays Becky's call. Add `SCENARIO=someone-else`, `SCENARIO=stop`, or `SCENARIO=voicemail` to try the others.
 6. Run `make check`, then `make db-stop`.
 
 ## Turning on real calls

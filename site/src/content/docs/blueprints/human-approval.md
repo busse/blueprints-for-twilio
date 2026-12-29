@@ -16,7 +16,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Scenario
 
-Fennimore Hask asks Quillfeather Chimney Sweeps, a fictional business, to move his Wednesday chimney inspection to Saturday at 10am. Quillfeather doesn't book weekends without a supervisor's approval. The assistant files a proposal with his own words as evidence and tells him a supervisor has 4 hours to decide, and that the visit stays as booked if nobody does. Leopold Ostrander, a supervisor, approves it with his passkey, and the assistant tells Fennimore the visit moved.
+Mark Becker asks Quillfeather Chimney Sweeps, a fictional business, to move his Wednesday chimney inspection to Saturday at 10am. Quillfeather doesn't book weekends without a supervisor's approval. The assistant files a proposal with his own words as evidence and tells him a supervisor has 4 hours to decide, and that the visit stays as booked if nobody does. Greg Porter, a supervisor, approves it with his passkey, and the assistant tells Mark the visit moved.
 
 ## Claim
 
@@ -50,8 +50,8 @@ You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Lin
 2. Run `make setup`.
 3. Run `make db-start`. It starts the blueprint's own Supabase stack on ports 54490 to 54499, so it runs next to any other local stack.
 4. Run `make dev` and leave it running.
-5. In a second terminal, run `make conversation`. Fennimore asks for Saturday, and the assistant files a proposal.
-6. Run `make browser-demo`. A headless Chrome with a virtual passkey signs in as Leopold, adds a passkey, and approves the proposal.
+5. In a second terminal, run `make conversation`. Mark asks for Saturday, and the assistant files a proposal.
+6. Run `make browser-demo`. A headless Chrome with a virtual passkey signs in as Greg, adds a passkey, and approves the proposal.
 7. Run `make check`, then `make db-stop`.
 
 ## How the messages map to A2H

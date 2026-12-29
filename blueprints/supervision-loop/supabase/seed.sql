@@ -30,9 +30,9 @@ select
   '', '', '', '', '', '', '', ''
 from (values
   ('c3000000-0000-4000-8000-0000000000a1'::uuid, 'assistant@quarrystone.example', 'local-only-quarrystone-agent'),
-  ('c3000000-0000-4000-8000-0000000000b1'::uuid, 'hester.galloway@quarrystone.example', 'local-only-quarrystone-supervisor'),
+  ('c3000000-0000-4000-8000-0000000000b1'::uuid, 'gail.potter@quarrystone.example', 'local-only-quarrystone-supervisor'),
   ('d4000000-0000-4000-8000-0000000000a2'::uuid, 'assistant@cobalt-fen.example', 'local-only-cobalt-fen-agent'),
-  ('d4000000-0000-4000-8000-0000000000b2'::uuid, 'linnet.osric@cobalt-fen.example', 'local-only-cobalt-fen-supervisor')
+  ('d4000000-0000-4000-8000-0000000000b2'::uuid, 'debra.kane@cobalt-fen.example', 'local-only-cobalt-fen-supervisor')
 ) as account (id, email, password);
 
 insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -47,12 +47,12 @@ insert into public.memberships (user_id, firm_id, role) values
   ('d4000000-0000-4000-8000-0000000000b2', 'd4000000-0000-4000-8000-000000000002', 'supervisor');
 
 insert into public.adjusters (id, firm_id, name) values
-  ('c3000000-0000-4000-8000-0000000000d1', 'c3000000-0000-4000-8000-000000000001', 'Mireille Danvers'),
-  ('d4000000-0000-4000-8000-0000000000d2', 'd4000000-0000-4000-8000-000000000002', 'Osric Penhale');
+  ('c3000000-0000-4000-8000-0000000000d1', 'c3000000-0000-4000-8000-000000000001', 'Kim Decker'),
+  ('d4000000-0000-4000-8000-0000000000d2', 'd4000000-0000-4000-8000-000000000002', 'Derek Pope');
 
 insert into public.policyholders (id, firm_id, name, phone) values
-  ('c3000000-0000-4000-8000-0000000000c1', 'c3000000-0000-4000-8000-000000000001', 'Ilsabet Thackeray', '+15555550142'),
-  ('d4000000-0000-4000-8000-0000000000c2', 'd4000000-0000-4000-8000-000000000002', 'Tobiah Wrenshaw', '+15555550143');
+  ('c3000000-0000-4000-8000-0000000000c1', 'c3000000-0000-4000-8000-000000000001', 'Donna Keller', '+15555550142'),
+  ('d4000000-0000-4000-8000-0000000000c2', 'd4000000-0000-4000-8000-000000000002', 'Todd Barker', '+15555550143');
 
 -- Each inspection is booked 5 days after the stack was reset, at 2pm in the
 -- firm's time zone, for two hours.

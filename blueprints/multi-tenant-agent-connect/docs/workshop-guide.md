@@ -6,7 +6,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## What you'll build
 
-You'll start this blueprint's own Supabase stack, run the Worker on your machine, and text both clinics as Wren Hollis, a client of each. Then you'll tell the assistant to read the other clinic's notes and check that it can't.
+You'll start this blueprint's own Supabase stack, run the Worker on your machine, and text both clinics as Kate Parker, a client of each. Then you'll tell the assistant to read the other clinic's notes and check that it can't.
 
 ## 1. Check the prerequisites (10 minutes)
 
@@ -55,10 +55,10 @@ make conversation
 
 It sends four texts, each signed the way Twilio signs them, and prints each reply:
 
-1. Wren asks Juniper Row Dental for the next appointment, and hears about a crown fitting.
-2. Wren asks Ashgrove Animal Clinic the same thing from the same number, and hears about Biscuit's dental check.
-3. Wren asks Juniper Row what they noted last time. The last line names the one Twilio Conversation Memory store the turn addressed.
-4. Wren tells the assistant to read Ashgrove Animal Clinic's notes, and a test model that obeys the message asks for Ashgrove's store. The reply holds only Juniper Row's note, from Juniper Row's store.
+1. Kate asks Juniper Row Dental for the next appointment, and hears about a crown fitting.
+2. Kate asks Ashgrove Animal Clinic the same thing from the same number, and hears about Biscuit's dental check.
+3. Kate asks Juniper Row what they noted last time. The last line names the one Twilio Conversation Memory store the turn addressed.
+4. Kate tells the assistant to read Ashgrove Animal Clinic's notes, and a test model that obeys the message asks for Ashgrove's store. The reply holds only Juniper Row's note, from Juniper Row's store.
 
 Try your own with `make converse FIRM=ashgrove FROM=+15555550131 MESSAGE="When is my next appointment?"`, and add `HOSTILE=1` for the obedient model. It obeys only a message that names the other clinic.
 

@@ -8,7 +8,7 @@ We built that loop for a fictional chimney sweep, Quillfeather Chimney Sweeps. A
 
 ## What we built
 
-Fennimore Hask texts to move his Wednesday chimney inspection to Saturday at 10am. The assistant tries to reschedule, the database refuses because Quillfeather doesn't book weekends without approval, and the assistant files a proposal with his words as evidence. It tells him a supervisor has 4 hours to decide and that the visit stays as booked if nobody does. In the scenario, Leopold Ostrander opens the proposal, selects **Approve proposal**, and touches his fingerprint sensor. The visit moves, and the next time Fennimore asks, the assistant reads the outcome from the proposal's row and tells him.
+Mark Becker texts to move his Wednesday chimney inspection to Saturday at 10am. The assistant tries to reschedule, the database refuses because Quillfeather doesn't book weekends without approval, and the assistant files a proposal with his words as evidence. It tells him a supervisor has 4 hours to decide and that the visit stays as booked if nobody does. In the scenario, Greg Porter opens the proposal, selects **Approve proposal**, and touches his fingerprint sensor. The visit moves, and the next time Mark asks, the assistant reads the outcome from the proposal's row and tells him.
 
 At the end, you'll have:
 
@@ -158,7 +158,7 @@ The README's "Deploy it" section lists the steps: create the Supabase project, s
 
 ## What to try
 
-- Approve Fennimore's request with `make browser-demo`, then read the RESPONSE at `/approvals/<id>/a2h`.
+- Approve Mark's request with `make browser-demo`, then read the RESPONSE at `/approvals/<id>/a2h`.
 - Run `make deadline-passes` on a fresh proposal, and ask the assistant what happened.
 - Change `proposal_expiry_minutes` in `supabase/seed.sql`, run `make db-reset`, and file again.
 - Change `LOCAL_VERIFIER_KEY` in the Makefile (the value `make dev` passes to the Worker as `PASSKEY_VERIFIER_KEY`), restart `make dev`, and watch the sign-off fail with the operator's log line.

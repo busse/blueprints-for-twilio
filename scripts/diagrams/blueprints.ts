@@ -288,8 +288,8 @@ export const reminderSequenceDiagram = (): string => {
       { type: "message", from: "voice", to: "call", label: "Answered, signed" },
       { type: "message", from: "call", to: "database", label: "This reminder, this call?" },
       { type: "section", label: "Spoken through Twilio Conversation Relay" },
-      { type: "message", from: "call", to: "customer", label: "“Is this Perpetua Vane?”" },
-      { type: "message", from: "customer", to: "call", label: "“Yes, this is Perpetua.”" },
+      { type: "message", from: "call", to: "customer", label: "“Is this Becky Turner?”" },
+      { type: "message", from: "customer", to: "call", label: "“Yes, this is Becky.”" },
       { type: "self", at: "call", label: ["Identity check", "in code"] },
       { type: "message", from: "call", to: "database", label: ["Records the yes,", "then reads the visit"] },
       { type: "message", from: "call", to: "customer", label: "The visit. Does it still work?" },
@@ -309,7 +309,7 @@ export const reminderSequenceDiagram = (): string => {
     description:
       "A sequence with five participants: the reminders job on the cron, Postgres, Twilio Programmable Voice, the Worker and the call object, and the customer. " +
       "The job calls reminders_release, and Postgres returns only the reminders every rule allows, each once. The job asks Twilio to place a call, and the phone rings. When it's answered, Twilio sends a signed webhook to the Worker, and the call object asks Postgres whether this reminder is being placed on this call. " +
-      "The call object talks with her through Twilio Conversation Relay. It asks for Perpetua Vane by name. She says yes, and the identity check runs in code. The call records the yes, and only then reads the visit and asks whether it still works. She asks to move it, the call lists open times, she picks the second one, and appointment_reschedule books it. " +
+      "The call object talks with her through Twilio Conversation Relay. It asks for Becky Turner by name. She says yes, and the identity check runs in code. The call records the yes, and only then reads the visit and asks whether it still works. She asks to move it, the call lists open times, she picks the second one, and appointment_reschedule books it. " +
       "This ran against a fake Twilio and a real local Postgres. No real call has been placed through this blueprint.",
     body: layout.body,
   });

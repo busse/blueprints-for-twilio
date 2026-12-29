@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 808" width="760" height="808" role="img" aria-labelledby="reminder-sequence-title reminder-sequence-desc">
   <title id="reminder-sequence-title">A reminder call from the release to the rebooking</title>
-  <desc id="reminder-sequence-desc">A sequence with five participants: the reminders job on the cron, Postgres, Twilio Programmable Voice, the Worker and the call object, and the customer. The job calls reminders_release, and Postgres returns only the reminders every rule allows, each once. The job asks Twilio to place a call, and the phone rings. When it's answered, Twilio sends a signed webhook to the Worker, and the call object asks Postgres whether this reminder is being placed on this call. The call object talks with her through Twilio Conversation Relay. It asks for Perpetua Vane by name. She says yes, and the identity check runs in code. The call records the yes, and only then reads the visit and asks whether it still works. She asks to move it, the call lists open times, she picks the second one, and appointment_reschedule books it. This ran against a fake Twilio and a real local Postgres. No real call has been placed through this blueprint.</desc>
+  <desc id="reminder-sequence-desc">A sequence with five participants: the reminders job on the cron, Postgres, Twilio Programmable Voice, the Worker and the call object, and the customer. The job calls reminders_release, and Postgres returns only the reminders every rule allows, each once. The job asks Twilio to place a call, and the phone rings. When it's answered, Twilio sends a signed webhook to the Worker, and the call object asks Postgres whether this reminder is being placed on this call. The call object talks with her through Twilio Conversation Relay. It asks for Becky Turner by name. She says yes, and the identity check runs in code. The call records the yes, and only then reads the visit and asks whether it still works. She asks to move it, the call lists open times, she picks the second one, and appointment_reschedule books it. This ran against a fake Twilio and a real local Postgres. No real call has been placed through this blueprint.</desc>
   <style>
     text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     .t { font-size: 15px; font-weight: 600; }
@@ -120,9 +120,9 @@
   <path class="region" d="M16,338 H744"/>
   <text x="20" y="331" text-anchor="start" class="small t accent halo">Spoken through Twilio Conversation Relay</text>
   <path class="line" d="M525.6,373 L668.2,373" marker-end="url(#head)"/>
-  <text x="598.4" y="364" text-anchor="middle" class="s ink halo">“Is this Perpetua Vane?”</text>
+  <text x="598.4" y="364" text-anchor="middle" class="s ink halo">“Is this Becky Turner?”</text>
   <path class="line" d="M671.2,406 L528.6,406" marker-end="url(#head)"/>
-  <text x="598.4" y="397" text-anchor="middle" class="s ink halo">“Yes, this is Perpetua.”</text>
+  <text x="598.4" y="397" text-anchor="middle" class="s ink halo">“Yes, this is Becky.”</text>
   <path class="line" d="M525.6,426 L547.6,426 L547.6,458 L528.6,458" marker-end="url(#head)"/>
   <text x="555.6" y="434" text-anchor="start" class="s ink halo">Identity check</text>
   <text x="555.6" y="452" text-anchor="start" class="s ink halo">in code</text>

@@ -162,9 +162,9 @@ describe("the local conversation", () => {
     expect(conversation.send("yes").outcome).toBe("rescheduled");
     const { outcome, metered } = conversation.finish(new Date("2026-12-11T14:02:00Z"));
     const receipt = await recordReceipt(opened.database, { conversationId: "conv_conversation_unit0001", appointmentId: "apt_tuning_0001", outcome, metered });
-    // 135 input = 13.5, so 14. 3,600 cache reads = 36. 1,800 cache writes = 225. 49 output = 24.5, so 25.
-    // 3 segments each way = 49,800. 248 characters = 49.6, so 50. 1 recall = 7,000. Total 57,150.
-    expect(receipt.recorded).toEqual({ version: "2026-12-11", totalMicroUsd: 57_150, partial: false });
+    // 135 input = 13.5, so 14. 3,600 cache reads = 36. 1,800 cache writes = 225. 48 output = 24.
+    // 3 segments each way = 49,800. 246 characters = 49.2, so 49. 1 recall = 7,000. Total 57,148.
+    expect(receipt.recorded).toEqual({ version: "2026-12-11", totalMicroUsd: 57_148, partial: false });
   });
 
   it("splits a trigger's body as one statement", () => {

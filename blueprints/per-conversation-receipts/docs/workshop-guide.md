@@ -31,7 +31,7 @@ make setup
 make conversation
 ```
 
-Marguerite Ellery asks about her Thursday tuning, moves it to Friday, and confirms. The receipt that follows lists each line with its quantity, its cost, and its status, and the total under today's price list version.
+Kimberly Tucker asks about her Thursday tuning, moves it to Friday, and confirms. The receipt that follows lists each line with its quantity, its cost, and its status, and the total under today's price list version.
 
 Then hold your own:
 

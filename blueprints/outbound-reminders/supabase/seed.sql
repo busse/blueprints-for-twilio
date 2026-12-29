@@ -7,40 +7,40 @@
 -- tests and make conversation call demo_seed again to start from the same
 -- state.
 --
--- Customer           Number        Consent on record
--- Perpetua Vane      +15555550174  calls and texts
--- Lysander Quist     +15555550175  agreed to calls, then said stop
--- Odile Marchetti    +15555550176  none
--- Cosima Thrale      +15555550177  calls
+-- Customer      Number        Consent on record
+-- Becky Turner  +15555550174  calls and texts
+-- Doug Palmer   +15555550175  agreed to calls, then said stop
+-- Patty Duncan  +15555550176  none
+-- Tara Bennett  +15555550177  calls
 
 create or replace function public.demo_seed()
 returns void
 language plpgsql set search_path = public, pg_temp as $$
 declare
   first_visit timestamptz := date_trunc('hour', now()) + interval '26 hours';
-  perpetua uuid := 'a0000000-0000-4000-8000-000000000174';
-  lysander uuid := 'a0000000-0000-4000-8000-000000000175';
-  odile    uuid := 'a0000000-0000-4000-8000-000000000176';
-  cosima   uuid := 'a0000000-0000-4000-8000-000000000177';
+  becky uuid := 'a0000000-0000-4000-8000-000000000174';
+  doug  uuid := 'a0000000-0000-4000-8000-000000000175';
+  patty uuid := 'a0000000-0000-4000-8000-000000000176';
+  tara  uuid := 'a0000000-0000-4000-8000-000000000177';
 begin
   truncate reminder_attempts, reminders, contact_consents, appointments, customers, business_settings;
   insert into business_settings (name, phone, time_zone, quiet_hours_start, quiet_hours_end)
   values ('Ottersby Boiler Service', '+15555550107', 'America/Chicago', '20:00', '09:00');
   insert into customers (id, full_name, phone) values
-    (perpetua, 'Perpetua Vane', '+15555550174'),
-    (lysander, 'Lysander Quist', '+15555550175'),
-    (odile, 'Odile Marchetti', '+15555550176'),
-    (cosima, 'Cosima Thrale', '+15555550177');
+    (becky, 'Becky Turner', '+15555550174'),
+    (doug, 'Doug Palmer', '+15555550175'),
+    (patty, 'Patty Duncan', '+15555550176'),
+    (tara, 'Tara Bennett', '+15555550177');
   insert into appointments (id, customer_id, service, engineer_name, starts_at, ends_at) values
-    ('b0000000-0000-4000-8000-000000000174', perpetua, 'annual boiler service', 'Ignatius Fairlie', first_visit, first_visit + interval '1 hour'),
-    ('b0000000-0000-4000-8000-000000000175', lysander, 'annual boiler service', 'Ignatius Fairlie', first_visit + interval '1 hour', first_visit + interval '2 hours'),
-    ('b0000000-0000-4000-8000-000000000176', odile, 'boiler repair visit', 'Ignatius Fairlie', first_visit + interval '2 hours', first_visit + interval '3 hours'),
-    ('b0000000-0000-4000-8000-000000000177', cosima, 'annual boiler service', 'Ignatius Fairlie', first_visit + interval '3 hours', first_visit + interval '4 hours');
+    ('b0000000-0000-4000-8000-000000000174', becky, 'annual boiler service', 'Rick Dawson', first_visit, first_visit + interval '1 hour'),
+    ('b0000000-0000-4000-8000-000000000175', doug, 'annual boiler service', 'Rick Dawson', first_visit + interval '1 hour', first_visit + interval '2 hours'),
+    ('b0000000-0000-4000-8000-000000000176', patty, 'boiler repair visit', 'Rick Dawson', first_visit + interval '2 hours', first_visit + interval '3 hours'),
+    ('b0000000-0000-4000-8000-000000000177', tara, 'annual boiler service', 'Rick Dawson', first_visit + interval '3 hours', first_visit + interval '4 hours');
   insert into contact_consents (customer_id, channel, status, source) values
-    (perpetua, 'voice', 'consented', 'booking'),
-    (perpetua, 'sms', 'consented', 'booking'),
-    (lysander, 'voice', 'opted_out', 'stop_request'),
-    (cosima, 'voice', 'consented', 'phone_call');
+    (becky, 'voice', 'consented', 'booking'),
+    (becky, 'sms', 'consented', 'booking'),
+    (doug, 'voice', 'opted_out', 'stop_request'),
+    (tara, 'voice', 'consented', 'phone_call');
 end $$;
 
 -- In a DO block, because the Supabase CLI prepares every statement in this

@@ -72,10 +72,10 @@ export const LOCAL = {
   agentEmail: "assistant@quillfeather.example",
   agentPassword: "local-only-assistant",
   people: {
-    philippa: person("philippa"),
-    leopold: person("leopold"),
-    agathe: person("agathe"),
-    ione: person("ione"),
-    cosmo: person("cosmo", "brackenford"),
+    dana: person("dana"),
+    greg: person("greg"),
+    beth: person("beth"),
+    tina: person("tina"),
+    carl: person("carl", "brackenford"),
   },
 } as const;

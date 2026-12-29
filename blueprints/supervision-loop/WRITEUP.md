@@ -8,7 +8,7 @@ We built that loop for two fictional claims firms, Quarrystone Adjusting and Cob
 
 ## What we built
 
-Ilsabet Thackeray's roof inspection needs her roofer, Fernwhistle Roofing, who works weekday afternoons only. She texts Quarrystone to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule raises a high-severity flag. Hester Galloway, a supervisor, rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Ilsabet sends the same two messages again and gets only afternoon times.
+Donna Keller's roof inspection needs her roofer, Fernwhistle Roofing, who works weekday afternoons only. She texts Quarrystone to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule raises a high-severity flag. Gail Potter, a supervisor, rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Donna sends the same two messages again and gets only afternoon times.
 
 At the end, you'll have:
 

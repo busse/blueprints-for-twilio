@@ -8,7 +8,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## What we built
 
-Marguerite Ellery texts to ask whether her Thursday tuning is on, moves it to Friday, and confirms. As the conversation happens, a meter counts each model call's tokens as the provider reported them, each text's SMS segments and characters, and the one Conversation Memory recall when the conversation starts. When the conversation ends, the meter's figures are priced under the price list version in effect that day and written once to D1. At the end of the week, `make report` says what the assistant cost per saved appointment, two ways.
+Kimberly Tucker texts to ask whether her Thursday tuning is on, moves it to Friday, and confirms. As the conversation happens, a meter counts each model call's tokens as the provider reported them, each text's SMS segments and characters, and the one Conversation Memory recall when the conversation starts. When the conversation ends, the meter's figures are priced under the price list version in effect that day and written once to D1. At the end of the week, `make report` says what the assistant cost per saved appointment, two ways.
 
 At the end, you'll have:
 
