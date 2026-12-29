@@ -4,6 +4,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 ## December 29, 2026
 
+- Show in the home page's film how to use a blueprint with an AI coding tool, taken from a real run, with doing it by hand second. The film now puts Cloudflare Workers first, as the place to run an agent, and calls the last two blueprints upcoming releases.
 - Open the home page with building with the AI tool you already use, and put the prompt above the blueprints. Show the platform blueprint, Cloudflare Workers, apart from the five patterns, on the home page, in the list, and in the menu. Tell what a real bill taught us about cost.
 - Add a page, From blueprint to production, that gathers what's left to do before customers use one, and an order to do it in.
 - Say how long one timed run with a coding tool took, and what it can't tell you.

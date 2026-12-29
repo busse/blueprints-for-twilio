@@ -1,145 +1,169 @@
 WEBVTT
 
-00:02.050 --> 00:04.960
+00:02.050 --> 00:04.790
 Your AI agent can answer the phone. Great!
 
-00:04.960 --> 00:07.520
+00:05.050 --> 00:07.690
 Then a customer asks for something it shouldn't decide.
 
-00:07.520 --> 00:08.820
+00:07.690 --> 00:09.060
 You sign a second client.
 
-00:08.820 --> 00:10.830
+00:09.060 --> 00:11.140
 And someone wants to know what every call costs.
 
-00:11.600 --> 00:13.630
+00:11.600 --> 00:13.690
 That's where Blueprints for Twilio comes in,
 
-00:13.630 --> 00:15.240
+00:13.690 --> 00:15.350
 by the Bussetech Software Studio.
 
-00:15.550 --> 00:17.410
+00:15.670 --> 00:17.280
 Six open-source projects.
 
-00:17.410 --> 00:19.480
+00:17.530 --> 00:19.580
 Here's what each one does, how they fit together,
 
-00:19.480 --> 00:20.720
+00:19.580 --> 00:20.810
 and how to put them to work.
 
-00:21.120 --> 00:22.690
+00:21.620 --> 00:22.840
+First, a place to run it.
+
+00:23.090 --> 00:24.730
 Run on Cloudflare Workers.
 
-00:22.960 --> 00:25.420
+00:25.050 --> 00:27.620
 One assistant answers your number's calls and texts,
 
-00:25.420 --> 00:26.840
+00:27.620 --> 00:29.090
 with no server to look after.
 
-00:27.620 --> 00:29.020
-Serve many businesses.
+00:29.620 --> 00:32.160
+Then, five patterns. Serve many businesses.
 
-00:29.020 --> 00:31.000
+00:32.420 --> 00:34.380
 One deployment, for all your clients.
 
-00:31.000 --> 00:32.700
+00:34.380 --> 00:36.190
 And none of them can read another's records.
 
-00:33.120 --> 00:34.230
+00:36.620 --> 00:37.790
 Ask a person first.
 
-00:34.540 --> 00:36.200
+00:38.100 --> 00:39.830
 A request outside your rules waits,
 
-00:36.200 --> 00:38.350
+00:39.830 --> 00:42.060
 until a supervisor decides it with a passkey.
 
-00:39.120 --> 00:40.950
+00:42.620 --> 00:44.470
 Know what each conversation costs.
 
-00:40.950 --> 00:42.310
+00:44.470 --> 00:45.920
 Every one gets a receipt.
 
-00:42.310 --> 00:44.130
+00:45.920 --> 00:47.790
 This sample came to about six cents.
 
-00:44.620 --> 00:46.190
-And two more, that aren't ready yet.
+00:48.620 --> 00:50.160
+And two upcoming releases.
 
-00:46.450 --> 00:48.580
+00:50.410 --> 00:52.580
 Call the customer first, if they've agreed to it.
 
-00:48.860 --> 00:50.340
+00:52.880 --> 00:54.370
 And correct a mistake for good,
 
-00:50.340 --> 00:52.160
+00:54.370 --> 00:56.210
 with a ruling the agent has to follow.
 
-00:52.400 --> 00:54.510
+00:56.620 --> 00:57.950
+They all come from Visitline.
+
+00:58.250 --> 01:00.420
 A working demo, that schedules insurance
 
-00:54.510 --> 00:56.130
+01:00.420 --> 01:02.080
 inspections for made-up firms.
 
-00:56.720 --> 00:58.230
-Thaddeus asks for Saturday.
+01:02.620 --> 01:04.270
+A customer asks for Saturday.
 
-00:58.530 --> 01:00.060
+01:04.570 --> 01:06.110
 Workers takes the message.
 
-01:00.060 --> 01:01.870
+01:06.110 --> 01:08.110
 Only the right firm's rules apply.
 
-01:01.870 --> 01:03.470
+01:08.110 --> 01:09.700
 And weekends need a person.
 
-01:03.470 --> 01:05.960
+01:09.700 --> 01:12.260
 So, a supervisor approves with a passkey.
 
-01:05.960 --> 01:06.970
+01:12.260 --> 01:13.330
 The visit moves.
 
-01:06.970 --> 01:08.710
+01:13.330 --> 01:15.160
 And the receipt estimates what it cost.
 
-01:09.720 --> 01:11.010
+01:16.120 --> 01:17.280
 So, how do you use them?
 
-01:11.010 --> 01:12.530
-Don't start with all six.
+01:17.530 --> 01:20.210
+Hand one to the AI coding tool you already use.
 
-01:12.530 --> 01:13.530
-Start with your problem.
+01:20.470 --> 01:21.760
+Paste the prompt from the site.
 
-01:13.810 --> 01:16.490
-Open that one blueprint, and run it on your own computer,
+01:22.020 --> 01:23.380
+It asks what you need.
 
-01:16.490 --> 01:17.440
+01:23.380 --> 01:24.750
+Say it in your own words.
+
+01:25.000 --> 01:26.240
+Then it suggests a blueprint,
+
+01:26.240 --> 01:27.880
+and tells you what hasn't been tested.
+
+01:28.620 --> 01:30.680
+Next, it runs the blueprint on your computer,
+
+01:30.680 --> 01:31.600
 with made-up data.
 
-01:17.810 --> 01:20.010
-Five of the six don't even need a Twilio account.
+01:31.940 --> 01:33.610
+In our run, that took about a minute.
 
-01:20.720 --> 01:23.140
-Run its tests, and watch the main promise hold.
+01:33.930 --> 01:35.370
+Then, ask it for a plan.
 
-01:23.440 --> 01:25.590
-Then follow the write-up to the lines that matter,
+01:35.630 --> 01:38.490
+Nothing in your own project changes, until you say yes.
 
-01:25.590 --> 01:27.100
-and use them in your own project.
+01:39.120 --> 01:40.690
+Would you rather do it by hand?
 
-01:27.370 --> 01:28.330
+01:40.690 --> 01:42.060
+The same commands work for you,
+
+01:42.060 --> 01:44.320
+and a write-up takes you to the lines that matter.
+
+01:44.630 --> 01:45.630
 The code is open.
 
-01:29.220 --> 01:30.960
+01:46.120 --> 01:47.900
 So that's Blueprints for Twilio.
 
-01:30.960 --> 01:33.100
+01:47.900 --> 01:50.070
 Six answers, for what comes after hello.
 
-01:33.390 --> 01:35.290
+01:50.380 --> 01:52.330
 One demo, that puts them all together.
 
-01:35.290 --> 01:36.390
+01:52.330 --> 01:53.420
 Which one do you need first?

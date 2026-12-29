@@ -9,7 +9,7 @@ hero:
   title: Blueprints <span class="hero-title-relation">for Twilio</span>
   tagline: <span class="hero-byline">by the Bussetech Software Studio, led by <a href="https://www.linkedin.com/in/chrisbusse">Chris Busse</a><br><span class="hero-independent">Independent of Twilio</span></span> Your AI agent can answer the phone. What happens when a customer asks for something it shouldn't decide, or when you sign your second client? Six working projects for Twilio Agent Connect show you how to handle what comes next.
   image:
-    html: <video class="hero-film" controls playsinline preload="none" width="1080" height="1080" poster="/film/blueprints-explainer-poster.jpg" aria-label="What each blueprint does, how they fit together, and how to use them. 1 minute 41 seconds, with sound."><source src="/film/blueprints-explainer.mp4" type="video/mp4"><track kind="captions" src="/film/blueprints-explainer.en.vtt" srclang="en" label="English"></video>
+    html: <video class="hero-film" controls playsinline preload="none" width="1080" height="1080" poster="/film/blueprints-explainer-poster.jpg" aria-label="What each blueprint does, how to use one with an AI coding tool, and how to do it by hand. 1 minute 58 seconds, with sound."><source src="/film/blueprints-explainer.mp4" type="video/mp4"><track kind="captions" src="/film/blueprints-explainer.en.vtt" srclang="en" label="English"></video>
   actions:
     - text: Build with your AI
       link: "#build"
@@ -143,27 +143,29 @@ Visitline is the demo that the six blueprints were cut from, and it shows all si
 <details class="film-words">
 <summary>Read the words of the film</summary>
 
-Your AI agent can answer the phone. Great. Then a customer asks for something it shouldn't decide. You sign a second client. And someone wants to know what every call costs.
+Your AI agent can answer the phone. Great! Then a customer asks for something it shouldn't decide. You sign a second client. And someone wants to know what every call costs.
 
 That's where Blueprints for Twilio comes in, by the Bussetech Software Studio. Six open-source projects. Here's what each one does, how they fit together, and how to put them to work.
 
-Run on Cloudflare Workers. One assistant answers your number's calls and texts, with no server to look after.
+First, a place to run it. Run on Cloudflare Workers. One assistant answers your number's calls and texts, with no server to look after.
 
-Serve many businesses. One deployment, for all your clients. And none of them can read another's records.
+Then, five patterns. Serve many businesses. One deployment, for all your clients. And none of them can read another's records.
 
 Ask a person first. A request outside your rules waits, until a supervisor decides it with a passkey.
 
 Know what each conversation costs. Every one gets a receipt. This sample came to about six cents.
 
-And two more, that aren't ready yet. Call the customer first, if they've agreed to it. And correct a mistake for good, with a ruling the agent has to follow.
+And two upcoming releases. Call the customer first, if they've agreed to it. And correct a mistake for good, with a ruling the agent has to follow.
 
-A working demo, that schedules insurance inspections for made-up firms.
+They all come from Visitline. A working demo, that schedules insurance inspections for made-up firms.
 
-Thaddeus asks for Saturday. Workers takes the message. Only the right firm's rules apply. And weekends need a person. So, a supervisor approves with a passkey. The visit moves. And the receipt estimates what it cost.
+A customer asks for Saturday. Workers takes the message. Only the right firm's rules apply. And weekends need a person. So, a supervisor approves with a passkey. The visit moves. And the receipt estimates what it cost.
 
-So how do you use them? Don't start with all six. Start with your problem. Open that one blueprint, and run it on your own computer, with made-up data. Five of the six don't even need a Twilio account.
+So, how do you use them? Hand one to the AI coding tool you already use. Paste the prompt from the site. It asks what you need. Say it in your own words. Then it suggests a blueprint, and tells you what hasn't been tested.
 
-Run its tests, and watch the main promise hold. Then follow the write-up to the lines that matter, and use them in your own project. The code is open.
+Next, it runs the blueprint on your computer, with made-up data. In our run, that took about a minute. Then, ask it for a plan. Nothing in your own project changes, until you say yes.
+
+Would you rather do it by hand? The same commands work for you, and a write-up takes you to the lines that matter. The code is open.
 
 So that's Blueprints for Twilio. Six answers, for what comes after hello. One demo, that puts them all together. Which one do you need first?
 
