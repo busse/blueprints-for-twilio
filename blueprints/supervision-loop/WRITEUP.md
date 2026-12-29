@@ -39,7 +39,7 @@ Read the loop clockwise from the top. Only step 4 is a person, and nothing a per
 
 This pattern was shown on Cloudflare Workers and Supabase: the webhook runs in a Worker, and flags, rulings, guidance, and appointments live in Supabase. It hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints. The turn, the guard, the reader, and the rule are plain TypeScript with no platform dependency, so moving it means a new webhook host and a Postgres with the same functions, and nobody has tried that.
 
-## The pattern in 234 lines
+## The pattern in 228 lines
 
 Read these in order. They're the whole loop: an operator's result read strictly, a flag raised by a fixed rule, a ruling that publishes typed guidance, and that guidance enforced at the tools and again in the database.
 
@@ -51,11 +51,11 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 4 | `supabase/migrations/20261212300004_functions.sql` | 168–176, 201–211, 229–243 | `supervision_rule`: a supervisor's ruling, and the typed guidance it publishes as a new version |
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
-| 7 | `src/turn.ts` | 166–172, 190–205, 218–220 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
+| 7 | `src/turn.ts` | 162–169, 199–207, 219–221 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
 | 8 | `supabase/migrations/20261212300004_functions.sql` | 46–71 | `guidance_allows_slot`: whether a time fits the firm's active guidance |
 | 9 | `supabase/migrations/20261229140001_refuse_past_times.sql` | 38–41 | Where `appointment_reschedule`, as this migration restates it, calls it to refuse a time with `VL010` |
 
-That's 234 lines. Everything else is scaffolding: the signature check (`src/signature.ts`), the Worker's routing and firm lookup (`src/worker.ts`, `src/database.ts`), the operator definitions and the open-slot search (`src/slots.ts`), the prompt text and the model interface, the schema, row-level security, and seed in `supabase/`, the fakes, the scripts, and the tests. Row-level security keeps each firm's flags and guidance apart, and the claim relies on it, but it's the same firm isolation any Supabase app needs, so it isn't counted here.
+That's 228 lines. Everything else is scaffolding: the signature check (`src/signature.ts`), the Worker's routing and firm lookup (`src/worker.ts`, `src/database.ts`), the operator definitions and the open-slot search (`src/slots.ts`), the prompt text and the model interface, the schema, row-level security, and seed in `supabase/`, the fakes, the scripts, and the tests. Row-level security keeps each firm's flags and guidance apart, and the claim relies on it, but it's the same firm isolation any Supabase app needs, so it isn't counted here.
 
 ## Design decisions
 
@@ -85,7 +85,9 @@ The tradeoff is that a supervisor can only say what the list lets them say. A ne
 
 ### We enforce guidance at the tools and again in the database
 
-The turn builds a slot guard from the firm's active guidance and the contractor's weekly windows. The open-slot search keeps only slots inside a window, the reschedule tool checks the guard again before it writes, so a slot offered before the guidance existed is refused, and a contractor with no windows on file fits no slot at all. Then `appointment_reschedule` runs the same check in the database (`guidance_allows_slot`) and refuses a slot that breaks it with `VL010`. It also refuses a time that has passed, with `VL016`, for the agent and the supervisor. The two hours' notice is only in the assistant's tool, because a supervisor may book sooner. When a policyholder picks an offered time without that notice left, the assistant offers new ones.
+The turn builds a slot guard from the firm's active guidance and the contractor's weekly windows. The open-slot search keeps only slots inside a window, the reschedule tool checks the guard again before it writes, so a slot offered before the guidance existed is refused, and a contractor with no windows on file fits no slot at all. Then `appointment_reschedule` runs the same check in the database (`guidance_allows_slot`) and refuses a slot that breaks it with `VL010`. It also refuses a time that has passed, with `VL016`, for the agent and the supervisor. The two hours' notice is only in the assistant's tool, because a supervisor may book sooner.
+
+A refused pick ends the turn. Nothing else is booked in it, and code writes the reply, with new times it lists itself. We don't leave that to the model, because a model could book a time the policyholder never saw, or say the refused one is booked. The model still writes the reply in a turn where it calls no tool, so in such a turn it could claim a booking that didn't happen.
 
 Visitline also checks guidance in its `appointment_reschedule`, but only when the caller is the firm's agent account, and refuses a slot that breaks it with `VL010`. Staff there can still book any time. We check every caller here, because a person, a script, or a future tool with a bug can call the booking function without going through the assistant's tools, and the claim is about what the system does, whoever asks. The claim test calls `appointment_reschedule` as the agent and as the supervisor with a morning time, and both are refused.
 

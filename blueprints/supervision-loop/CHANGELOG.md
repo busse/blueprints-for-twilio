@@ -10,7 +10,10 @@ This version includes everything under 0.2.0. That version was never released by
 
 - `appointment_reschedule` refuses a time that has already passed, with the error code `VL016`, for the agent and the supervisor. Until now, an appointment could be moved into the past.
 - The assistant books an offered time only with two hours' notice left when the policyholder picks it. New offers already needed that. If the time is too soon or has passed, it says the time is no longer available and offers new ones. A supervisor may still book sooner.
-- If you copied `src/turn.ts` or `src/database.ts`, `WriteResult` has a new kind, `too_soon`, and `ToolFlag` has a new value, `slot_too_soon`. Handle both if you check every value.
+- When a pick is refused for any reason, the turn ends there, and code lists new times and writes the reply. Until now, a model could go on to book a time the policyholder never saw, or say that the refused time was booked. This was in every version, for a time that was taken or that broke the guidance.
+- When the model lists times again before it books, and the number the policyholder picked now means another time, nothing is booked and the new times are offered.
+- A number sent when no times are waiting for an answer, such as after a booking, gets the time that's booked and a question. The assistant used to ask which time works without naming any.
+- If you copied `src/turn.ts`, `src/guidance.ts`, or `src/database.ts`, `WriteResult` has a new kind, `too_soon`, and `ToolFlag` has two new values, `slot_too_soon` and `slot_number_reused`. Handle them if you check every value. `GUIDANCE_REFUSAL` is gone, because the model no longer gets a reason to act on.
 - The tests' dates follow the current date. They were fixed to March 2027.
 
 ## 0.2.0, December 29, 2026

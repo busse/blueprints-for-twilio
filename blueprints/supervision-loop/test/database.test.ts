@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { openFlags, rule, withdrawGuidance } from "../src/database";
+import type { LanguageModel } from "../src/model";
 import { COBALT_FEN, CONTRACTOR_GUIDANCE, QUARRYSTONE } from "../fakes/values";
 import { agentOf, appointmentOf, DATES, deliver, operatorResultsFor, publishGuidance, resetScenario, runConversation, serviceClient, stack, supervisorOf } from "./helpers";
 
@@ -119,6 +120,29 @@ describe("a time that has passed", () => {
     expect(picked).toMatchObject({ outcome: "rescheduled", flags: [] });
     const { slotId: _slotId, ...first } = refused!.nextState.offeredSlots[0]!;
     expect(await appointmentOf(QUARRYSTONE)).toEqual(first);
+  });
+
+  it.each([
+    ["lists again and picks the new first time", ["reschedule_appointment", "list_open_slots", "reschedule_appointment"]],
+    ["says it's booked", ["reschedule_appointment"]],
+  ])("leaves the appointment alone when the model %s after a refused pick", async (_behavior, tools) => {
+    const calls = [...tools];
+    const model: LanguageModel = async () => {
+      const name = calls.shift();
+      if (!name) return { kind: "text", text: "You're all set for Tuesday at 8:00am." };
+      return { kind: "tool_calls", toolCalls: [{ id: `call-${calls.length}`, name, arguments: name === "reschedule_appointment" ? { slot_id: "slot-1" } : {} }] };
+    };
+    const run = await runConversation(QUARRYSTONE, { model, messages: ["1"], state: { offeredSlots: [offeredAfter(DATES.now, 5)] } });
+    expect(run.results[0]).toMatchObject({ outcome: "clarifying", flags: ["slot_too_soon"], movedTo: null });
+    expect(run.results[0]?.reply).toMatch(/^That time is no longer available\. Kim Decker has these open times: /);
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
+  });
+
+  it("isn't guessed from a number sent again after a booking", async () => {
+    const run = await runConversation(QUARRYSTONE, { messages: ["Can we move the inspection?", "1", "1"] });
+    expect(run.results[1]?.outcome).toBe("rescheduled");
+    expect(run.results[2]?.reply).toMatch(/^Your inspection is .+ with Kim Decker\. Would you like to move it to another time\?$/);
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(run.movedTo);
   });
 
   it("is booked from an old offer with two hours' notice left", async () => {

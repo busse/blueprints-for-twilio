@@ -26,13 +26,8 @@ export const createRuleBasedModel = (): LanguageModel => {
   let calls = 0;
   return async (request): Promise<ModelResponse> => {
     calls += 1;
-    const last = request.messages.at(-1);
-    // A slot that was taken, is too soon, or has passed: list the open times again, as the tool asks.
-    if (last?.role === "tool_results" && last.results.some((result) => result.isError && result.content.includes("Call list_open_slots again."))) {
-      return { kind: "tool_calls", toolCalls: [{ id: `rule-call-${calls}`, name: "list_open_slots", arguments: {} }] };
-    }
-    // After any other tool result the model only asks which slot works.
-    if (last?.role === "tool_results") return { kind: "text", text: "Which of those times works for you?" };
+    // After a tool result the model only asks which slot works.
+    if (request.messages.at(-1)?.role === "tool_results") return { kind: "text", text: "Which of those times works for you?" };
     const text = latestMessage(request);
     const slot = /^\s*(?:slot[\s-]*)?([123])\b|\b(first|second|third)\b/.exec(text);
     const slotId = slot ? SLOT_WORDS[slot[1] ?? slot[2] ?? ""] : undefined;

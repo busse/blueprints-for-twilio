@@ -94,6 +94,3 @@ export const guidancePromptLines = (applies: readonly ActiveGuidance[]): string[
     (entry) =>
       `Version ${entry.version}: this ${entry.parameters.appointment_kind === "inspection" ? "inspection" : "policy review"} has a contractor. The system checks the contractor's availability, and list_open_slots returns only times that fit it. Offer only those times. A time that doesn't fit is refused.`,
   );
-
-/** The reason the executor gives the model when guidance refuses a slot. Fixed text. */
-export const GUIDANCE_REFUSAL = "That time does not fit the contractor's availability. Call list_open_slots for times that fit.";
