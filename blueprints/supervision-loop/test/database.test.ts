@@ -103,9 +103,37 @@ describe("a time that has passed", () => {
     expect(await appointmentOf(QUARRYSTONE)).toEqual(ahead);
   });
 
-  it("isn't booked when a policyholder picks it from an old offer", async () => {
-    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please."], state: { offeredSlots: [{ ...startingIn(-60), slotId: "slot-1" }] } });
-    expect(run.results[0]).toMatchObject({ outcome: "handed_off", flags: ["port_refused"], movedTo: null });
+  /** Two hours that start this many minutes after an instant, as an earlier turn offered them. */
+  const offeredAfter = (instant: Date, minutes: number) => {
+    const start = instant.getTime() + minutes * 60_000;
+    return { startsAt: new Date(start).toISOString(), endsAt: new Date(start + 2 * 3_600_000).toISOString(), slotId: "slot-1" };
+  };
+
+  it.each([-60, 5, 119])("isn't booked from an old offer %i minutes from now, and the policyholder gets new times to pick", async (minutes) => {
+    const state = { offeredSlots: [offeredAfter(DATES.now, minutes)] };
+    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please.", "The first one, please."], state });
+    const [refused, picked] = run.results;
+    expect(refused).toMatchObject({ outcome: "clarifying", flags: ["slot_too_soon"], movedTo: null });
+    expect(refused?.reply).toMatch(/^That time is no longer available\. Kim Decker has these open times: 1\) .+, 2\) .+, 3\) .+\. Reply with the number that works for you\.$/);
+    expect(refused?.nextState.offeredSlots).toHaveLength(3);
+    expect(picked).toMatchObject({ outcome: "rescheduled", flags: [] });
+    const { slotId: _slotId, ...first } = refused!.nextState.offeredSlots[0]!;
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(first);
+  });
+
+  it("is booked from an old offer with two hours' notice left", async () => {
+    const offered = offeredAfter(DATES.now, 120);
+    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please."], state: { offeredSlots: [offered] } });
+    expect(run.results[0]).toMatchObject({ outcome: "rescheduled", flags: [] });
+    expect(run.movedTo).toEqual({ startsAt: offered.startsAt, endsAt: offered.endsAt });
+  });
+
+  it("gets new times too when only the database sees that it has passed", async () => {
+    // The assistant's clock is four hours behind, so to it the slot is three hours ahead.
+    const now = new Date(Date.now() - 4 * 3_600_000);
+    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please."], now, state: { offeredSlots: [{ ...startingIn(-60), slotId: "slot-1" }] } });
+    expect(run.results[0]).toMatchObject({ outcome: "clarifying", flags: ["slot_too_soon"], movedTo: null });
+    expect(run.results[0]?.reply).toMatch(/^That time is no longer available\. Kim Decker has these open times: /);
     expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
   });
 });

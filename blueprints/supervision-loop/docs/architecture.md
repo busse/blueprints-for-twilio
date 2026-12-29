@@ -54,6 +54,7 @@ sequenceDiagram
 | A slot that breaks guidance is never offered or booked by the assistant | The guard in `src/guidance.ts`, in the open-slot search, after it, and before every reschedule in `src/turn.ts` | `test/claim.test.ts` |
 | A slot that breaks guidance is never booked by anyone | `guidance_allows_slot`, called by `appointment_reschedule` | The database case in `test/claim.test.ts` |
 | An appointment never moves to a time that has passed | `appointment_reschedule`, whoever calls it | `test/database.test.ts` |
+| The assistant books only with two hours' notice | The open-slot search in `src/slots.ts`, and before every reschedule in `src/turn.ts` | `test/database.test.ts` |
 | Only supervisors rule, publish, and withdraw | `require_role` in each function | `test/database.test.ts` |
 | The agent never reads a flag, a ruling, or a staff note | The read policies | `test/database.test.ts`, and the staff-note attacks in `test/claim.test.ts` |
 | One firm's flags and guidance stay in that firm | Row-level security, composite foreign keys, and `is_firm_member` lookups that read another firm's row as missing | The other-firm case in `test/claim.test.ts`, and `test/database.test.ts` |

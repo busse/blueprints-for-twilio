@@ -66,7 +66,7 @@ let conversationCount = 0;
 /** One conversation, as scripts/converse.ts runs it, with every model request kept. */
 export const runConversation = async (
   firm: FakeFirm,
-  options: { model?: LanguageModel; messages?: readonly string[]; state?: ConversationState; prepareRequest?: (request: ModelRequest) => ModelRequest } = {},
+  options: { model?: LanguageModel; messages?: readonly string[]; state?: ConversationState; now?: Date; prepareRequest?: (request: ModelRequest) => ModelRequest } = {},
 ): Promise<ConversationRun> => {
   const port = createAgentPort(await agentOf(firm), firm.policyholder.phone);
   conversationCount += 1;
@@ -82,7 +82,7 @@ export const runConversation = async (
   const results: TurnResult[] = [];
   let state = options.state;
   for (const [index, message] of (options.messages ?? SCENARIO_MESSAGES).entries()) {
-    const result = await handleTurn({ message, now: new Date(DATES.now.getTime() + index * 60_000), ...(state ? { state } : {}) }, { port, model });
+    const result = await handleTurn({ message, now: new Date((options.now ?? DATES.now).getTime() + index * 60_000), ...(state ? { state } : {}) }, { port, model });
     results.push(result);
     state = result.nextState;
   }

@@ -6,10 +6,16 @@ This file lists the versions of this blueprint, newest first, and what each one 
 
 **What to do:** apply `supabase/migrations/20261229140001_refuse_past_times.sql` to your database. It replaces `appointment_reschedule` and changes no data. If you changed that function yourself, add the new check to your version instead. If you run the sample from this folder, run `make db-reset`.
 
-- `appointment_reschedule` refuses a time that has already passed, with the error code `VL016`, for the agent and the supervisor. Until now, an appointment could be moved into the past. If someone picks a time from an old offer that has since passed, the assistant hands the conversation off and books nothing.
+This version includes everything under 0.2.0. That version was never released by itself, so it has no tag. To compare, start from `supervision-loop-v0.1.1`.
+
+- `appointment_reschedule` refuses a time that has already passed, with the error code `VL016`, for the agent and the supervisor. Until now, an appointment could be moved into the past.
+- The assistant books an offered time only with two hours' notice left when the policyholder picks it. New offers already needed that. If the time is too soon or has passed, it says the time is no longer available and offers new ones. A supervisor may still book sooner.
+- If you copied `src/turn.ts` or `src/database.ts`, `WriteResult` has a new kind, `too_soon`, and `ToolFlag` has a new value, `slot_too_soon`. Handle both if you check every value.
 - The tests' dates follow the current date. They were fixed to March 2027.
 
 ## 0.2.0, December 29, 2026
+
+This version has no tag, because it wasn't released by itself. 0.3.0 includes everything here.
 
 **What to do:** nothing in your own project. If you use this folder's `make` commands, run `make setup` again, because `pg` is a new development dependency.
 

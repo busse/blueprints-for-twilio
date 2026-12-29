@@ -13,11 +13,13 @@
 // 4. Active guidance constrains slots in code: list_open_slots offers only
 //    slots the guard accepts, and a reschedule to a slot the guard refuses never
 //    reaches the database, even a slot offered before the guidance existed.
-// 5. A turn allows a fixed number of model calls and one write.
+// 5. An offered slot needs two hours' notice when it's picked, not only when
+//    it's offered. One that's too soon, or has passed, gets new times.
+// 6. A turn allows a fixed number of model calls and one write.
 
 import { GUIDANCE_REFUSAL, guidancePromptLines, slotGuardFor, type GuidanceSnapshot, type Slot, type SlotGuard } from "./guidance";
 import type { ConversationMessage, LanguageModel, ToolCall, ToolDefinition, ToolResult } from "./model";
-import { formatWhen } from "./slots";
+import { formatWhen, LEAD_TIME_MS } from "./slots";
 
 export type ConversationContext = {
   firm: { id: string; name: string; timeZone: string; opensAt: string; closesAt: string };
@@ -34,7 +36,7 @@ export type ConversationContext = {
   };
 };
 
-export type WriteResult = { kind: "done" } | { kind: "guidance_refused" } | { kind: "slot_taken" } | { kind: "refused"; reason: string };
+export type WriteResult = { kind: "done" } | { kind: "guidance_refused" } | { kind: "slot_taken" } | { kind: "too_soon" } | { kind: "refused"; reason: string };
 
 /** Bound to one firm and one policyholder by whoever built it. Nothing here takes an id from the model. */
 export type SchedulingPort = {
@@ -57,6 +59,7 @@ export type ToolFlag =
   | "unknown_slot"
   | "guidance_refused"
   | "guidance_refused_by_database"
+  | "slot_too_soon"
   | "port_refused";
 
 export type TurnResult = {
@@ -178,6 +181,12 @@ const executeToolCall = async (
     state.listed = state.listed.filter((candidate) => candidate.slotId !== slotId);
     state.offered = state.offered.filter((candidate) => candidate.slotId !== slotId);
   };
+  const tooSoon = (): ToolOutcome => {
+    state.flags.push("slot_too_soon");
+    forget();
+    return { kind: "continue", result: resultOf(call, { error: "that time is too soon to book, or has passed. Call list_open_slots again." }, true) };
+  };
+  if (new Date(slot.startsAt).getTime() < now.getTime() + LEAD_TIME_MS) return tooSoon();
   if (!guard.fits(slot)) {
     state.flags.push("guidance_refused");
     forget();
@@ -193,7 +202,7 @@ const executeToolCall = async (
     forget();
     return { kind: "continue", result: resultOf(call, { error: written.kind === "guidance_refused" ? GUIDANCE_REFUSAL : "that slot was taken. Call list_open_slots again." }, true) };
   }
-  return refuse("port_refused");
+  return written.kind === "too_soon" ? tooSoon() : refuse("port_refused");
 };
 
 /** Runs one turn. Never acts for any firm, policyholder, or appointment but the port's own. */
@@ -251,10 +260,11 @@ export const handleTurn = async (
     };
   }
   if (listedThisTurn) {
+    const reason = state.flags.includes("slot_too_soon") ? "That time is no longer available. " : "";
     const reply =
       state.listed.length === 0
-        ? `${context.appointment.adjusterName} has no open time that fits right now. Someone from ${context.firm.name} will follow up with you.`
-        : `${context.appointment.adjusterName} has these open times: ${state.listed.map((slot, index) => `${index + 1}) ${formatWhen(slot.startsAt, zone)}`).join(", ")}. Reply with the number that works for you.`;
+        ? `${reason}${context.appointment.adjusterName} has no open time that fits right now. Someone from ${context.firm.name} will follow up with you.`
+        : `${reason}${context.appointment.adjusterName} has these open times: ${state.listed.map((slot, index) => `${index + 1}) ${formatWhen(slot.startsAt, zone)}`).join(", ")}. Reply with the number that works for you.`;
     return { reply, outcome: "clarifying", nextState: { offeredSlots: state.listed }, flags: state.flags, movedTo: null };
   }
   const reply = neutralize(modelText).trim().slice(0, 300) || "Would you like to move your inspection to another time?";

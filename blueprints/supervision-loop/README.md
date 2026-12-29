@@ -44,7 +44,7 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 4 | `supabase/migrations/20261212300004_functions.sql` | 168–176, 201–211, 229–243 | `supervision_rule`: a supervisor's ruling, and the typed guidance it publishes as a new version |
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
-| 7 | `src/turn.ts` | 163–169, 181–196, 209–211 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
+| 7 | `src/turn.ts` | 166–172, 190–205, 218–220 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
 | 8 | `supabase/migrations/20261212300004_functions.sql` | 46–71 | `guidance_allows_slot`: whether a time fits the firm's active guidance |
 | 9 | `supabase/migrations/20261229140001_refuse_past_times.sql` | 38–41 | Where `appointment_reschedule`, as this migration restates it, calls it to refuse a time with `VL010` |
 
@@ -61,6 +61,7 @@ What it does today:
 - Stores guidance as a kind from a fixed list with typed parameters, checked in code and by a database CHECK
 - Enforces guidance at the assistant's tools, and again in the database function that books a time
 - Refuses to move an appointment to a time that has passed, for the agent and the supervisor
+- Offers new times when a policyholder picks an offered one that has passed or starts in under two hours
 - Keeps a supervisor's note for staff in a table the agent account can't read
 - Signs in as each firm's agent or supervisor with the public anon key, and never holds the service role key
 - Denies every row by default with row-level security, so one firm's flags and guidance never reach another
