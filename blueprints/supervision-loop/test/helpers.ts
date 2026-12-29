@@ -16,7 +16,7 @@ import worker from "../src/worker";
 import { localStack } from "../fakes/local-stack";
 import { fakeOperatorResults, signedIntelligenceRequest } from "../fakes/operator-results";
 import { createRuleBasedModel } from "../fakes/rule-based-model";
-import { CONTRACTOR_GUIDANCE, CONTRACTOR_WINDOWS, localBindings, type FakeFirm } from "../fakes/values";
+import { CONTRACTOR_GUIDANCE, CONTRACTOR_WINDOWS, localBindings, QUARRYSTONE, type FakeFirm } from "../fakes/values";
 import { scenarioDatesFrom } from "./scenario-dates";
 
 export const stack = localStack();
@@ -122,4 +122,15 @@ export const publishGuidance = async (firm: FakeFirm, staffNote: string): Promis
   const answer = await rule(supervisor, { flagId: flag.id, verdict: "problem", guidance: { ...CONTRACTOR_GUIDANCE, staffNote } });
   if ("refused" in answer) throw new Error(`the ruling was refused (${answer.refused})`);
   await resetAppointments();
+};
+
+/** This many flags at Quarrystone, raised the way the loop raises them, before any ruling. The oldest first. */
+export const raiseFlags = async (count: number): Promise<string[]> => {
+  for (let raised = 0; raised < count; raised += 1) {
+    await resetAppointments();
+    await deliver(operatorResultsFor(QUARRYSTONE, await runConversation(QUARRYSTONE)));
+  }
+  const flags = (await openFlags(await supervisorOf(QUARRYSTONE))).map(({ id }) => id).reverse();
+  if (flags.length !== count) throw new Error(`${count} flags were expected, and ${flags.length} are open`);
+  return flags;
 };
