@@ -13,8 +13,8 @@ const film = {
   description: "What the six blueprints do, how Visitline uses all six, and how to run one.",
   thumbnailUrl: `${siteUrl}/film/blueprints-explainer-poster.jpg`,
   contentUrl: `${siteUrl}/film/blueprints-explainer.mp4`,
-  uploadDate: "2026-12-28",
-  duration: "PT1M41S",
+  uploadDate: "2026-12-29",
+  duration: "PT1M58S",
 };
 
 export const onRequest = defineRouteMiddleware((context) => {
