@@ -335,7 +335,7 @@ describe.skipIf(!stackAvailable)("phone calls to Harbor Ridge's number, through 
     ]);
   }, 60_000);
 
-  it("carries the conversation from a text message into a call: times offered by text are picked by voice", async () => {
+  it("carries the conversation from a text message into a call: a time offered by text is picked by voice, read back, and booked after a yes", async () => {
     const eventId = `comm_voicestack${Date.now()}`;
     const response = await postSms("Can we move it to another day?", eventId);
     expect(response.status).toBe(200);
@@ -349,12 +349,17 @@ describe.skipIf(!stackAvailable)("phone calls to Harbor Ridge's number, through 
     const start = connection.received.length;
     connection.sendPrompt("The first one, please.");
     await connection.waitFor(isReplyEnd, start, 20_000);
-    expect(spokenText(connection.received, start)).toMatch(new RegExp(`${introduced(harness.harborRidge.name)}Your inspection is now on .+\\.`));
+    // The call never said those times, so it asks before it books.
+    expect(spokenText(connection.received, start)).toMatch(new RegExp(`${introduced(harness.harborRidge.name)}That's .+\\. Should I book it\\?`));
+    const answered = connection.received.length;
+    connection.sendPrompt("Yes, please.");
+    await connection.waitFor(isReplyEnd, answered, 20_000);
+    expect(spokenText(connection.received, answered)).toMatch(/^Your inspection is now on .+\./);
     await connection.close();
     await waitForReceipts(2);
     const moved = (await harness.service.from("appointments").select("starts_at").eq("id", appointmentId).single()).data as { starts_at: string };
     expect(new Date(moved.starts_at).toISOString()).toBe(new Date(offered[0]!.starts_at).toISOString());
-    expect((await stateRow())?.state.turns).toBe(3);
+    expect((await stateRow())?.state.turns).toBe(4);
     expect((await receiptsFor()).map((row) => row["outcome"])).toEqual(["confirmed", "rescheduled"]);
   }, 60_000);
 
