@@ -67,7 +67,7 @@ export const blueprints: Blueprint[] = [
     folder: "supervision-loop",
     name: "Supervision loop",
     use: "a supervisor's ruling on a mistake has to become a limit the agent follows",
-    start: "make setup, make db-start, make dev, then make conversation in a second terminal. Then run make operator-results, make flags, make rule, and make conversation again to see the change. No Twilio account needed.",
+    start: "make setup, make db-start, make dev, then make conversation in a second terminal. Then run make operator-results, rule on the flag at http://localhost:8794, and run make conversation again to see the change. The README has the sign-in. No Twilio account needed.",
     isReady: false,
   },
 ];

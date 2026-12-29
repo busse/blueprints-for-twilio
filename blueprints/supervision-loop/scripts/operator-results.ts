@@ -36,7 +36,7 @@ const main = async (): Promise<number> => {
     console.error(`Error: nothing answered on port ${values.port}. Start make dev in another terminal and wait for "Ready on".`);
     return 1;
   }
-  console.log(`The Worker answered ${response.status}. Its terminal shows whether a flag was recorded. Next: make flags.`);
+  console.log(`The Worker answered ${response.status}. Its terminal shows whether a flag was recorded. Next: rule on it at http://localhost:${values.port}, or run make flags.`);
   return response.ok ? 0 : 1;
 };
 

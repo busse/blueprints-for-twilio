@@ -4,8 +4,12 @@ This file lists the versions of this blueprint, newest first, and what each one 
 
 ## 0.4.0, December 29, 2026
 
-**What to do:** nothing in your database. If you copied `src/turn.ts`, copy `src/requested-time.ts` with it. `ToolFlag` has a new value, `slot_not_shown`. Handle it if you check every value.
+**What to do:** apply `supabase/migrations/20261229180001_rule_on_what_was_seen.sql` to your database. It adds one function and changes no data. If you're coming from a version before 0.3.0, apply that version's migration first. `hono` is a new dependency. If you use this folder's `make` commands, run `make setup` again, then `make db-reset`. If you copied `src/turn.ts`, copy `src/requested-time.ts` with it. `ToolFlag` has a new value, `slot_not_shown`. Handle it if you check every value.
 
+- Supervisors have pages. At the Worker's address, they sign in, read a flag in plain words, rule on it, pick guidance from the fixed list, and withdraw it. After a ruling, the page says what the assistant does differently from now on. `make flags`, `make rule`, and `make withdraw` still work.
+- A ruling never moved the visit that was flagged, and now that's said. The page and `make rule` say whether the visit is still booked at a wrong time and whether someone needs to contact the customer. `make flags` shows whose visit it is and when it's booked.
+- `supervision_rule_if_unchanged` rules on a flag only if the ruling in force is still the one the supervisor saw. Otherwise it refuses with the new error code `VL017`. The pages use it, so a form sent twice is recorded once, and nobody undoes a colleague's ruling without having read it.
+- The Worker now answers more than the webhook. If you deploy it and don't want the pages, change `src/worker.ts` to answer 404 for every other address, as it did before.
 - A time listed in a turn is booked in that turn only when the policyholder was shown it before, or their message names its day and clock time, as in "Can you move it to Tuesday at 9am?" Until now, a model could list times and book one the policyholder had never seen or asked for. They were told which time was booked.
 - Code decides whether a message names a time, from a short list of words it knows. With any other word in the message, the policyholder gets the open times and picks. [WRITEUP.md](WRITEUP.md#we-book-a-time-nobody-was-shown-only-when-the-message-names-it) says what stays possible.
 - A number that isn't in the offer gets open times that were looked up again. The old offer was repeated, and could include a time that had passed.

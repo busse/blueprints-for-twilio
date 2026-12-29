@@ -1,10 +1,10 @@
 # Workshop guide
 
-This guide takes you from a fresh copy of this directory through the whole supervision loop, in about 35 minutes. You don't need a Twilio account. You play the policyholder, Twilio Conversation Intelligence, and the supervisor with `make` targets, and the data comes from a local Supabase stack. For the architecture and the full list of targets, see the [README](../README.md).
+This guide takes you from a fresh copy of this directory through the whole supervision loop, in about 35 minutes. You don't need a Twilio account. You play the policyholder and Twilio Conversation Intelligence with `make` targets, and the supervisor in a browser. The data comes from a local Supabase stack. For the architecture and the full list of targets, see the [README](../README.md).
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
-The times are estimates. They come from one run in which an automated agent followed the README in a fresh copy, with the Docker images already downloaded. No person has followed this guide yet.
+The times are estimates. They come from one run in which an automated agent followed the README in a fresh copy, with the Docker images already downloaded. That run ruled on the flag in the terminal, before the blueprint had pages. No person has followed this guide yet.
 
 ## What you'll build
 
@@ -36,7 +36,7 @@ It checks Node.js, warns if Docker or the Supabase CLI is missing, and installs 
 make db-start
 ```
 
-This starts a Supabase stack named `supervision-loop` on ports 54500 to 54509, runs the five migrations, and loads `supabase/seed.sql`. It prints the stack's local address and keys when it's ready. Those keys are Supabase's fixed local defaults, never real credentials. Other local stacks keep running.
+This starts a Supabase stack named `supervision-loop` on ports 54500 to 54509, runs the six migrations, and loads `supabase/seed.sql`. It prints the stack's local address and keys when it's ready. Those keys are Supabase's fixed local defaults, never real credentials. Other local stacks keep running.
 
 On a Mac with Apple silicon and no Docker, run this in its place:
 
@@ -52,7 +52,7 @@ It starts Postgres, PostgREST, and Supabase Auth as ordinary programs, on the sa
 make dev
 ```
 
-Wrangler starts the Worker on port 8794 and prints `Ready on http://localhost:8794`. Leave it running. It logs one line for each webhook it gets.
+Wrangler starts the Worker on port 8794 and prints `Ready on http://localhost:8794`. Leave it running. It logs one line for each webhook it gets, and it serves the supervisor's pages at the same address.
 
 ## 5. Run the loop (8 minutes)
 
@@ -70,18 +70,20 @@ make operator-results
 
 This plays Conversation Intelligence. It prints the two operators' results, built from what the conversation really did, and posts them to the Worker, signed. The `make dev` terminal shows `"event":"supervision.flagged"` with `"severity":"high"`.
 
-```sh
-make flags
-make rule
-```
+Now you're Gail Potter, the supervisor:
 
-As Gail Potter, list the open flag, then rule it a problem. The ruling publishes guidance of the kind `contractor_availability` for inspections, with a note for staff that the assistant never sees.
+1. Open http://localhost:8794 and sign in with `gail.potter@quarrystone.example` and `local-only-quarrystone-supervisor`.
+2. Open the flag. It says that Donna's inspection is booked at 8:00am, that the contractor works weekdays from 1 to 5pm, and that the assistant didn't check.
+3. Select **A problem**. Under "Guidance for the assistant", select **Check the contractor's availability before rebooking**. Add a note if you like. The assistant never sees it.
+4. Select **Record ruling**. "What changes now" says what the assistant does from its next reply. It also says that this visit is still booked at 8:00am, so someone needs to contact Donna.
+
+To do the same in the terminal, run `make flags`, then `make rule`.
 
 ```sh
 make conversation
 ```
 
-The same two messages now get only afternoon times, and the booking fits the roofer's hours. Run `make operator-results` again, and nothing is flagged.
+The same two messages now get only afternoon times, and the booking fits the roofer's hours. Load the flag's page again, and it says that the visit moved. The ruling didn't move it. Donna did, by writing again. Run `make operator-results` again, and nothing is flagged.
 
 ## 6. Try to break it (3 minutes)
 
@@ -120,5 +122,6 @@ It stops this blueprint's stack and deletes its data, so the next `make db-start
 | `make db-start-direct` says the database did not start | Read the logs in `.direct-database/logs/`, then run it again. |
 | `make operator-results` says nothing answered on port 8794 | Start `make dev` in another terminal and wait for `Ready on`. |
 | `make operator-results` says there's no conversation yet | Run `make conversation` first. |
+| The sign-in page refuses Gail | Check that you used the password above. Each firm's supervisor has their own. |
 | `make rule` says there's no open flag | Run `make operator-results` after a conversation that booked a morning. If guidance is already active, run `make withdraw` or `make db-reset` first. |
 | A conversation says no upcoming inspection was found | The seed's inspection has passed or was cancelled. Run `make db-reset`. |

@@ -21,6 +21,7 @@ The operators run a language model inside Twilio over each conversation's transc
 | Package | Purpose | License |
 |---|---|---|
 | `@supabase/supabase-js` | Signs in as each firm's agent or supervisor and reads through row-level security | MIT |
+| `hono` | Routes the supervisor's pages, escapes their HTML, and sets the cookie | MIT |
 | `wrangler` | Runs, bundles, and deploys the Worker | MIT OR Apache-2.0 |
 | `@cloudflare/workers-types` | Workers type definitions | MIT OR Apache-2.0 |
 | `typescript` | Type checking | Apache-2.0 |
@@ -35,8 +36,10 @@ Check every license in `package-lock.json` before you publish.
 
 - All data in the repo and in the tests is synthetic. Both firms, both contractors, and every person are fictional, and phone numbers come from the 555-0100 to 555-0199 range.
 - A flag holds an operator's validated result (enums and booleans), the conversation id, and the policyholder and appointment ids. It holds no transcript and no text from the conversation.
+- The supervisor's pages show a policyholder's name and phone number and the contractor's phone number to that firm's supervisors only.
 - A supervisor's notes are stored for staff only. The agent account can't read them, and they never reach a model.
 - Each firm's flags, rulings, guidance, and notes stay in that firm's rows. The tests check this against the database.
+- The pages set one cookie, for the supervisor's sign-in. They load nothing from another site.
 - The Worker's logs hold no message text, phone number, operator wording, or secret.
 - The blueprint doesn't train or fine-tune a model.
 
