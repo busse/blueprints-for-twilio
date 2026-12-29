@@ -1,6 +1,6 @@
-// How a conversation can end, and which endings count as a success. This is
-// the piano tuner's list. In your own project, change it here and in the
-// `outcome` rule in migrations/0001_receipts.sql. No other file lists them.
+// How a conversation can end, and which endings count as a success. In your
+// own project, change this piano tuner's list here, in 0001_receipts.sql, and
+// in 0003_unknown_figures.sql if you run it. Both are in migrations/.
 
 export const OUTCOMES = ["confirmed", "rescheduled", "cancelled", "handed_to_person", "no_action"] as const;
 export type Outcome = (typeof OUTCOMES)[number];

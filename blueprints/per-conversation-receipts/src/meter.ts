@@ -95,7 +95,7 @@ const sumKnown = (total: number | null, next: number | null | undefined): number
 /** A meter's running figures between two texts: plain data, so it can be saved as JSON. It holds no message text and no phone number. */
 export type RunningFigures = ConversationUsage & Omit<ConversationTiming, "endedAt">;
 
-/** Pass false if your project doesn't use Twilio Conversation Orchestrator. Its characters then stay at 0, and a receipt has no charge for them. */
+/** Pass false if your project doesn't use Twilio Conversation Orchestrator. Its characters are then no longer counted. A conversation already open keeps what it has. */
 export type MeterOptions = { usesConversationOrchestrator?: boolean };
 
 /** Every figure known, at 0. Or, for a conversation that was already open when metering began, every usage figure unknown. */

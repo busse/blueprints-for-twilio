@@ -53,7 +53,7 @@ export const prepareReceipt = (database: D1Database, input: FinishedConversation
   const { usage, timing } = input.metered;
   const version = priceListVersionAt(new Date(timing.endedAt));
   if (!version) throw new Error(`no price list version is in effect on ${timing.endedAt.slice(0, 10)}`);
-  if (isSuccess(input.outcome) && input.appointmentId === null) throw new Error(`a ${input.outcome} conversation must name its appointment`);
+  if (isSuccess(input.outcome) && input.appointmentId === null) throw new Error(`a ${input.outcome} conversation counts as a success, so it needs an appointmentId, the id of what it's about`);
   const estimate = estimateCost(usage, version);
   const statement = database
     .prepare(

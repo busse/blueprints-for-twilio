@@ -33,7 +33,7 @@ The imports have no file extensions, so run the code with a bundler or `tsx`, or
 
 ### Your outcomes
 
-The outcomes are in both `src/outcomes.ts` and the migration. Change them together, before you run the migration. `test/outcomes.test.ts` fails if they differ. To add an outcome once the table holds receipts, write a new migration that rebuilds the table, as `0003_unknown_figures.sql` does, because SQLite can't change a CHECK.
+The outcomes are in both `src/outcomes.ts` and the migration. Change them together, before you run the migration. `0003_unknown_figures.sql` lists them too, so if you run it, change it as well. `test/outcomes.test.ts` fails if they differ. To add an outcome once the table holds receipts, write a new migration that rebuilds the table, as `0003_unknown_figures.sql` does, because SQLite can't change a CHECK.
 
 `appointmentId`, and `appointment_id` in the table, hold the id of whatever a success is about, such as a pickup or an order. A success has to have one, and two successes with the same id count once. You can keep the name and store your own id in it. To rename it, change `src/receipts.ts`, `src/report.ts`, `src/open-conversations.ts`, and the table together.
 
@@ -45,7 +45,7 @@ The meter counts Twilio Conversation Orchestrator characters unless you tell it 
 { conversationId, modelName, startedAt, usesConversationOrchestrator: false }
 ```
 
-Without it, every receipt has a charge for a product you don't use.
+Without it, every receipt has a charge for a product you don't use. If you add the option later, new conversations stay at 0. One that's already open keeps the characters counted before, and is charged for them. If its figure was saved as unknown, it stays unknown, and the receipt is partial.
 
 ### Another channel
 
@@ -72,7 +72,7 @@ On another database, keep three rules. Save null as null. Save figures only if n
 
 ### Conversations already open when you switch receipts on
 
-Their earlier usage was never counted, so pass `earlierUsage: "unknown"` with those conversations, on every text. To tell which ones they are, keep the time you switched receipts on, and compare each conversation's start with it. Every usage figure is then null and stays null, except Conversation Orchestrator characters if you don't use that product, and the receipt is partial with a total of 0. It tells you that the conversation happened and how it ended, and not what it cost.
+Their earlier usage was never counted, so pass `earlierUsage: "unknown"` with those conversations, on every text. To tell which ones they are, keep the time you switched receipts on, and compare each conversation's start with it. Every usage figure is then null and stays null, except Conversation Orchestrator characters if you pass `usesConversationOrchestrator: false` from the first metered text, and the receipt is partial with a total of 0. It tells you that the conversation happened and how it ended, and not what it cost.
 
 The start time, the turns, and the model's time can't be null. Pass the real start time if your project has it. The turns and the model's time count from the switch. If an old conversation ends with no text after the switch, `meterText` refuses the receipt, so count that conversation separately.
 

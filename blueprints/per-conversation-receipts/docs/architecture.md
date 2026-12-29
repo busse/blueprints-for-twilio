@@ -28,7 +28,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 | `model_name`, `input_tokens`, `output_tokens` | The model, and its tokens over every call. Input counts the cache's reads and writes too. | The tokens, when the conversation was already open before metering began |
 | `cache_read_tokens`, `cache_write_tokens` | The part of the input read from and written to the prompt cache | Yes, when any call didn't report it, or the conversation was already open |
 | `outbound_segments`, `inbound_segments` | SMS segments each way, estimated from the text | Inbound, when the channel didn't have a text. Both, when the conversation was already open |
-| `orchestrator_characters` | Characters Conversation Orchestrator ingested, in and out, as Unicode code points | Yes, with the inbound segments. Always 0 when the project passes `usesConversationOrchestrator: false` |
+| `orchestrator_characters` | Characters Conversation Orchestrator ingested, in and out, as Unicode code points | Yes, with the inbound segments. 0 when the project passes `usesConversationOrchestrator: false` from the conversation's first text |
 | `memory_recalls` | Conversation Memory recalls | Yes, when the conversation was already open |
 | `price_list_version`, `estimated_cost_micro_usd`, `cost_partial`, `cost_lines` | The estimate when the conversation ended, and each line with its status | No |
 

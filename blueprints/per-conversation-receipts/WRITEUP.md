@@ -81,7 +81,7 @@ The alternative was to record 0 for what wasn't measured, which keeps every tota
 
 ### The price list holds only what a receipt can measure
 
-Visitline's price list also prices Conversation Memory generation and Twilio Conversation Intelligence operators, which no receipt can measure. So every one of its receipts is partial, and the partial mark no longer tells a reader which receipts to doubt. Here the price list prices model tokens, the prompt cache, SMS segments each way, Conversation Orchestrator characters, and memory recalls. A project that doesn't use Conversation Orchestrator passes `usesConversationOrchestrator: false`, and its characters stay at 0. Everything else is in "What receipts can't see" below, and the usage report shows its size.
+Visitline's price list also prices Conversation Memory generation and Twilio Conversation Intelligence operators, which no receipt can measure. So every one of its receipts is partial, and the partial mark no longer tells a reader which receipts to doubt. Here the price list prices model tokens, the prompt cache, SMS segments each way, Conversation Orchestrator characters, and memory recalls. A project that doesn't use Conversation Orchestrator passes `usesConversationOrchestrator: false`, and the characters of its new conversations stay at 0. Everything else is in "What receipts can't see" below, and the usage report shows its size.
 
 The tradeoff is that a receipt's total leaves those costs out without marking itself partial. That's why the usage report exists, and why the report's labels say "estimated cost at list prices."
 
