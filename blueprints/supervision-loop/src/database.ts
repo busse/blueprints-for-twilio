@@ -195,7 +195,7 @@ export type StaffFlag = OpenFlag & {
   /** When the visit was booked for as the flag was raised. Null on a flag from before the database kept it. */
   flaggedTime: { startsAt: string; endsAt: string } | null;
   policyholder: { name: string; phone: string } | null;
-  appointment: { kind: "inspection" | "policy_review"; status: string; startsAt: string; endsAt: string; contractorPhone: string | null; adjusterName: string | null } | null;
+  appointment: { id: string; kind: "inspection" | "policy_review"; status: string; startsAt: string; endsAt: string; contractorPhone: string | null; adjusterName: string | null } | null;
   /** The one in force first, then the newest first. */
   rulings: StaffRuling[];
 };
@@ -203,7 +203,7 @@ export type StaffFlag = OpenFlag & {
 const GUIDANCE_COLUMNS = "id, kind, parameters, version, status, published_at, ended_at, guidance_notes(note)";
 const FLAG_COLUMNS =
   "id, rule, severity, state, operator_name, operator_result, conversation_id, created_at, flagged_starts_at, flagged_ends_at, policyholders(name, phone), " +
-  `appointments(kind, status, starts_at, ends_at, contractor_phone, adjusters(name)), supervision_rulings(id, verdict, note, superseded_by, decided_by, decided_at, guidance_entries(${GUIDANCE_COLUMNS}))`;
+  `appointments(id, kind, status, starts_at, ends_at, contractor_phone, adjusters(name)), supervision_rulings(id, verdict, note, superseded_by, decided_by, decided_at, guidance_entries(${GUIDANCE_COLUMNS}))`;
 
 type GuidanceRow = {
   id: string; kind: string; parameters: unknown; version: number; status: StaffGuidance["status"]; published_at: string; ended_at: string | null;
@@ -213,7 +213,7 @@ type RulingRow = {
   id: string; verdict: SupervisionVerdict; note: string | null; superseded_by: string | null; decided_by: string; decided_at: string;
   guidance_entries: GuidanceRow | GuidanceRow[] | null;
 };
-type AppointmentRow = { kind: "inspection" | "policy_review"; status: string; starts_at: string; ends_at: string; contractor_phone: string | null; adjusters: { name: string } | null };
+type AppointmentRow = { id: string; kind: "inspection" | "policy_review"; status: string; starts_at: string; ends_at: string; contractor_phone: string | null; adjusters: { name: string } | null };
 type FlagRow = {
   id: string; rule: FlagRule; severity: string; state: string; operator_name: string; operator_result: Record<string, unknown>; conversation_id: string; created_at: string;
   flagged_starts_at: string | null; flagged_ends_at: string | null; policyholders: { name: string; phone: string } | null; appointments: AppointmentRow | null; supervision_rulings: RulingRow[];
@@ -232,7 +232,7 @@ const staffFlag = (row: FlagRow): StaffFlag => {
     isOpen: row.state === "open",
     flaggedTime: row.flagged_starts_at && row.flagged_ends_at ? { startsAt: row.flagged_starts_at, endsAt: row.flagged_ends_at } : null,
     policyholder: one(row.policyholders),
-    appointment: appointment && { kind: appointment.kind, status: appointment.status, startsAt: appointment.starts_at, endsAt: appointment.ends_at, contractorPhone: appointment.contractor_phone, adjusterName: one(appointment.adjusters)?.name ?? null },
+    appointment: appointment && { id: appointment.id, kind: appointment.kind, status: appointment.status, startsAt: appointment.starts_at, endsAt: appointment.ends_at, contractorPhone: appointment.contractor_phone, adjusterName: one(appointment.adjusters)?.name ?? null },
     rulings: [...row.supervision_rulings]
       .sort((left, right) => Number(left.superseded_by !== null) - Number(right.superseded_by !== null) || Date.parse(right.decided_at) - Date.parse(left.decided_at))
       .map((ruling) => {
@@ -277,6 +277,21 @@ export const guidanceInForce = async (session: Session): Promise<GuidanceInForce
     const entry = row.status === "active" ? staffGuidance(row, one(row.supervision_rulings)?.flag_id ?? null) : null;
     return entry ? [{ ...entry, askedBy: rows.filter((other) => other.kind === row.kind && other.scope_key === row.scope_key).length }] : [];
   });
+};
+
+/** How many rulings a withdrawal ended the guidance for. It ends every version they asked for at one instant. */
+export const rulingsEndedWith = async (session: Session, { guidance, endedAt }: StaffGuidance): Promise<number> => {
+  const { data, error } = await session.client
+    .from("guidance_entries")
+    .select("kind, parameters")
+    .eq("firm_id", session.firmId)
+    .eq("status", "withdrawn")
+    .eq("kind", guidance.kind)
+    .eq("ended_at", endedAt);
+  if (error) throw new Error(`guidance could not be read (${error.code ?? "unknown"})`);
+  return ((data ?? []) as { kind: string; parameters: unknown }[]).filter(
+    (row) => readGuidanceParameters(row.kind, row.parameters)?.parameters.appointment_kind === guidance.parameters.appointment_kind,
+  ).length;
 };
 
 /** The weekly hours the firm has on file for each contractor. A phone with none has no key. */

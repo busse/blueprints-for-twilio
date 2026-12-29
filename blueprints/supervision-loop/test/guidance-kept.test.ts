@@ -4,9 +4,9 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { guidanceInForce, openFlags, rule, withdrawGuidance, type Session } from "../src/database";
+import { guidanceInForce, rule, withdrawGuidance, type Session } from "../src/database";
 import { CONTRACTOR_GUIDANCE, QUARRYSTONE } from "../fakes/values";
-import { DATES, deliver, operatorResultsFor, resetAppointments, resetScenario, runConversation, serviceClient, supervisorOf } from "./helpers";
+import { DATES, raiseFlags, resetAppointments, resetScenario, runConversation, serviceClient, supervisorOf } from "./helpers";
 
 const POLICY_REVIEWS = { kind: "contractor_availability", parameters: { appointment_kind: "policy_review" } } as const;
 
@@ -15,17 +15,6 @@ beforeEach(async () => {
   await resetScenario();
   supervisor = await supervisorOf(QUARRYSTONE);
 });
-
-/** This many flags, raised before any ruling, the oldest first. */
-const raiseFlags = async (count: number): Promise<string[]> => {
-  for (let raised = 0; raised < count; raised += 1) {
-    await resetAppointments();
-    await deliver(operatorResultsFor(QUARRYSTONE, await runConversation(QUARRYSTONE)));
-  }
-  const flags = (await openFlags(supervisor)).map(({ id }) => id).reverse();
-  expect(flags).toHaveLength(count);
-  return flags;
-};
 
 const ask = async (flagId: string, guidance: typeof CONTRACTOR_GUIDANCE | typeof POLICY_REVIEWS = CONTRACTOR_GUIDANCE, session = supervisor) =>
   expect(await rule(session, { flagId, verdict: "problem", guidance })).toHaveProperty("rulingId");

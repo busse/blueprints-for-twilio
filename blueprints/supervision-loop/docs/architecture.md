@@ -62,7 +62,7 @@ sequenceDiagram
 | The assistant books only with two hours' notice | The open-slot search in `src/slots.ts`, and before every reschedule in `src/turn.ts` | `test/database.test.ts` |
 | Only supervisors rule, publish, and withdraw | `require_role` in each function | `test/database.test.ts` |
 | Only a firm's own supervisor sees its flags and guidance on the pages | The read policies, with the supervisor's own token, and `src/session.ts` | `test/pages.test.ts` |
-| Guidance stays in force while any ruling in force asks for it, and withdrawing it ends it for all of them | `supervision_rule` and `guidance_withdraw`, one at a time in a firm | `test/guidance-kept.test.ts` |
+| Guidance stays in force while any ruling in force asks for it, and withdrawing it ends it for all of them | `supervision_rule` and `guidance_withdraw`, one at a time in a firm | `test/guidance-kept.test.ts`, `test/guidance-repair.test.ts` |
 | A ruling never replaces one its author didn't see | `supervision_rule_if_unchanged` | `test/pages.test.ts` |
 | The page says what's true of the flagged visit now | `src/visit.ts`, from the stored appointment | `test/pages.test.ts` |
 | A form from another site changes nothing | `isSameOrigin` in `src/session.ts` | `test/pages.test.ts` |
