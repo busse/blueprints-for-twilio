@@ -173,6 +173,8 @@ So, how do you use them? Hand one to the AI coding tool you already use. Paste t
 
 Next, it runs the blueprint on your computer, with made-up data. In our run, that took about a minute. Then, ask it for a plan. Nothing in your own project changes, until you say yes.
 
+On screen: that part is from a real run on December 29, 2026, shortened. An AI tool played the developer, and the yes at the end is drawn.
+
 Would you rather do it by hand? The same commands work for you, and a write-up takes you to the lines that matter. The code is open.
 
 So that's Blueprints for Twilio. Six answers, for what comes after hello. One demo, that puts them all together. Which one do you need first?
