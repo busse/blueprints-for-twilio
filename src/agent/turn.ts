@@ -47,6 +47,7 @@ import {
 } from "./prompt";
 import {
   asksAboutOwnTime,
+  asksToWait,
   asksWhetherTimeStillWorks,
   invitesNothingElse,
   isNothingElse,
@@ -57,6 +58,8 @@ import {
   readPartOfDayAnswer,
   readOpenTimesRequest,
   readWeekendQuestion,
+  saysBookIt,
+  saysDoNotBook,
   weekendDayWords,
 } from "./plain-intents";
 import { screenClaims, type ClaimScreen } from "./reply-claims";
@@ -125,7 +128,9 @@ export type TurnFlag =
    * a choice of an offered time, or a request for open times), because the
    * code read nothing in the message. Stored as a receipt signal.
    */
-  | "code_reading_missed";
+  | "code_reading_missed"
+  /** An offered time was read back before booking, because the choice wasn't plain or the list may not have been heard. */
+  | "choice_read_back";
 
 /** Carried by the host from one turn's result to the next turn's input. */
 export type ConversationState = {
@@ -135,11 +140,15 @@ export type ConversationState = {
   tokensUsed: number;
   offeredSlots: readonly OfferedSlot[];
   /**
-   * The whole list, when the policyholder heard or saw only part of it.
-   * offeredSlots then holds that part, and no other time can be picked. A
-   * channel sets it, with listNotHeard. Absent otherwise.
+   * How many of the offered times, from the first, the policyholder surely
+   * heard or saw. A choice of any other is read back before it's booked. A
+   * channel sets it, with timesSurelyHeard. Absent means all of them.
    */
-  unheardList?: readonly OfferedSlot[];
+  heardTimes?: number;
+  /** The start time the last reply asked about, as in "Should I book it?". A plain yes books it. Absent when it asked about none. */
+  asked?: string;
+  /** Set when they may not have heard that question, or something was said after it. It's asked again before a yes counts. */
+  askedUnheard?: boolean;
   transcript: readonly TranscriptEntry[];
   /**
    * Turns in a row with no action. Optional so a host without it starts at
@@ -165,9 +174,12 @@ export const initialConversationState: ConversationState = {
   completedActions: [],
 };
 
-/** The state once the policyholder is known to have heard or seen only the first times of the last list. */
-export const listNotHeard = (state: ConversationState, list: readonly OfferedSlot[], heard: number): ConversationState =>
-  heard >= list.length ? state : { ...state, offeredSlots: list.slice(0, heard), unheardList: list };
+/** The state once a channel can't be sure the policyholder heard more than the first times of what the last reply named. */
+export const timesSurelyHeard = (state: ConversationState, named: number, heard: number): ConversationState => ({
+  ...state,
+  ...(named === state.offeredSlots.length && heard < named ? { heardTimes: heard } : {}),
+  ...(state.asked !== undefined && heard < 1 ? { askedUnheard: true } : {}),
+});
 
 export type TurnInput = {
   /** Resolved by the host from the number the message arrived on. Never from message text. */
@@ -215,7 +227,11 @@ export type TurnDependencies = {
   clock?: () => number;
 };
 
-export type TurnAction = ExecutedAction | { kind: "slots_offered"; slots: readonly OfferedSlot[] };
+export type TurnAction =
+  | ExecutedAction
+  | { kind: "slots_offered"; slots: readonly OfferedSlot[] }
+  /** Asked about one offered time ("Should I book it?"), or which of a few they meant. */
+  | { kind: "times_asked"; slots: readonly OfferedSlot[] };
 
 /** Where the turn spent its time, in milliseconds. It holds no content. */
 export type TurnTiming = {
@@ -392,6 +408,7 @@ const completedActionsFor = (actions: readonly TurnAction[], context: Conversati
       case "handed_off":
         return [{ kind: "handed_off", at }];
       case "slots_offered":
+      case "times_asked":
         return [{ kind: "slots_listed", at, startsAts: action.slots.map((slot) => slot.startsAt) }];
       default:
         return [];
@@ -442,6 +459,9 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     actions?: readonly TurnAction[];
     handoff?: Handoff | null;
     offeredSlots?: readonly OfferedSlot[];
+    /** The one time the reply asks a yes about. A list of one time asks about it too. */
+    asked?: string;
+    askedUnheard?: boolean;
     unclearTurnsInRow?: number;
     turnsWithoutAction?: number;
     /** Leaves the carried state as it was, apart from the tokens used. */
@@ -475,6 +495,8 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       ? [...(sameAppointment ? (state.completedActions ?? []) : []), ...completedActionsFor(actions, context, now.toISOString())].slice(-COMPLETED_ACTION_LIMIT)
       : [];
     const tokensUsed = state.tokensUsed + accumulator.usage.inputTokens + accumulator.usage.outputTokens;
+    const listedAgain = actions.some((action) => action.kind === "slots_offered");
+    const asked = parts.asked ?? (listedAgain && parts.offeredSlots?.length === 1 ? parts.offeredSlots[0]?.startsAt : undefined);
     if (parts.superseded) accumulator.flags.add("superseded");
     return {
       reply,
@@ -523,7 +545,8 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
             tokensUsed,
             offeredSlots: parts.offeredSlots ?? [],
             // A turn that carries the offer carries what wasn't heard of it.
-            ...(state.unheardList && parts.offeredSlots === state.offeredSlots ? { unheardList: state.unheardList } : {}),
+            ...(state.heardTimes !== undefined && parts.offeredSlots === state.offeredSlots && !listedAgain ? { heardTimes: state.heardTimes } : {}),
+            ...(asked !== undefined ? { asked, ...(parts.askedUnheard ? { askedUnheard: true } : {}) } : {}),
             transcript,
             turnsWithoutAction: parts.turnsWithoutAction ?? 0,
             completedActions,
@@ -658,8 +681,9 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     const zone = context.firm.timeZone;
     const currentWhen = formatWhen(context.appointment.startsAt, zone);
     const offered = state.appointmentId === context.appointment.id ? state.offeredSlots : [];
-    const unheardList = state.appointmentId === context.appointment.id ? (state.unheardList ?? []) : [];
-    const timesOnOffer = offered.length > 0 || unheardList.length > 0;
+    const timesOnOffer = offered.length > 0;
+    /** The offered time the last reply asked about. */
+    const askedSlot = offered.find((slot) => slot.startsAt === state.asked) ?? null;
     const completedSoFar = state.appointmentId === context.appointment.id ? (state.completedActions ?? []) : [];
     const turnsWithoutAction = (state.turnsWithoutAction ?? 0) + 1;
 
@@ -673,7 +697,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       return build({ reply: MESSAGES.closing(firmName), outcome: "no_action", turnsWithoutAction });
     };
 
-    const noAction = (parts: { reply: string; outcome: TurnOutcome; actions?: readonly TurnAction[]; offeredSlots?: readonly OfferedSlot[]; unclearTurnsInRow?: number }) =>
+    const noAction = (parts: { reply: string; outcome: TurnOutcome; actions?: readonly TurnAction[]; offeredSlots?: readonly OfferedSlot[]; asked?: string; askedUnheard?: boolean; unclearTurnsInRow?: number }) =>
       afterClassifier(() => {
         // A person who says they need nothing more is never handed off as unclear.
         if (turnsWithoutAction >= manifest.budgets.turnsWithoutActionBeforeHandoff && isNothingElse(input.message)) return closing();
@@ -844,10 +868,10 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     let executor: ExecutorState = initialExecutorState(offered);
 
     /** Runs one tool call through the executor and logs it. */
-    const runTool = async (toolCall: { id: string; name: string; arguments: unknown }) => {
+    const runTool = async (toolCall: { id: string; name: string; arguments: unknown }, chosenInCode = false) => {
       accumulator.toolNames.push(toolCall.name);
       const toolStartedMs = clock();
-      const executed = await executeToolCall(toolCall, executor, executorDependencies);
+      const executed = await executeToolCall(toolCall, executor, executorDependencies, chosenInCode);
       accumulator.toolCallMs.push({ name: toolCall.name, ms: clock() - toolStartedMs });
       executor = executed.state;
       for (const flag of executed.state.flags) accumulator.flags.add(flag);
@@ -885,33 +909,61 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     // ---------------------------------------------------------- a choice of an offered time, in code
     let choiceTried = false;
     let listedInCode = false;
-    if (injectionSignals.length === 0 && unheardList.length > 0) {
-      // They heard part of the list. A choice of a time they didn't hear, such
-      // as "the second one" after a cut-off line, may mean an earlier list. The
-      // whole list is given again, and nothing is booked.
-      const choice = resolveSlotChoice(input.message, unheardList, zone);
-      const heard = choice.kind === "one" && offered.some((slot) => slot.startsAt === choice.slot.startsAt);
-      if (choice.kind !== "none" && !heard) {
-        return noAction({
-          reply: MESSAGES.slotsOffered(context.appointment.adjusterName, unheardList.map((slot) => formatWhen(slot.startsAt, zone))),
-          outcome: "clarifying",
-          actions: [{ kind: "slots_offered", slots: unheardList }],
-          offeredSlots: unheardList,
-        });
-      }
+    /** Asks before it books. The whole list stays on offer. */
+    const readBack = (slot: OfferedSlot) => {
+      accumulator.flags.add("choice_read_back");
+      return noAction({
+        reply: MESSAGES.readBack(formatWhen(slot.startsAt, zone)),
+        outcome: "clarifying",
+        actions: [{ kind: "times_asked", slots: [slot] }],
+        offeredSlots: offered,
+        asked: slot.startsAt,
+      });
+    };
+    if (injectionSignals.length === 0 && asksToWait(input.message)) {
+      return noAction({
+        reply: MESSAGES.takeYourTime,
+        outcome: "clarifying",
+        offeredSlots: offered,
+        ...(askedSlot ? { asked: askedSlot.startsAt, askedUnheard: true } : {}),
+        unclearTurnsInRow: state.unclearTurnsInRow,
+      });
     }
     if (injectionSignals.length === 0 && offered.length > 0) {
-      const choice = resolveSlotChoice(input.message, offered, zone);
+      const saidYes = askedSlot !== null && saysBookIt(input.message);
+      if (saidYes && state.askedUnheard) return readBack(askedSlot);
+      if (askedSlot && offered.length > 1 && saysDoNotBook(input.message)) {
+        return noAction({
+          reply: MESSAGES.slotsOffered(context.appointment.adjusterName, offered.map((slot) => formatWhen(slot.startsAt, zone))),
+          outcome: "clarifying",
+          actions: [{ kind: "slots_offered", slots: offered }],
+          offeredSlots: offered,
+        });
+      }
+      const choice = saidYes ? { kind: "none" as const } : resolveSlotChoice(input.message, offered, zone, input.channel);
       if (choice.kind === "ambiguous") {
         return noAction({
           reply: MESSAGES.whichSlot(choice.slots.map((slot) => formatWhen(slot.startsAt, zone))),
           outcome: "clarifying",
+          actions: [{ kind: "times_asked", slots: choice.slots }],
           offeredSlots: offered,
         });
       }
       if (choice.kind === "one") {
+        // After a question about some of the times, "the first one" can mean the first of those.
+        const lastNamed = completedSoFar.at(-1);
+        const placeUnsure = lastNamed?.kind === "slots_listed" && lastNamed.startsAts.join() !== offered.map((slot) => slot.startsAt).join();
+        // "Tuesday is fine" can mean the Tuesday the visit is already on.
+        const isVisitDay = choice.weekdayAlone !== null && choice.weekdayAlone === localDateTime(new Date(context.appointment.startsAt), zone).isoWeekday;
+        const heard = offered.indexOf(choice.slot) < (state.heardTimes ?? offered.length);
+        // Choosing the time that was read back says yes to it.
+        const isAsked = choice.slot === askedSlot && !state.askedUnheard;
+        if (!choice.isPlain || (!isAsked && (!heard || (choice.byPosition && placeUnsure) || isVisitDay))) return readBack(choice.slot);
+      }
+      const chosen = saidYes ? askedSlot : choice.kind === "one" ? choice.slot : null;
+      if (chosen) {
         choiceTried = true;
-        const executed = await runTool({ id: "choice_1", name: "reschedule_appointment", arguments: { slot_id: choice.slot.slotId } });
+        const executed = await runTool({ id: "choice_1", name: "reschedule_appointment", arguments: { slot_id: chosen.slotId } }, true);
         if (executed.outcome.kind === "refuse") {
           if (executor.flags.includes("write_stopped")) return stoppedWrite();
           return handOff("guardrail", `A tool call was refused: ${executed.outcome.detail.slice(0, 200)}`, MESSAGES.handoffAfterFailure(firmName));
@@ -1225,6 +1277,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           listCalled = true;
           break;
         }
+        if (executed.outcome.kind === "read_back") return readBack(executed.outcome.slot);
         results.push(executed.outcome.result);
       }
       if (refusedDetail !== null) {

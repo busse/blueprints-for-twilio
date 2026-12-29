@@ -312,8 +312,8 @@ describe("two texts sent before the first one's reply", () => {
     const { harness, world, list } = await afterRefusedPick();
     await deliver(harness, text("2", NOW.toISOString()));
     expect(world.writes).toEqual([]);
-    expect(harness.sent.at(-1)!.text).toMatch(/^Corin has these open times: 1\) /);
-    // The same list is on offer, so a number written after it books.
+    expect(harness.sent.at(-1)!.text).toMatch(/^That's .+\. Should I book it\?$/);
+    // The same list is on offer, and the same number again says yes.
     expect(harness.records[FIRM_A.slug]!.states.get(FIRM_A.policyholderPhone)!.offered_slots).toEqual(list);
     await deliver(harness, text("2"));
     expect(world.writes).toMatchObject([{ operation: "reschedule", startsAt: list[1]!.starts_at }]);

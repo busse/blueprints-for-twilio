@@ -24,9 +24,10 @@
 // 9. A time listed in this turn is booked in this turn only when the
 //    policyholder was offered it before, or their message names its day and
 //    clock time in words code knows (requested-time.ts).
-// 10. An offered time isn't booked when the message says a clear no, or
-//    plainly names another number, day, or time. In a message with a word
-//    code doesn't know, the model's choice stands.
+// 10. The model never books an offered time by itself. When code didn't
+//    read a plain choice in the message, the turn reads the model's pick
+//    back, and only a plain yes books it. When the whole message says no,
+//    nothing is booked, confirmed, or proposed.
 
 import { localDateTime, zonedInstant } from "../domain/time";
 import { isBefore, isoDate, resolveDay, resolveTimeOfDay, weekdayOf } from "./dates";
@@ -199,8 +200,6 @@ export type ToolFlag =
   | "slot_number_reused"
   /** The model listed a time and picked it in one turn, and the policyholder was never offered it and didn't name it. Nothing was written. */
   | "slot_not_shown"
-  /** The message plainly names another number, day, or time than the one the model picked. Nothing was written. */
-  | "another_time_named"
   /** The model picked a time after the policyholder said a clear no. Nothing was written. */
   | "policyholder_said_no"
   /** A tool that writes, on a turn whose message carried an injection signal. Nothing was written. */
@@ -213,6 +212,8 @@ export type ExecutorState = {
   /** Slots offered in earlier turns for this same appointment. */
   offeredSlots: readonly OfferedSlot[];
   rescheduleRefusedAsOutsidePolicy: boolean;
+  /** The time that refusal was about. A proposal this turn can only ask for it. */
+  outsidePolicySlot: OfferedSlot | null;
   /** Set once a pick was refused. No other time is booked in the turn after that. */
   pickRefused: boolean;
   /** The time a refused pick named. A list later in the turn leaves it out. */
@@ -226,6 +227,7 @@ export const initialExecutorState = (offeredSlots: readonly OfferedSlot[]): Exec
   listedSlots: [],
   offeredSlots,
   rescheduleRefusedAsOutsidePolicy: false,
+  outsidePolicySlot: null,
   pickRefused: false,
   refusedSlot: null,
   action: null,
@@ -239,6 +241,8 @@ export type ToolOutcome =
   | { kind: "finish"; result: ToolResult }
   /** The picked time can't be booked. The model isn't asked again: the turn offers open times. */
   | { kind: "pick_refused"; result: ToolResult; slot: OfferedSlot }
+  /** The model picked an offered time, and the message didn't plainly choose it. The turn reads it back and asks. */
+  | { kind: "read_back"; result: ToolResult; slot: OfferedSlot }
   /** The call broke a hard rule. The turn ends with a safe handoff. */
   | { kind: "refuse"; detail: string };
 
@@ -344,6 +348,8 @@ export const executeToolCall = async (
   call: ToolCall,
   state: ExecutorState,
   dependencies: ExecutorDependencies,
+  /** True only when code read the policyholder's own plain choice of this time, or their yes to it. */
+  chosenInCode = false,
 ): Promise<{ outcome: ToolOutcome; state: ExecutorState }> => {
   const { manifest, port, context, policy, now } = dependencies;
   const guard = dependencies.slotGuard ?? NO_GUARD;
@@ -383,7 +389,9 @@ export const executeToolCall = async (
   }
 
   // After a pick that wasn't booked, the policyholder asked for neither of these.
-  const afterRefusal = state.pickRefused || (state.rescheduleRefusedAsOutsidePolicy && call.name === "confirm_appointment");
+  // Neither did one whose whole message says no to the open times.
+  const saidNo = state.offeredSlots[0] !== undefined && refusesPick(dependencies.message, state.offeredSlots[0].startsAt, state.offeredSlots, zone, now) === "no";
+  const afterRefusal = saidNo || state.pickRefused || (state.rescheduleRefusedAsOutsidePolicy && call.name === "confirm_appointment");
   if (afterRefusal && (call.name === "confirm_appointment" || call.name === "file_proposal")) {
     return {
       outcome: { kind: "continue", result: result(call, { error: "the picked time wasn't booked, so nothing else is written now. Ask the policyholder what they want." }, true) },
@@ -467,12 +475,10 @@ export const executeToolCall = async (
           };
         }
       }
-      const refusal = refusesPick(dependencies.message, slot.startsAt, state.offeredSlots, zone, now);
-      if (refusal !== null) {
-        const error = refusal === "no" ? "the policyholder said no. Leave the visit as it is." : "the policyholder named another time. Ask which one they want.";
+      if (saidNo && !chosenInCode) {
         return {
-          outcome: { kind: "continue", result: result(call, { error }, true) },
-          state: { ...withFlag(next, refusal === "no" ? "policyholder_said_no" : "another_time_named"), pickRefused: true },
+          outcome: { kind: "continue", result: result(call, { error: "the policyholder said no. Leave the visit as it is." }, true) },
+          state: { ...withFlag(next, "policyholder_said_no"), pickRefused: true },
         };
       }
       if (Date.parse(slot.startsAt) <= now.getTime()) return refusePick(call, next, slot, "that time has passed.");
@@ -480,13 +486,17 @@ export const executeToolCall = async (
       if (!verdict.fits) {
         return refusePick(call, withFlag(next, "guidance_refused"), slot, verdict.broken.map((kind) => GUIDANCE_REFUSAL[kind]).join(" "));
       }
+      // The model's reading of a choice isn't enough to book one.
+      if (!chosenInCode && !asksForTime(dependencies.message, slot.startsAt, context.appointment.startsAt, zone, now)) {
+        return { outcome: { kind: "read_back", result: result(call, { status: "asking the policyholder to confirm" }), slot }, state: next };
+      }
       const written = await port.reschedule(appointmentId, { startsAt: slot.startsAt, endsAt: slot.endsAt });
       if (written.kind === "done") {
         next = { ...next, action: { kind: "rescheduled", slot } };
         return { outcome: { kind: "finish", result: result(call, { status: "rescheduled" }) }, state: next };
       }
       if (written.kind === "outside_policy") {
-        next = { ...next, rescheduleRefusedAsOutsidePolicy: true };
+        next = { ...next, rescheduleRefusedAsOutsidePolicy: true, outsidePolicySlot: slot };
         return {
           outcome: { kind: "continue", result: result(call, { error: "outside policy. Use file_proposal.", rules: written.rules }, true) },
           state: next,
@@ -509,6 +519,12 @@ export const executeToolCall = async (
         ...(typeof input["requested_time"] === "string" ? { requested_time: input["requested_time"] } : {}),
       };
       let request: ProposalRequest;
+      const { outsidePolicySlot } = state;
+      const notWhatWasPicked = {
+        outcome: { kind: "continue" as const, result: result(call, { error: "the policyholder picked another time. Ask a supervisor only about that one." }, true) },
+        state: next,
+      };
+      if (outsidePolicySlot !== null && (change === "cancel" || differentAdjuster)) return notWhatWasPicked;
       const spokenDay = input["requested_day"];
       const spokenTime = input["requested_time"];
       const namedWeekday = input["requested_weekday"];
@@ -545,6 +561,7 @@ export const executeToolCall = async (
         if (!start || start.getTime() <= now.getTime() || start.getTime() > now.getTime() + PROPOSAL_HORIZON_MS) {
           return { outcome: { kind: "refuse", detail: "a move needs a future start within 60 days" }, state: withFlag(next, "invalid_tool_arguments") };
         }
+        if (outsidePolicySlot !== null && start.getTime() !== Date.parse(outsidePolicySlot.startsAt)) return notWhatWasPicked;
         request = {
           change: "move",
           startsAt: start.toISOString(),

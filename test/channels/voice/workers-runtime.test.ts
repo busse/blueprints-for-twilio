@@ -545,7 +545,7 @@ describe("the socket is bound to the call", () => {
 });
 
 describe("conversation continuity across channels", () => {
-  it("a caller who asked by text for other times can pick one by voice without repeating the request", async () => {
+  it("a caller who asked by text for other times can pick one by voice, which is read back first since the call never said it", async () => {
     // Firm B's policyholder, so this world hasn't been touched by the calls above.
     const payload = inboundPayload({ text: "Can I move it to another day?", from: FIRM_B.policyholderPhone, to: FIRM_B.number, eventId: "comm_voicecontinuity1" });
     const request = signedRequest(JSON.stringify(payload));
@@ -559,14 +559,15 @@ describe("conversation continuity across channels", () => {
 
     const call = await placeCall(miniflare, { from: FIRM_B.policyholderPhone, to: FIRM_B.number });
     const connection = await connect(miniflare, call, FIRM_B.policyholderPhone, FIRM_B.number);
-    const reply = await ask(connection, "The first one.");
+    expect(await ask(connection, "The first one.")).toMatch(/^That's .+\. Should I book it\?$/);
+    const reply = await ask(connection, "Yes, please.");
     expect(reply).toMatch(/^Your inspection is now on .+ with Rosalie\./);
     await connection.close();
     await snapshot(miniflare, call.callSid, true);
 
     const firmB = (await observe(miniflare)).firms[FIRM_B.slug]!;
     expect(firmB.writes.map((write) => write.operation)).toEqual(["reschedule"]);
-    expect(firmB.states[0]).toMatchObject({ turns: 2, appointment_id: OTHER.appointmentId });
+    expect(firmB.states[0]).toMatchObject({ turns: 3, appointment_id: OTHER.appointmentId });
     expect(firmB.receipts.map((receipt) => receipt.channel)).toEqual(["sms", "voice"]);
   });
 });

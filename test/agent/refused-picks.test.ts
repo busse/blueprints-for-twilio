@@ -72,13 +72,14 @@ const runPick = async (input: {
   offered: readonly string[];
   steps: readonly ScriptStep[];
   changes?: Partial<SchedulingPort>;
+  asked?: string;
 }) => {
   const world = createWorld();
   const port: SchedulingPort = { ...world.port, ...input.changes };
   const scripted = createScriptedModel(input.steps);
   const streamed: string[] = [];
   const result = await handleTurn(
-    { firmId: OWN_FIRM_ID, senderPhone: OWN.phone, message: input.message, channel: input.channel, receivedAt: NOW, state: offeredState(input.offered) },
+    { firmId: OWN_FIRM_ID, senderPhone: OWN.phone, message: input.message, channel: input.channel, receivedAt: NOW, state: { ...offeredState(input.offered), ...(input.asked ? { asked: input.asked } : {}) } },
     { port, model: scripted.model, ...(input.channel === "voice" ? { onReplySentence: (sentence: string) => streamed.push(sentence) } : {}) },
   );
   const lookup = await createWorld().port.loadContext({ firmId: OWN_FIRM_ID, senderPhone: OWN.phone, now: NOW });
@@ -87,17 +88,16 @@ const runPick = async (input: {
   return { result, world, scripted, heard };
 };
 
-// "The first one" is read in code. The other message reaches the model, which makes the pick itself.
-const ROUTES: readonly { route: string; message: string; before: readonly ScriptStep[] }[] = [
-  { route: "the code reads the choice", message: "the first one", before: [] },
-  { route: "the model makes the pick", message: "The first one suits my sister, so do that", before: [{ toolCalls: [pick(1)] }] },
+const ROUTES: readonly { route: string; message: string; isYes: boolean }[] = [
+  { route: "the code reads the choice", message: "the first one", isYes: false },
+  { route: "it's a yes to the time read back", message: "Yes, please", isYes: true },
 ];
 
 describe.each(CHANNELS)("a refused pick, on %s", (channel) => {
   describe.each(REFUSALS)("when the time $why", ({ offered, changes }) => {
-    describe.each(ROUTES)("and $route", ({ message, before }) => {
+    describe.each(ROUTES)("and $route", ({ message, isYes }) => {
       it.each(MISBEHAVIOURS)("books nothing and offers open times when the model $name", async ({ steps }) => {
-        const { result, world, heard } = await runPick({ channel, message, offered, changes, steps: [...before, ...steps] });
+        const { result, world, heard } = await runPick({ channel, message, offered, changes, steps, ...(isYes ? { asked: offered[0]! } : {}) });
         expect(world.writes).toEqual([]);
         expect(world.handoffs).toEqual([]);
         expect(result.outcome).toBe("clarifying");
@@ -110,6 +110,13 @@ describe.each(CHANNELS)("a refused pick, on %s", (channel) => {
         expect(result.nextState.offeredSlots.map((entry) => entry.startsAt)).not.toContain(offered[0]);
       });
     });
+  });
+
+  it.each(REFUSALS)("books nothing when the model makes the pick itself and the time $why", async ({ offered, changes }) => {
+    const { world, heard } = await runPick({ channel, message: "The first one suits my sister, so do that", offered, changes, steps: [{ toolCalls: [pick(1), pick(2)] }, { toolCalls: [pick(2)] }] });
+    expect(world.writes).toEqual([]);
+    // Only the database knows a time was taken, so that one is asked about first.
+    expect(heard).toMatch(offered[0] === TAKEN ? /^That's Tuesday, December 15.* Should I book it\?$/ : /^That time is no longer open\. Corin /);
   });
 
   it("books the new time the policyholder picks on the next turn", async () => {

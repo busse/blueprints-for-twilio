@@ -164,7 +164,7 @@ describe("a choice of an offered time, in code", () => {
     ["Let's go with the Monday one", 2],
     ["the Monday one works", 2],
     ["Monday at 8 is fine", 2],
-    ["I'll take the second", 1],
+    ["I'll take the second one", 1],
     ["Um, let's go with the Monday one.", 2],
   ])("%j moves the inspection, with the confirmation of the move as the reply and no model call", async (message, index) => {
     const world = createWorld();

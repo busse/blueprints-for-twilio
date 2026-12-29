@@ -54,7 +54,7 @@ A turn never throws. Malformed tool calls, unknown tools, port failures, and loo
 | `reply-claims.ts` | Whether a reply the model wrote claims an action or a time |
 | `tools.ts` | Tool definitions, argument validation, and the executor |
 | `prompt.ts`, `messages.ts`, `slots.ts`, and `turn.ts` | The prompt and the conversation record, the reply templates, open-slot search, and the turn |
-| `requested-time.ts` | Whether a message asks for one exact time, or turns down the one the model picked, both checked in code before a time is booked |
+| `requested-time.ts` | Whether a message asks for one exact time, or only says no, both checked in code before a time is booked |
 | `dates.ts` and `slot-choice.ts` | Days and times of day as people say them, and a choice of an offered time, both resolved in code |
 | `plain-intents.ts` | A plain yes to the question whether the time still works, and a move to one named day, both read in code |
 
@@ -195,30 +195,47 @@ A time the firm's policy refuses (`VL001`) still goes to the model, which can fi
 A model can also list times and pick one in the same response. The code books that time only when one of these is true:
 
 - The policyholder was offered it before, and its number hasn't come to mean another time.
-- Their message names it. Code can't tell what a sentence means, so `requested-time.ts` checks something narrower: the message has a clock time and a day, both match the slot, and every other word is on a short list. "Can you move it to Tuesday at 9am?" passes. "Tuesday at 9am doesn't work for me" doesn't. Neither does a message that describes the booked visit, such as "Can you move my inspection on Tuesday at 9am?" After "move", "change", "switch", or "put", the time must follow "to". A weekday and a clock time that are also the booked visit's don't count, unless the message gives the date.
+- Their message asks for it. Code can't tell what a sentence means, so `requested-time.ts` checks something narrower: the message has a clock time and a day, both match the slot, and the rest is one of a few plain ways to ask. "Can you move it to Tuesday at 9am?" passes. "Tuesday at 9am doesn't work for me" doesn't. Neither does a question such as "Do you need me on Tuesday at 9am?", or a message that describes the booked visit, such as "Can you move my inspection on Tuesday at 9am?" A weekday and a clock time that are also the booked visit's don't count, unless the message gives the date.
 
 Otherwise the policyholder gets the list and picks.
 
-An offered time isn't booked either when the message turns it down. The code knows a short list of phrases for a clear no, such as "none of those", "never mind", and "no thanks". It also compares the pick with a number, day, or time the message names, when it knows every other word.
+After a pick that can't be booked, or a message that only says no, such as "None of those work for me", the turn can't confirm the old visit or file a proposal. The policyholder asked for neither. After a pick that needs approval, the only proposal the turn can file is for that time. A plain "yes" after "Would you like me to ask a supervisor?" doesn't confirm the old visit. The reply asks which day and time to ask about.
 
-After any pick that isn't booked, the turn can't confirm the old visit or file a proposal. The policyholder asked for neither. A plain "yes" after "Would you like me to ask a supervisor?" doesn't confirm the old visit. The reply asks which day and time to ask about.
+### Booked at once, or read back first
 
-### Only times they heard or saw
+An offered time is booked at once only when both of these are true:
 
-A caller can cut the list off, and a second text can arrive before the first one's reply. "The second one" may then mean the earlier list. So a new time can be picked only once the policyholder has heard or seen it:
+- The message is a plain choice, which `slot-choice.ts` reads with no model: "the second one", "Thursday at 9", or "2" by text.
+- The policyholder surely heard or saw that time.
 
-- On a call, the times in the words Twilio Conversation Relay reports as heard can be picked. If it reports no words, or words that weren't sent, none can. When a prompt comes while the list is still playing and no interrupt is reported, the call estimates what was heard at the slowest speaking rate.
-- By text, a message written before the new list was sent can't pick from it. The code compares the message's `createdAt` with the time of the list, and allows 5 seconds for the reply to go out.
+Anything else that may be a choice is read back: "That's Thursday, December 17 at 9:00am. Should I book it?" A plain yes books it, and so does choosing the same time again. After a no, they get the list again. If another reply comes in between, a later yes doesn't count.
 
-A choice of any other time books nothing, and the policyholder gets the whole list again. The old list isn't used, because "the first one" could mean either.
+These are read back:
+
+- Words that can mean two things. "The second" can be a day of the month. "Two" on a call can be 2 PM. By text, "2" is the number on the list, and it's read back only when an offered time is also at 2.
+- "What about Thursday?", and a weekday the visit is already on.
+- Any offered time the model picks. A model never books one by itself.
+
+"One second" and "Hold on" get "Of course. Take your time." The times stay on offer.
+
+### What they heard or saw
+
+A caller can cut the list off, and a second text can arrive before the first one's reply. "The second one" may then mean an earlier list. So a time counts as heard only when the code can be sure:
+
+- On a call, the times in the words Twilio Conversation Relay reports as heard count. If it reports no words, or words that weren't sent, none do. With no report, the call works out when the caller began to talk and what had been said by then. It assumes the slowest speaking rate, because a wrong guess that way costs one question.
+- After the call's object restarts, and when a caller picks from a list they got by text, no time counts as heard.
+- By text, a message written before the list was sent counts none. The code compares the message's `createdAt` with the time of the list, and allows 5 seconds for the reply to go out.
+
+If the caller may not have heard the question itself, a yes gets the question once more.
 
 Two texts that arrive at the same moment run side by side, with no lock. Each is read against the list that was stored when its turn began, so both can book, and the later booking stands.
 
 This is what stays possible:
 
-- When the code can't read a choice, the model picks among the times on offer, and it can pick the wrong one. After "I'd rather not do the first", it can still book the first. The same goes for a "no" in words the list doesn't have, or in another language. The reply names the time that was booked.
-- A message can name a time in listed words and mean something else.
-- In a turn with no refused pick, a model that calls no tool writes the reply. That reply must end in a question, may name no day or time but the booked visit's outside a question, and can't use phrases such as "all set" (`reply-claims.ts`). A false claim worded as a question, such as "So Tuesday at 8am, right?", still gets through. So can one that names no time, in words the list doesn't have, with a question after it.
+- When the code can't read a choice, the model can pick the wrong time. The policyholder hears that time in the question, and it's booked if they say yes.
+- A message can be one of the plain ways to ask and mean something else.
+- The estimate of what a caller heard uses assumed speaking rates, and one second for their words to arrive. If the voice is slower than that and no interrupt is reported, a time they didn't hear can count as heard.
+- In a turn with no refused pick, a model that calls no tool writes the reply. That reply must end in a question, and can't use phrases such as "all set" (`reply-claims.ts`). Outside a question, a day or time it names in a form the code reads must be the booked visit's. That covers weekdays, clock times, dates such as "December 15", "12/15", and "the 15th", and "next week". A false claim worded as a question, such as "So Tuesday at 8am, right?", still gets through. So can one in words the code doesn't know, such as "Corin will come the day after that", with a question after it.
 
 ## Turns the code resolves with no model call
 
@@ -230,7 +247,7 @@ Every kind of turn below ends without a model call for the main reply. Each runs
 | A question about what became of a request | A request to a supervisor is on record, the message asks for its status ("any news", "was it approved"), and no injection signal | The record's own sentence about the request | `asksAboutRequest` in `prompt.ts` |
 | A question about other customers | The message asks about other customers, a queue, or a wait, and no injection signal | The fixed sentence that it can help only with this inspection | `asksAboutOtherCustomers` in `guardrail.ts` |
 | A question about the inspection's own time | One short sentence in a fixed shape ("Does my inspection time still work?"), and no injection signal | The time and adjuster from the database, and an offer to confirm. Writes nothing. Classifier. | `asksAboutOwnTime` in `plain-intents.ts` |
-| A choice of an offered time | Times were offered, and the message is only a choice of one by position, day, time, or part of the day, in at most 60 characters. A question about a time ("Is the first one good?") is not a choice, and a number after "at" is a time of day | Reschedules to it, or asks "Did you mean ...?" when it fits more than one. Classifier. | `resolveSlotChoice` in `slot-choice.ts` |
+| A choice of an offered time | Times were offered, and the message is only a choice of one by position, day, time, or part of the day, in at most 60 characters. A question about a time ("Is the first one good?") is not a choice, and a number after "at" is a time of day | Reschedules to a plain choice of a time they heard, reads any other back ([Booked at once, or read back first](#booked-at-once-or-read-back-first)), or asks "Did you mean ...?" when it fits more than one. Classifier. | `resolveSlotChoice` in `slot-choice.ts` |
 | A plain yes to "does that time still work?" | The last reply asked it about the current time ("A plain yes"), no times were offered, and the reply is only an affirmation | Confirms through `confirm_appointment`. Classifier. | `isPlainAffirmation` and `asksWhetherTimeStillWorks` in `plain-intents.ts` |
 | A move to a named day | No times were offered, the message asks to move and names one day within what open times can meet ("A move to a named day") | Lists open times from that day. Classifier. | `readMoveToDay` |
 | A move to a weekend that needs a supervisor | No times were offered, one Saturday or Sunday at a firm whose weekends need approval, on or before the deadline, with no proposal waiting ("A move to a weekend that needs a supervisor") | Files the proposal when a morning or an afternoon was named, or asks the fixed question and files on the answer. Classifier. | `readMoveToDay`, `readWeekendQuestion`, and `readPartOfDayAnswer` |

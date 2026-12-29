@@ -18,6 +18,16 @@ const DONE_PHRASES =
 
 export type ClaimScreen = "ok" | "no_question" | "claim";
 
+/** A date written with digits, or a week with no day, which readTimes leaves out: "the 15th", "12/15", "next week". */
+const OTHER_DATE = /\b(\d{1,2})(?:st|nd|rd|th)\b|\b(\d{1,2})\/(\d{1,2})\b|\b(?:next|this|following|coming) (?:week|weekend|month)\b|\btonight\b/gi;
+
+const namesOtherDate = (text: string, startsAt: string, timeZone: string, now: Date): boolean => {
+  const current = localSlot(startsAt, timeZone, now);
+  return [...text.matchAll(OTHER_DATE)].some(([, ordinal, month, day]) =>
+    ordinal !== undefined ? Number(ordinal) !== current.day : month === undefined || Number(month) !== current.month || Number(day) !== current.day,
+  );
+};
+
 /** Whether every day and clock time in the text is this one. True when it names none. */
 const namesOnlyTime = (text: string, startsAt: string, timeZone: string, now: Date): boolean =>
   !comparisons({ ...readTimes(text), partsOfDay: [] }, localSlot(startsAt, timeZone, now)).flat().includes(false);
@@ -27,6 +37,6 @@ export const screenClaims = (reply: string, currentStartsAt: string, timeZone: s
   const text = reply.replace(/[‘’ʼ]/g, "'").trim();
   if (DONE_PHRASES.test(text)) return "claim";
   const statements = sentencesOf(text).filter((sentence) => !/\?["')\]]?$/.test(sentence));
-  if (statements.some((sentence) => !namesOnlyTime(sentence, currentStartsAt, timeZone, now))) return "claim";
+  if (statements.some((sentence) => !namesOnlyTime(sentence, currentStartsAt, timeZone, now) || namesOtherDate(sentence, currentStartsAt, timeZone, now))) return "claim";
   return /\?["')\]]?$/.test(text) ? "ok" : "no_question";
 };

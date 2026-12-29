@@ -48,6 +48,10 @@ export const MESSAGES = {
     `${adjuster} has these open times: ${options.map((option, index) => `${index + 1}) ${option}`).join(", ")}. Reply with the number that works for you.`,
   /** Said ahead of the open times when the time the policyholder picked can't be booked. */
   timeNotOpen: "That time is no longer open.",
+  /** Asked before a time is booked, when the choice wasn't plain. A plain yes books it. */
+  readBack: (when: string) => `That's ${when}. Should I book it?`,
+  /** The reply to "one second". What was on offer stays on offer. */
+  takeYourTime: "Of course. Take your time.",
   /** The reply when the picked time is outside policy and the model filed no proposal. */
   timeNeedsApproval: (when: string) =>
     `That time needs a supervisor's approval, so your inspection on ${when} stays booked. ${SUPERVISOR_QUESTION}`,

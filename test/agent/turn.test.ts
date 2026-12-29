@@ -146,7 +146,7 @@ describe("outside policy", () => {
       turns: 1,
       appointmentId: OWN.appointmentId,
       offeredSlots: [
-        { slotId: "slot-1", startsAt: "2026-12-17T13:00:00.000Z", endsAt: "2026-12-17T15:00:00.000Z" },
+        { slotId: "slot-1", startsAt: "2026-12-17T12:00:00.000Z", endsAt: "2026-12-17T14:00:00.000Z" },
         { slotId: "slot-2", startsAt: "2026-12-17T14:00:00.000Z", endsAt: "2026-12-17T16:00:00.000Z" },
       ],
     };

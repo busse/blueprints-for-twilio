@@ -31,6 +31,9 @@ export const SPEECH_SLOWEST_MS_PER_CHARACTER = 75;
 /** The fastest rate, the same one greeting.ts uses for the greeting. */
 export const SPEECH_FASTEST_MS_PER_CHARACTER = GREETING_FASTEST_MS_PER_CHARACTER;
 
+/** How long a prompt can take to arrive once the caller stops talking. An assumption: Conversation Relay doesn't report it. */
+export const END_OF_SPEECH_MS = 1_000;
+
 /** How long after one answer the same words count as the same answer heard twice. */
 export const SAME_ANSWER_WINDOW_MS = 4_000;
 

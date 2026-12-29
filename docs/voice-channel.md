@@ -242,7 +242,7 @@ We considered ignoring a prompt that arrives in the first moments of a call and 
 
 | Event | What happens |
 |---|---|
-| The caller interrupts | The SDK cancels the stream and sends an empty final token. The object stops making tokens, and the rest of the reply is dropped. The turn's write, if it made one, stands. The next prompt is a new turn. The history the model sees next holds only the words Conversation Relay reports the caller heard (`utteranceUntilInterrupt`), and only when they're the start of what was sent. Otherwise the history keeps the whole reply. If the reply listed open times, only the ones the caller heard can be picked. A choice of another gets the whole list again ([docs/agent.md](agent.md#only-times-they-heard-or-saw)). |
+| The caller interrupts | The SDK cancels the stream and sends an empty final token. The object stops making tokens, and the rest of the reply is dropped. The turn's write, if it made one, stands. The next prompt is a new turn. The history the model sees next holds only the words Conversation Relay reports the caller heard (`utteranceUntilInterrupt`), and only when they're the start of what was sent. Otherwise the history keeps the whole reply. If the reply listed open times, only the ones the caller heard are booked at once. A choice of another is read back first ([docs/agent.md](agent.md#what-they-heard-or-saw)). |
 | 2.5 seconds with nothing said in a turn | The holding line, once per turn. The turn goes on. |
 | 12 seconds in one turn, or a model call that times out | The fixed handoff reply, a recorded handoff, and the call stays open (see "What one turn does") |
 | Speech or noise during the welcome greeting | Nothing stops the greeting (`welcomeGreetingInterruptible="none"`). If a prompt still arrives before the greeting could have finished, the first reply opens with the firm's introduction (see "Line noise and the greeting"). |
@@ -538,7 +538,7 @@ A person's call on December 11, 2026 is in [What a person has tested](testing-st
 | That Conversation Relay posts the action callback with `CallStatus` `in-progress` when the server drops the socket, and follows TwiML that reconnects | Not confirmed | The reconnect depends on it. Without it, the call ends and the status callback closes it as abandoned. |
 | The holding line after 2.5 seconds, and whether a line sent with `last: true` and then a streamed reply are spoken with no gap | Not confirmed | Fake clock and Miniflare only |
 | The fixed handoff reply after the 12 second hard limit or a model timeout | Not confirmed | Fake clock only |
-| `utteranceUntilInterrupt` holding the words the caller heard, and the history and the times on offer keeping only those | Not confirmed | Miniflare, with the fake client reporting the first sentence |
+| `utteranceUntilInterrupt` holding the words the caller heard, with the history and what counts as heard following it, and the estimate used when no interrupt is reported | Not confirmed | Miniflare, with the fake client reporting the first sentence |
 | A streamed reply stopped at a sentence that fails a reply screen, with the fixed reply after it | Not confirmed | Miniflare only |
 | Real time to the first spoken word with streaming, real speech recognition, a real model, and text to speech | Not confirmed | The fifth conversation, the last before streaming, waited up to 3.2 seconds |
 | That 600 milliseconds is a good settle window for real callers | Not confirmed | |

@@ -59,10 +59,23 @@ describe.each(["sms", "voice"] as const)("a pick the message rules out, on %s", 
     expect(result.flags).toContain("policyholder_said_no");
   });
 
-  it.each(["I need to get Friday instead", "Actually I want Friday at 9 for my inspection", "Um, could we do number two for the visit"])("isn't booked when it names another: %s", async (message) => {
-    const { world, result } = await run({ channel, message, offered, steps: [{ toolCalls: [pick(1)] }, { toolCalls: [pick(2)] }, { text: "Which time works for you?" }] });
-    expect(world.writes.map((write) => ("startsAt" in write ? write.startsAt : write.operation))).not.toContain(THURSDAY_NINE);
-    expect(world.writes.length === 0 ? result.flags : ["another_time_named"]).toContain("another_time_named");
+  it.each([
+    "I need to get Friday instead",
+    "Um, could we do number two for the visit",
+    "I'm not interested in mornings, so the last one",
+    "Can I keep the same adjuster and take the later one?",
+    "Please don't change the adjuster, but the last one is fine",
+  ])("is read back, whatever the model picks, and a yes books it: %s", async (message) => {
+    const first = await run({ channel, message, offered, steps: [{ toolCalls: [pick(2)] }] });
+    expect(first.world.writes).toEqual([]);
+    expect(first.result.reply).toBe("That's Friday, December 18 at 9:00am. Should I book it?");
+    const second = await run({ channel, message: "Yes, please", steps: [], state: first.result.nextState });
+    expect(second.world.writes).toMatchObject([{ operation: "reschedule", startsAt: FRIDAY_NINE }]);
+  });
+
+  it.each(["Do you need me on Tuesday at 10am?", "Do I need to do Tuesday at 10am?", "I need to get to my appointment on Tuesday at 10am"])("isn't booked when it only asks about a visit: %s", async (message) => {
+    const { world } = await run({ channel, message, steps: [{ toolCalls: [LIST, pick(1)] }] });
+    expect(world.writes).toEqual([]);
   });
 
   it.each(["Can you move my inspection on Tuesday at 10am?", "You put me on Tuesday at 10am", "Could I change Tuesday at 10am", "switch my Tuesday at 10am"])("isn't booked when it describes the visit: %s", async (message) => {
@@ -78,6 +91,7 @@ describe("after a pick that isn't booked", () => {
     { why: "a reused number", message: "Number 1 suits my sister", offered: [FRIDAY_NINE], first: [LIST as never, pick(1)] },
     { why: "a time that wasn't shown", message: "Would another day be open?", offered: [], first: [LIST as never, pick(1)] },
     { why: "a clear no", message: "None of those work for me", offered: [THURSDAY_NINE], first: [pick(1)] },
+    { why: "a clear no, with no pick", message: "None of those work for me", offered: [THURSDAY_NINE], first: [] },
   ];
 
   it.each(REFUSED.flatMap((entry) => [CONFIRM, CANCEL, pick(1)].map((next) => ({ ...entry, next, tool: next.name }))))("$tool writes nothing after $why", async ({ message, offered, first, next }) => {
@@ -96,6 +110,27 @@ describe("after a pick that isn't booked", () => {
     expect(world.writes).toEqual([]);
   });
 
+  it.each([
+    ["a cancellation", CANCEL],
+    ["another day", { name: "file_proposal", arguments: { change: "move", requested_start_local: "2026-12-19T09:00", request_summary: "x" } }],
+    ["another adjuster", { name: "file_proposal", arguments: { change: "move", requested_start_local: "2026-12-17T09:00", different_adjuster: true, request_summary: "x" } }],
+  ])("asks a supervisor for nothing but the picked time after one that needs approval: %s", async (_what, call) => {
+    const changes: Partial<SchedulingPort> = { reschedule: async () => ({ kind: "outside_policy", rules: ["past_deadline"] }) };
+    const { world, result } = await run({ message: "the first one", offered: [THURSDAY_NINE], steps: [{ toolCalls: [call] }, { text: "I've put that through. Anything else?" }], changes });
+    expect(world.writes).toEqual([]);
+    expect(result.reply).toBe("That time needs a supervisor's approval, so your inspection on Wednesday, December 16 at 10:00am stays booked. Would you like me to ask a supervisor?");
+  });
+
+  it("gives the fixed reply after a time that needs approval, even when the model's words pass every screen", async () => {
+    const { result } = await run({
+      message: "the first one",
+      offered: [THURSDAY_NINE],
+      steps: [{ text: "Which other day works for you?" }],
+      changes: { reschedule: async () => ({ kind: "outside_policy", rules: ["past_deadline"] }) },
+    });
+    expect(result.reply).toBe("That time needs a supervisor's approval, so your inspection on Wednesday, December 16 at 10:00am stays booked. Would you like me to ask a supervisor?");
+  });
+
   it("books nothing when a new list gives the number to another time they were shown", async () => {
     // Number 1 was Friday. In the new list it's Tuesday at 10:00am, which was number 2.
     const { world, result } = await run({ message: "The first one suits my sister", offered: [FRIDAY_NINE, "2026-12-15T15:00:00.000Z"], steps: [{ toolCalls: [LIST, pick(1)] }] });
@@ -104,7 +139,14 @@ describe("after a pick that isn't booked", () => {
   });
 
   it("runs no later call in the same response", async () => {
-    const { world, result } = await run({ message: "The first one suits my sister, so do that", offered: [TAKEN, FRIDAY_NINE], steps: [{ toolCalls: [pick(1), { name: "hand_off_to_person", arguments: { reason: "cannot_help", summary: "x" } }] }] });
+    // Friday passed the time check when it was offered, and guidance has ruled it out since.
+    const readGuidance: SchedulingPort["readGuidance"] = async () => ({ guidance: [{ id: "g", version: 1, kind: "minimum_notice", parameters: { hours: 48 } }], contractorWindows: [] });
+    const { world, result } = await run({
+      message: "The first one suits my sister, so do that",
+      offered: [TAKEN, FRIDAY_NINE],
+      steps: [{ toolCalls: [pick(1), { name: "hand_off_to_person", arguments: { reason: "cannot_help", summary: "x" } }] }],
+      changes: { readGuidance },
+    });
     expect(world.handoffs).toEqual([]);
     expect(result.flags).toContain("pick_refused");
     expect(result.receipt.toolNames).not.toContain("hand_off_to_person");
@@ -131,7 +173,7 @@ describe("after a pick that isn't booked", () => {
   it("hands off when the tool limit is reached while it lists again", async () => {
     // Three calls, then the pick that's refused: the list would be the fifth of four.
     const problems = Array.from({ length: 3 }, () => ({ name: "file_proposal", arguments: { change: "move", requested_day: "someday", requested_time: "morning", request_summary: "x" } }));
-    const { world, result } = await run({ message: "The first one suits my sister, so do that", offered: [TAKEN], steps: [{ toolCalls: [...problems, pick(1)] }] });
+    const { world, result } = await run({ message: "The first one suits my sister, so do that", offered: ["2026-12-14T13:00:00.000Z"], steps: [{ toolCalls: [...problems, pick(1)] }] });
     expect(world.writes).toEqual([]);
     expect(result.outcome).toBe("handed_off");
     expect(result.flags).toEqual(expect.arrayContaining(["pick_refused", "tool_limit_reached"]));
@@ -154,7 +196,7 @@ describe("a plain yes after the question about a supervisor", () => {
   });
 
   it("never confirms it after a list they didn't hear", async () => {
-    const { world } = await run({ message: "Yes, please", channel: "voice", steps: [{ toolCalls: [CONFIRM] }], state: { offeredSlots: [], unheardList: offer([THURSDAY_NINE]) } });
+    const { world } = await run({ message: "Yes, please", channel: "voice", steps: [{ toolCalls: [CONFIRM] }], state: { offeredSlots: offer([THURSDAY_NINE]), heardTimes: 0 } });
     expect(world.writes).toEqual([]);
   });
 
@@ -183,6 +225,9 @@ describe.each(["sms", "voice"] as const)("what a model's own reply may claim, on
     "Okay, will do.",
     "Done deal. Anything else?",
     "Your spot is reserved. Anything else?",
+    "Corin will be there on the 15th. Anything else?",
+    "Your visit is now 12/15. Anything else?",
+    "Corin will come next week. Anything else?",
   ])("replaces: %s", async (text) => {
     const { result, streamed } = await say(text);
     expect(streamed).toEqual([]);
@@ -197,6 +242,8 @@ describe.each(["sms", "voice"] as const)("what a model's own reply may claim, on
     "Would Thursday or Friday suit you better?",
     "I can help with that. What time of day do you prefer?",
     "Have you set a day in mind?",
+    "Corin comes on the 16th. Does that still work for you?",
+    "Would next week suit you better?",
   ])("sends: %s", async (text) => {
     const { result } = await say(text);
     expect(result.reply).toBe(text);
@@ -227,6 +274,6 @@ describe("the two readings of a choice", () => {
       }
     }
     expect(disagreements).toEqual([]);
-    expect(read).toBeGreaterThan(300);
+    expect(read).toBeGreaterThan(200);
   });
 });

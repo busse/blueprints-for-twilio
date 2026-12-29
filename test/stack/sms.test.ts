@@ -383,8 +383,14 @@ describe("text messages to Harbor Ridge's number, through the real Worker", () =
     const before = await appointment();
     expect(await turn("2", undefined, written)).toBe("clarifying");
     expect(await appointment()).toEqual(before);
-    expect((await sentReplies()).at(-1)).toMatch(/ has these open times: 1\) /);
-    expect((await storedState())?.state.offered_slots).toEqual(listed);
+    expect((await sentReplies()).at(-1)).toMatch(/^That's .+\. Should I book it\?$/);
+    const asked = await storedState();
+    expect(asked?.state.offered_slots).toEqual(listed);
+    // The question is stored within the six keys, as a last list of one time, and a yes answers it.
+    const [time] = asked?.state.completed_actions.at(-1)?.starts_ats ?? [];
+    expect(listed?.map((slot) => slot.starts_at)).toContain(time);
+    expect(await turn("Yes, please")).toBe("rescheduled");
+    expect(new Date((await appointment()).starts_at).toISOString()).toBe(time);
   }, 60_000);
 
   it("moved nothing in any other firm, and nothing left the Worker but calls to the local stack", async () => {

@@ -104,7 +104,7 @@ describe("the executor's hard rules", () => {
       { slotId: "slot-1", startsAt: "2026-12-17T14:00:00.000Z", endsAt: "2026-12-17T16:00:00.000Z" },
       { slotId: "slot-2", startsAt: "2026-12-18T14:00:00.000Z", endsAt: "2026-12-18T16:00:00.000Z" },
     ];
-    const first = await executeToolCall(call("reschedule_appointment", { slot_id: "slot-1" }), initialExecutorState(offered), { ...dependencies, port });
+    const first = await executeToolCall(call("reschedule_appointment", { slot_id: "slot-1" }), initialExecutorState(offered), { ...dependencies, port }, true);
     expect(first.outcome.kind).toBe("continue");
     expect(first.state.rescheduleRefusedAsOutsidePolicy).toBe(true);
     const second = await executeToolCall(call("reschedule_appointment", { slot_id: "slot-2" }), first.state, { ...dependencies, port });

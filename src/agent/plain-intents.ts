@@ -77,6 +77,26 @@ export const isPlainAffirmation = (message: string): boolean => {
   return words.every((word) => AFFIRMATION_HEADS.has(word) || AFFIRMATION_FILLER.has(word)) && words.some((word) => AFFIRMATION_HEADS.has(word));
 };
 
+/** "One second", "hold on". "The second one" and "one second option" aren't. */
+const PAUSE =
+  /\b(?:(?:one|1|a|just a|another) (?:second|sec|moment|minute)|(?:two|three|2|3|a few|a couple of|a couple) (?:seconds|secs|moments|minutes)|hold on|hang on)\b(?! (?:one|option|time|slot|choice)\b)/gi;
+
+const AROUND_A_PAUSE = new Set(["please", "ok", "okay", "um", "uh", "oh", "sorry", "just", "wait", "give", "me", "need", "i", "yes", "yeah", "for", "thanks", "let", "check", "look", "see", "think", "my", "calendar"]);
+
+/** The message with any request to wait taken out. The same text when there's none. */
+export const withoutPause = (message: string): string => (message.search(PAUSE) === -1 ? message : message.replace(PAUSE, " "));
+
+/** Whether the message only asks for a moment: "One second, please", "Hold on, let me check". */
+export const asksToWait = (message: string): boolean =>
+  withoutPause(message) !== message && wordsOf(withoutPause(message)).every((word) => AROUND_A_PAUSE.has(word));
+
+/** A yes to "Should I book it?". The verbs of the question count as one. */
+export const saysBookIt = (message: string): boolean =>
+  isPlainAffirmation(message.replace(/\b(?:book|do|take) (?:it|that|that one)\b/gi, " yes ").replace(/\b(?:that|this) one\b/gi, " that ").replace(/\bthat['\u2019]?d\b/gi, "that would"));
+
+/** A no to it, and nothing else. */
+export const saysDoNotBook = (message: string): boolean => /^(?:(?:um|uh|oh) )?(?:no|nope|nah|not that one)(?: (?:thanks|thank you|sorry|not that one|don't|that's wrong))?$/.test(wordsOf(message).join(" "));
+
 const MONTH_WORDS = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const WEEKDAY_WORDS = new RegExp(`\\b(${WEEKDAY_NAMES.join("|")}|today|tomorrow|tonight)\\b`, "i");
 const CLOCK_TIME = /\b\d{1,2}(:\d{2})?\s?(am|pm|a\.m\.|p\.m\.)/i;
