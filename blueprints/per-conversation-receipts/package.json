@@ -1,7 +1,7 @@
 {
   "name": "per-conversation-receipts",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "A priced receipt for every Twilio Agent Connect conversation, totaled as cost per outcome from a versioned price list",
   "type": "module",

@@ -148,7 +148,7 @@ Changed on the way over:
 | The versioned price list, with each line's source page and the date it was read, and the version in effect on a UTC date | `src/prices.ts` | `src/domain/prices.ts` |
 | The cost function: one line per item, cache reads and writes taken out of the input line, integer rounding half up, and null or unpriced figures making a receipt partial | `src/costs.ts` | `src/domain/costs.ts` |
 | SMS segment estimates and counting characters as code points | `src/meter.ts` | `src/domain/sms-segments.ts`, `src/agent/turn.ts` |
-| Cost per saved outcome two ways, from the saving conversations and fully loaded | `src/report.ts` | `src/domain/outcomes.ts` |
+| Cost per saved outcome two ways, from the saving conversations and fully loaded | `src/outcomes.ts`, `src/report.ts` | `src/domain/outcomes.ts` |
 | The usage report: leaf categories only, Twilio's `totalprice` as a check, products the receipts don't cover, and the parent categories | `scripts/usage-report.ts` | `scripts/twilio/usage-report.ts` |
 
 Changed on the way over:

@@ -8,8 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CUSTOMER, MODEL_NAME, startAssistant } from "../local/assistant";
 import { openDatabase } from "../local/database";
 import { estimateCost } from "../src/costs";
-import { createMeter, restoreMeter, type Meter, type Outcome } from "../src/meter";
+import { createMeter, restoreMeter, type Meter } from "../src/meter";
 import { meterText, type Ending } from "../src/open-conversations";
+import type { Outcome } from "../src/outcomes";
 import { priceListVersion } from "../src/prices";
 import { readReceipts } from "../src/receipts";
 
@@ -73,7 +74,7 @@ describe("the meter between texts", () => {
         receipt = await meterText(opened.database, named("conv_separate"), count, reply.outcome ? endingWith(reply.outcome) : null);
         await opened.close();
       }
-      // The figure test/units.test.ts works out by hand for this conversation in one run.
+      // The figure test/demonstration.test.ts works out by hand for this conversation in one run.
       expect(receipt).toMatchObject({ outcome: "rescheduled", timing: { turns: 3, modelMs: 1_050 }, recorded: { version: "2026-12-11", totalMicroUsd: 57_148, partial: false } });
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -179,6 +180,15 @@ describe("the meter between texts", () => {
     expect(receipt.recorded).toEqual({ version: "2026-12-11", totalMicroUsd: 0, partial: true });
     expect(estimateCost(receipt.usage, priceListVersion("2026-12-11")!).lines.map((line) => line.status)).toEqual(Array(8).fill("not_measured"));
     expect(await receiptOf("conv_already_open")).toEqual(receipt);
+  });
+
+  it("charges nothing for Conversation Orchestrator, and stays complete, in a project that doesn't use it", async () => {
+    const without = { ...named("conv_without_orchestrator"), usesConversationOrchestrator: false };
+    await meterText(database, without, oneText);
+    const receipt = (await meterText(database, without, oneText, endingWith("confirmed")))!;
+    expect(receipt.usage.orchestratorCharacters).toBe(0);
+    // 200 input tokens = 20, 20 output tokens = 10, and 2 segments each way = 33,200.
+    expect(receipt.recorded).toEqual({ version: "2026-12-11", totalMicroUsd: 33_230, partial: false });
   });
 
   it("ends a quiet conversation with nothing more to count, and refuses one with no texts", async () => {

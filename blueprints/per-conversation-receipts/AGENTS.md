@@ -27,6 +27,7 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 
 | Path | Contents | Tracked in Git |
 |---|---|---|
+| `src/outcomes.ts` | How a conversation can end, and which endings count as a success | Yes |
 | `src/meter.ts` | The per-conversation meter and the SMS segment estimate | Yes |
 | `src/prices.ts`, `src/costs.ts` | The versioned price list and the cost function | Yes |
 | `src/open-conversations.ts` | `meterText`, which saves the meter's figures between texts and writes the receipt at the end | Yes |
@@ -56,6 +57,7 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 - Use synthetic data only. Invent names and use phone numbers from 555-0100 to 555-0199.
 - Never price a missing figure as 0. A figure the meter can't measure is null, and null makes the receipt partial. A figure that's null before a save is null after it, whatever is added.
 - Save figures only through `meterText`. A save that doesn't check the version it read can erase an overlapping text.
+- Keep the outcomes in `src/outcomes.ts` and in the receipts table the same. In a new project, change both before the first receipt. Once a table holds receipts, add a migration that rebuilds it, as `0003_unknown_figures.sql` does.
 - Never edit an old price list version. Add a new one with its source and the date it was read.
 - Never add an UPDATE or DELETE path for receipts. The rows in `open_conversations` are different: they change with every text and go when the receipt is written.
 - Keep money in whole micro-dollars with integer arithmetic.

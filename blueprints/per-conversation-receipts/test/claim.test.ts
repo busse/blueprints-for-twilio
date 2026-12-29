@@ -15,7 +15,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blueprintRoot, openDatabase } from "../local/database";
 import type { ConversationUsage } from "../src/costs";
-import type { ConversationTiming, Outcome } from "../src/meter";
+import type { ConversationTiming } from "../src/meter";
+import type { Outcome } from "../src/outcomes";
 import { priceListVersion } from "../src/prices";
 import { readReceipts, recordReceipt, type StoredReceipt } from "../src/receipts";
 import { costReport } from "../src/report";
@@ -67,11 +68,11 @@ describe("claim: every conversation has a priced receipt, and cost per outcome a
     expect(report.conversations).toBe(5);
     expect(report.partialConversations).toBe(2);
     // Saved: 1 (confirmed), 2 (rescheduled), 5 (confirmed). 40,591 + 57,462 + 23,861 = 121,914.
-    expect(report.savedAppointments).toBe(3);
-    expect(report.costOfSavingConversationsMicroUsd).toBe(121_914);
+    expect(report.successes).toBe(3);
+    expect(report.costOfSuccessfulConversationsMicroUsd).toBe(121_914);
     // 121,914 / 3 = 40,638. 162,491 / 3 = 54,163.67, so 54,164.
-    expect(report.costPerSavedAppointmentMicroUsd).toBe(40_638);
-    expect(report.fullyLoadedCostPerSavedAppointmentMicroUsd).toBe(54_164);
+    expect(report.costPerSuccessMicroUsd).toBe(40_638);
+    expect(report.fullyLoadedCostPerSuccessMicroUsd).toBe(54_164);
     expect(report.byOutcome).toEqual({
       confirmed: { conversations: 2, totalMicroUsd: 64_452 },
       rescheduled: { conversations: 1, totalMicroUsd: 57_462 },
@@ -95,8 +96,8 @@ describe("claim: every conversation has a priced receipt, and cost per outcome a
     await expect(
       recordReceipt(database, { conversationId: "conv_conversation_missingfigure", appointmentId: "apt_tuning_0199", outcome: "confirmed", metered: { usage: withoutInbound as ConversationUsage, timing: fixture.conversations[0]!.timing } }),
     ).rejects.toThrow("inboundSegments must be a whole number of 0 or more, or null when it wasn't measured");
-    // The database refuses a negative figure too, whoever writes it.
-    await expect(database.prepare("INSERT INTO receipts (conversation_id, channel, outcome, started_at, ended_at, turns, model_ms, model_name, input_tokens, output_tokens, outbound_segments, inbound_segments, price_list_version, estimated_cost_micro_usd, cost_partial, cost_lines) VALUES ('x', 'sms', 'no_action', 'a', 'b', 1, 0, 'm', 0, 0, 0, -1, 'v', 0, 0, '[]')").run()).rejects.toThrow();
+    // The database refuses a negative figure too, whoever writes it. The error names the figure, so this can't pass because another rule refused the row.
+    await expect(database.prepare("INSERT INTO receipts (conversation_id, channel, outcome, started_at, ended_at, turns, model_ms, model_name, input_tokens, output_tokens, outbound_segments, inbound_segments, price_list_version, estimated_cost_micro_usd, cost_partial, cost_lines) VALUES ('x', 'sms', 'no_action', 'a', 'b', 1, 0, 'm', 0, 0, 0, -1, 'v', 0, 0, '[]')").run()).rejects.toThrow("inbound_segments >= 0");
   });
 
   it("changes the estimate under another price list version without rewriting a receipt", async () => {
@@ -112,8 +113,11 @@ describe("claim: every conversation has a priced receipt, and cost per outcome a
     expect(older.versions).toEqual(["2026-12-10"]);
     // Re-estimating under the version each receipt was recorded with gives the recorded figures back.
     expect(costReport(receipts, priceListVersion("2026-12-11")!).totalMicroUsd).toBe(costReport(receipts).totalMicroUsd);
-    // Nothing was written, and nothing can be.
     expect(await rowsAsStored()).toEqual(before);
+  });
+
+  it("refuses to update, delete, or replace a receipt", async () => {
+    const before = await rowsAsStored();
     await expect(database.prepare("UPDATE receipts SET estimated_cost_micro_usd = 0").run()).rejects.toThrow("receipts are written once and never changed");
     await expect(database.prepare("DELETE FROM receipts").run()).rejects.toThrow("receipts are written once and never deleted");
     // INSERT OR REPLACE runs no DELETE trigger, so it has a refusal of its own.

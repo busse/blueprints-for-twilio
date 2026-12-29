@@ -6,7 +6,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/per-conversation-receipts` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-per-conversation-receipts` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
-This is version 0.2.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+This is version 0.3.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
 
 Thistledown Piano Tuning is a fictional business. All data in this repo is synthetic.
 
@@ -31,22 +31,23 @@ The lifecycle picture marks where a missing figure turns a receipt partial.
 
 [docs/architecture.md](docs/architecture.md) has the components, the receipt's fields, and how the meter plugs into a platform blueprint.
 
-## The pattern in 292 lines
+## The pattern in 299 lines
 
 Read these in order. They're the receipt pattern itself: meter a conversation, save its figures between texts, price it under the version in effect, write it once, and total it.
 
 | Order | File | Lines | What it holds |
 |---|---|---|---|
-| 1 | `src/meter.ts` | 22–26, 98–155 | The outcomes, the rule for a saved appointment, and the meter, which can start from saved figures and keeps an unmeasured figure null |
-| 2 | `src/prices.ts` | 84–98 | The price list versions and the one in effect on a date |
-| 3 | `src/costs.ts` | 58–100 | Rounding half up in integers, the quantity each line prices, and `estimateCost` |
-| 4 | `migrations/0001_receipts.sql` | 12–53 | The receipts table, its CHECKs, and the triggers that refuse updates, deletes, and replacements |
-| 5 | `src/receipts.ts` | 45–79 | `prepareReceipt` and `recordReceipt`, which price a finished conversation and insert it once |
-| 6 | `migrations/0002_open_conversations.sql` | 10–14 | The table for the figures of conversations that haven't ended |
-| 7 | `src/open-conversations.ts` | 18–78 | `meterText`, which adds one text's usage to the saved figures and turns the last text into the receipt |
-| 8 | `src/report.ts` | 37–64 | `costReport`, cost per outcome and per saved appointment, as recorded or re-estimated |
+| 1 | `src/outcomes.ts` | 5–9 | The outcomes, and which ones count as a success |
+| 2 | `src/meter.ts` | 95–158 | The meter, which can start from saved figures and keeps an unmeasured figure null |
+| 3 | `src/prices.ts` | 84–98 | The price list versions and the one in effect on a date |
+| 4 | `src/costs.ts` | 58–100 | Rounding half up in integers, the quantity each line prices, and `estimateCost` |
+| 5 | `migrations/0001_receipts.sql` | 12–53 | The receipts table, its CHECKs, and the triggers that refuse updates, deletes, and replacements |
+| 6 | `src/receipts.ts` | 46–80 | `prepareReceipt` and `recordReceipt`, which price a finished conversation and insert it once |
+| 7 | `migrations/0002_open_conversations.sql` | 10–14 | The table for the figures of conversations that haven't ended |
+| 8 | `src/open-conversations.ts` | 19–80 | `meterText`, which adds one text's usage to the saved figures and turns the last text into the receipt |
+| 9 | `src/report.ts` | 39–66 | `costReport`, cost per outcome and per saved appointment, as recorded or re-estimated |
 
-That's 292 lines. The rest is scaffolding: the SMS segment estimate, the price lines' data, row mapping and formatting helpers, the stand-in conversation and local D1 database in `local/`, the commands in `scripts/`, the fixtures, and the tests.
+That's 299 lines. The rest is scaffolding: the SMS segment estimate, the price lines' data, row mapping and formatting helpers, the stand-in conversation and local D1 database in `local/`, the commands in `scripts/`, the fixtures, and the tests.
 
 ## Security and production readiness
 
@@ -85,7 +86,7 @@ Every conversation has a priced receipt, and for a fixed set of recorded convers
 
 ## Blueprint type
 
-Pattern blueprint. It's meant to run inside a platform blueprint's Worker. It has been shown on Cloudflare Workers tooling only, with D1 through Miniflare, and hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints. The meter, the price list, the cost function, and the report (`src/meter.ts`, `src/prices.ts`, `src/costs.ts`, and `src/report.ts`) are plain TypeScript with no platform dependency. Only `src/receipts.ts` and `src/open-conversations.ts` talk to storage, through a D1 binding, which fits the [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/) platform blueprint. On another platform with SQLite, keep the tables and triggers, and rewrite the queries in those two files. On another kind of database, rewrite the triggers too. [docs/adopting.md](docs/adopting.md) says what to copy and what to change.
+Pattern blueprint. It's meant to run inside a platform blueprint's Worker. It has been shown on Cloudflare Workers tooling only, with D1 through Miniflare, and hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints. The outcomes, the meter, the price list, the cost function, and the report (`src/outcomes.ts`, `src/meter.ts`, `src/prices.ts`, `src/costs.ts`, and `src/report.ts`) are plain TypeScript with no platform dependency. Only `src/receipts.ts` and `src/open-conversations.ts` talk to storage, through a D1 binding, which fits the [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/) platform blueprint. On another platform with SQLite, keep the tables and triggers, and rewrite the queries in those two files. On another kind of database, rewrite the triggers too. [docs/adopting.md](docs/adopting.md) says what to copy and what to change.
 
 ## What it runs on
 
@@ -179,12 +180,13 @@ Twilio Conversation Intelligence runs an end-of-conversation operator after the 
 - That each receipt is priced to the micro-dollar under the version in effect when the conversation ended
 - That the receipts total $0.162491, with 3 saved appointments at $0.040638 each from the saving conversations, or $0.054164 fully loaded
 - That a receipt with an unmeasured inbound segment count is partial, its line is "not measured," and a figure left out entirely is refused
-- That re-estimating under version 2026-12-10 gives $0.162086, and that no stored row changed, and that the database refuses an update or a delete
+- That re-estimating under version 2026-12-10 gives $0.162086, and that no stored row changed
+- That the database refuses to update, delete, or replace a receipt
 - That a conversation can't have a second receipt
 
 `test/open-conversations.test.ts` closes and reopens a database on disk between texts and checks that the receipt is the same as in one run. It also checks that overlapping texts lose no usage while the conversation is open, that the receipt is written and the saved figures are removed together or not at all, and that a conversation that was already open gets a partial receipt.
 
-`test/units.test.ts` covers the meter, segment estimates, the price list, the rounding, the usage report against the fake usage records, and the local conversation's receipt. If you make `estimateCost` in `src/costs.ts` read a null figure as 0 (`quantityOf(usage, item) ?? 0`), 4 of the claim test's 5 tests fail. We ran that change on December 11, 2026, and again on December 28, 2026. The parent repository's CI copies the blueprint to an empty directory and runs `make setup`, `make test`, and `make check` there.
+`test/outcomes.test.ts` checks that the code and the receipts table allow the same outcomes. `test/units.test.ts` covers the meter, segment estimates, the price list, and the rounding. `test/demonstration.test.ts` covers the usage report against the fake usage records, and the local conversation's receipt. If you make `estimateCost` in `src/costs.ts` read a null figure as 0 (`quantityOf(usage, item) ?? 0`), 4 of the claim test's 6 tests fail. We last ran that change on December 29, 2026. The parent repository's CI copies the blueprint to an empty directory and runs `make setup`, `make test`, and `make check` there.
 
 ## What has run against real Twilio
 
@@ -204,12 +206,12 @@ Automated tests cover everything in "What the test proves," against D1 in Minifl
 ## Project structure
 
 ```text
-src/                      The meter, the price list, the cost function, the saved figures, the receipt store, and the report
+src/                      The outcomes, the meter, the price list, the cost function, the saved figures, the receipt store, and the report
 local/                    The stand-in conversation and the local D1 database
 scripts/                  The chat, report, fixture, and usage report commands
 migrations/               The receipts table, its write-once triggers, and the table of open conversations
 fixtures/                 Five recorded conversations and a fake day of Twilio usage records
-test/                     The claim test, the tests of figures saved between texts, and the unit tests
+test/                     The claim test, and the tests of saved figures, outcomes, units, and the demonstration
 docs/architecture.md      Components, the receipt's fields, and how to plug the meter in
 docs/adopting.md          What to copy, change, and test in your own project
 docs/workshop-guide.md    Timed path from a fresh copy to a receipt and a report

@@ -7,7 +7,8 @@
 // under any other version without touching the rows.
 
 import { estimateCost, type ConversationUsage } from "./costs";
-import { savesAppointment, type ConversationTiming, type MeteredConversation, type Outcome } from "./meter";
+import type { ConversationTiming, MeteredConversation } from "./meter";
+import { isSuccess, type Outcome } from "./outcomes";
 import { priceListVersionAt } from "./prices";
 
 export type StoredReceipt = {
@@ -52,7 +53,7 @@ export const prepareReceipt = (database: D1Database, input: FinishedConversation
   const { usage, timing } = input.metered;
   const version = priceListVersionAt(new Date(timing.endedAt));
   if (!version) throw new Error(`no price list version is in effect on ${timing.endedAt.slice(0, 10)}`);
-  if (savesAppointment(input.outcome) && input.appointmentId === null) throw new Error(`a ${input.outcome} conversation must name its appointment`);
+  if (isSuccess(input.outcome) && input.appointmentId === null) throw new Error(`a ${input.outcome} conversation must name its appointment`);
   const estimate = estimateCost(usage, version);
   const statement = database
     .prepare(

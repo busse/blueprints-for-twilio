@@ -74,7 +74,7 @@ It reads a fake day of usage records from `fixtures/usage-records.json` and prin
 make check
 ```
 
-It runs the type check, the claim test, the tests of figures saved between texts, and the unit tests.
+It runs the type check and every test, the claim test included.
 
 ## Troubleshooting
 

@@ -10,7 +10,7 @@ import { parseArgs } from "node:util";
 
 import { openDatabase } from "../local/database";
 import { formatMicroUsd } from "../src/costs";
-import { OUTCOMES } from "../src/meter";
+import { OUTCOMES } from "../src/outcomes";
 import { PRICE_LIST_VERSIONS, priceListVersion } from "../src/prices";
 import { readReceipts } from "../src/receipts";
 import { costReport } from "../src/report";
@@ -35,9 +35,9 @@ try {
     const entry = report.byOutcome[outcome];
     if (entry.conversations > 0) console.log(`    ${outcome.padEnd(44)} ${entry.conversations} for ${money(entry.totalMicroUsd)}`);
   }
-  console.log(`  Saved appointments                             ${report.savedAppointments}`);
-  console.log(`  Per saved appointment, saving conversations    ${money(report.costPerSavedAppointmentMicroUsd)}`);
-  console.log(`  Per saved appointment, fully loaded            ${money(report.fullyLoadedCostPerSavedAppointmentMicroUsd)}`);
+  console.log(`  Saved appointments                             ${report.successes}`);
+  console.log(`  Per saved appointment, saving conversations    ${money(report.costPerSuccessMicroUsd)}`);
+  console.log(`  Per saved appointment, fully loaded            ${money(report.fullyLoadedCostPerSuccessMicroUsd)}`);
   console.log(`  Price list versions                            ${report.versions.join(", ") || "none"}`);
   if (report.partialConversations > 0) console.log("  Partial receipts leave out a figure the meter didn't measure, so a total that includes one is incomplete. It can be too low, or too high when a cache figure is missing.");
 } finally {
