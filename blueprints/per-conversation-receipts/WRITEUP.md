@@ -37,22 +37,23 @@ The lifecycle picture marks where a missing figure turns a receipt partial.
 
 This pattern has been shown on Cloudflare Workers tooling only. Its tests run the code in Node.js against a real D1 database through Miniflare, the local runtime for Workers, and no Worker has run it on Cloudflare. The Visitline receipts it was cut from run in a Worker and store receipts in Supabase. The pattern hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints.
 
-## The pattern in 292 lines
+## The pattern in 299 lines
 
 Read these in order. They're the receipt pattern itself: meter a conversation, save its figures between texts, price it under the version in effect, write it once, and total it.
 
 | Order | File | Lines | What it holds |
 |---|---|---|---|
-| 1 | `src/meter.ts` | 22–26, 98–155 | The outcomes, the rule for a saved appointment, and the meter, which can start from saved figures and keeps an unmeasured figure null |
-| 2 | `src/prices.ts` | 84–98 | The price list versions and the one in effect on a date |
-| 3 | `src/costs.ts` | 58–100 | Rounding half up in integers, the quantity each line prices, and `estimateCost` |
-| 4 | `migrations/0001_receipts.sql` | 12–53 | The receipts table, its CHECKs, and the triggers that refuse updates, deletes, and replacements |
-| 5 | `src/receipts.ts` | 45–79 | `prepareReceipt` and `recordReceipt`, which price a finished conversation and insert it once |
-| 6 | `migrations/0002_open_conversations.sql` | 10–14 | The table for the figures of conversations that haven't ended |
-| 7 | `src/open-conversations.ts` | 18–78 | `meterText`, which adds one text's usage to the saved figures and turns the last text into the receipt |
-| 8 | `src/report.ts` | 37–64 | `costReport`, cost per outcome and per saved appointment, as recorded or re-estimated |
+| 1 | `src/outcomes.ts` | 5–9 | The outcomes, and which ones count as a success |
+| 2 | `src/meter.ts` | 95–158 | The meter, which can start from saved figures and keeps an unmeasured figure null |
+| 3 | `src/prices.ts` | 84–98 | The price list versions and the one in effect on a date |
+| 4 | `src/costs.ts` | 58–100 | Rounding half up in integers, the quantity each line prices, and `estimateCost` |
+| 5 | `migrations/0001_receipts.sql` | 12–53 | The receipts table, its CHECKs, and the triggers that refuse updates, deletes, and replacements |
+| 6 | `src/receipts.ts` | 46–80 | `prepareReceipt` and `recordReceipt`, which price a finished conversation and insert it once |
+| 7 | `migrations/0002_open_conversations.sql` | 10–14 | The table for the figures of conversations that haven't ended |
+| 8 | `src/open-conversations.ts` | 19–80 | `meterText`, which adds one text's usage to the saved figures and turns the last text into the receipt |
+| 9 | `src/report.ts` | 39–66 | `costReport`, cost per outcome and per saved appointment, as recorded or re-estimated |
 
-That's 292 lines. The rest is scaffolding: the SMS segment estimate, the price lines' data, row mapping and formatting helpers, the stand-in conversation and local D1 database in `local/`, the commands in `scripts/`, the fixtures, and the tests.
+That's 299 lines. The rest is scaffolding: the SMS segment estimate, the price lines' data, row mapping and formatting helpers, the stand-in conversation and local D1 database in `local/`, the commands in `scripts/`, the fixtures, and the tests.
 
 ## Design decisions
 
@@ -80,7 +81,7 @@ The alternative was to record 0 for what wasn't measured, which keeps every tota
 
 ### The price list holds only what a receipt can measure
 
-Visitline's price list also prices Conversation Memory generation and Twilio Conversation Intelligence operators, which no receipt can measure. So every one of its receipts is partial, and the partial mark no longer tells a reader which receipts to doubt. Here the price list prices model tokens, the prompt cache, SMS segments each way, Conversation Orchestrator characters, and memory recalls. Everything else is in "What receipts can't see" below, and the usage report shows its size.
+Visitline's price list also prices Conversation Memory generation and Twilio Conversation Intelligence operators, which no receipt can measure. So every one of its receipts is partial, and the partial mark no longer tells a reader which receipts to doubt. Here the price list prices model tokens, the prompt cache, SMS segments each way, Conversation Orchestrator characters, and memory recalls. A project that doesn't use Conversation Orchestrator passes `usesConversationOrchestrator: false`, and the characters of its new conversations stay at 0. Everything else is in "What receipts can't see" below, and the usage report shows its size.
 
 The tradeoff is that a receipt's total leaves those costs out without marking itself partial. That's why the usage report exists, and why the report's labels say "estimated cost at list prices."
 
@@ -88,7 +89,7 @@ The tradeoff is that a receipt's total leaves those costs out without marking it
 
 `src/prices.ts` holds every version of the price list, oldest first. Each line names its item, its unit, its price in micro-dollars, the vendor page it came from, and the date it was read. A receipt is priced by the latest version in effect on its UTC end date, and it stores that version's name with its total.
 
-Re-estimating is a read. `costReport(receipts, version)` prices each receipt's stored usage under the version you name and writes nothing. Two triggers in `migrations/0001_receipts.sql` refuse every UPDATE and DELETE on the receipts table, so this holds for any code that touches the database, ours included. The claim test re-estimates five receipts under an older version, compares every stored row before and after, and tries an update and a delete.
+Re-estimating is a read. `costReport(receipts, version)` prices each receipt's stored usage under the version you name and writes nothing. Two triggers in `migrations/0001_receipts.sql` refuse every UPDATE and DELETE on the receipts table, so this holds for any code that touches the database, ours included. The claim test re-estimates five receipts under an older version, and compares every stored row before and after. Another test tries an update, a delete, and a replacement.
 
 The alternative was to recompute stored costs when prices change. We didn't choose it because the receipt would then say what a conversation costs today, and nobody could explain last month's report. The tradeoff is that the price list lives in code, so a new price needs a code change and a deploy, and that change goes through code review like any other.
 
@@ -100,7 +101,7 @@ The alternative was floating-point dollars. We didn't choose it because the clai
 
 ### A saved appointment is one the assistant confirmed or moved
 
-The outcome that matters is an appointment kept on the calendar. A conversation that ends "confirmed" or "rescheduled" saved one. "Cancelled," "handed to a person," and "no action" didn't. The report gives two costs per saved appointment: the cost of the saving conversations over the appointments they saved, and the fully loaded cost of every conversation over the same count.
+The outcome that matters is an appointment kept on the calendar. A conversation that ends "confirmed" or "rescheduled" saved one. "Cancelled," "handed to a person," and "no action" didn't. `src/outcomes.ts` holds that rule, and the rest of the code calls it a success, so another business changes one file and one line of the migration. The report gives two costs per saved appointment: the cost of the saving conversations over the appointments they saved, and the fully loaded cost of every conversation over the same count.
 
 Visitline has a stricter rule: a confirmation counts only while the appointment is still confirmed, and a proposal counts only once a person approves it. We left that out because it needs the appointment's current state, which belongs to the platform blueprint's data. The tradeoff is that an appointment confirmed today and cancelled tomorrow still counts here.
 
@@ -140,7 +141,7 @@ Two measured figures are estimates. SMS segments are counted from the text with 
 
 ## What has been tested
 
-Automated tests cover the claim and the parts it rests on: the claim test, the tests of figures saved between texts, and the unit tests, against D1 in Miniflare. The claim test's comments work out every total by hand. Making `estimateCost` in `src/costs.ts` read a null figure as 0 fails 4 of the 5 claim tests. We ran that change on December 11, 2026, and again on December 28, 2026.
+Automated tests cover the claim and the parts it rests on: the claim test, the tests of figures saved between texts, the outcomes test, the unit tests, and the demonstration's tests, against D1 in Miniflare. The claim test's comments work out every total by hand. Making `estimateCost` in `src/costs.ts` read a null figure as 0 fails 4 of the 6 claim tests. We last ran that change on December 29, 2026.
 
 Nothing in this blueprint has been tested by a person on a real Twilio account. Its receipts haven't been compared with a real account's bill, and the usage records it reconciles against are fake. An automated agent followed the README in a fresh copy of the blueprint, on the local path, and that run timed the workshop guide. No person has followed it yet.
 
@@ -153,7 +154,7 @@ The receipts run inside the platform blueprint's Worker. None of these steps has
 Run the Wrangler commands from the platform blueprint's directory, since this blueprint doesn't depend on Wrangler.
 
 1. Create the database with `npx wrangler d1 create receipts`, and add a D1 binding named `RECEIPTS` for it to the platform blueprint's `wrangler.toml`.
-2. Copy both files in `migrations/` into the platform blueprint's migrations directory, and apply them with `npx wrangler d1 migrations apply receipts --remote`.
+2. Copy `0001_receipts.sql` and `0002_open_conversations.sql` from `migrations/` into the platform blueprint's migrations directory, and apply them with `npx wrangler d1 migrations apply receipts --remote`.
 3. Copy `src/` into the platform blueprint, and call `meterText` after each text, with an ending on the last one, as [docs/architecture.md](docs/architecture.md) shows.
 4. Put the report behind the business's own sign-in before anyone outside it can read cost data.
 

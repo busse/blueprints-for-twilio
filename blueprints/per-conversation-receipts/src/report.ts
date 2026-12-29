@@ -4,15 +4,16 @@
 // under that version, which answers "what would these conversations cost at
 // today's prices" without rewriting a single receipt.
 //
-// Two figures for cost per saved appointment, each rounded half up to a
-// micro-dollar:
-// - from the conversations that saved one: their cost over the distinct
+// A success is an outcome that src/outcomes.ts counts as one. For the piano
+// tuner, it's a saved appointment. Two figures for cost per success, each
+// rounded half up to a micro-dollar:
+// - from the successful conversations: their cost over the distinct
 //   appointments they saved
 // - fully loaded: the cost of every conversation in the period over the same
-//   count, so the conversations that saved nothing are paid for too
+//   count, so the conversations that didn't succeed are paid for too
 
 import { estimateCost, roundedRatio } from "./costs";
-import { OUTCOMES, savesAppointment, type Outcome } from "./meter";
+import { OUTCOMES, isSuccess, type Outcome } from "./outcomes";
 import type { PriceListVersion } from "./prices";
 import type { StoredReceipt } from "./receipts";
 
@@ -26,10 +27,11 @@ export type CostReport = {
   /** Receipts with a figure that wasn't measured or wasn't priced. A total that includes one is incomplete, and can be too low, or too high when a cache figure is missing. */
   partialConversations: number;
   byOutcome: Record<Outcome, OutcomeTotal>;
-  savedAppointments: number;
-  costOfSavingConversationsMicroUsd: number;
-  costPerSavedAppointmentMicroUsd: number | null;
-  fullyLoadedCostPerSavedAppointmentMicroUsd: number | null;
+  /** Distinct appointments with a successful conversation, so two about one appointment count once. */
+  successes: number;
+  costOfSuccessfulConversationsMicroUsd: number;
+  costPerSuccessMicroUsd: number | null;
+  fullyLoadedCostPerSuccessMicroUsd: number | null;
   /** The versions behind the figures. */
   versions: string[];
 };
@@ -39,11 +41,11 @@ export const costReport = (receipts: readonly StoredReceipt[], reprice?: PriceLi
     const estimate = reprice ? estimateCost(receipt.usage, reprice) : receipt.recorded;
     return { receipt, totalMicroUsd: estimate.totalMicroUsd, partial: estimate.partial, version: estimate.version };
   });
-  const saving = priced.filter(({ receipt }) => savesAppointment(receipt.outcome));
-  const savedAppointments = new Set(saving.map(({ receipt }) => receipt.appointmentId)).size;
+  const successful = priced.filter(({ receipt }) => isSuccess(receipt.outcome));
+  const successes = new Set(successful.map(({ receipt }) => receipt.appointmentId)).size;
   const sum = (entries: typeof priced) => entries.reduce((total, entry) => total + entry.totalMicroUsd, 0);
   const totalMicroUsd = sum(priced);
-  const costOfSavingConversationsMicroUsd = sum(saving);
+  const costOfSuccessfulConversationsMicroUsd = sum(successful);
   return {
     basis: reprice ? reprice.version : "as recorded",
     conversations: priced.length,
@@ -55,10 +57,10 @@ export const costReport = (receipts: readonly StoredReceipt[], reprice?: PriceLi
         return [outcome, { conversations: matching.length, totalMicroUsd: sum(matching) }];
       }),
     ) as Record<Outcome, OutcomeTotal>,
-    savedAppointments,
-    costOfSavingConversationsMicroUsd,
-    costPerSavedAppointmentMicroUsd: roundedRatio(costOfSavingConversationsMicroUsd, savedAppointments),
-    fullyLoadedCostPerSavedAppointmentMicroUsd: roundedRatio(totalMicroUsd, savedAppointments),
+    successes,
+    costOfSuccessfulConversationsMicroUsd,
+    costPerSuccessMicroUsd: roundedRatio(costOfSuccessfulConversationsMicroUsd, successes),
+    fullyLoadedCostPerSuccessMicroUsd: roundedRatio(totalMicroUsd, successes),
     versions: [...new Set(priced.map((entry) => entry.version))].sort(),
   };
 };

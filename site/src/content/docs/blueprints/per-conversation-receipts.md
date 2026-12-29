@@ -38,6 +38,7 @@ The lifecycle picture marks where a missing figure turns a receipt partial.
 
 | Part | What it does |
 |---|---|
+| Outcomes | Lists how a conversation can end, and which endings count as a success |
 | Meter | Counts one conversation's tokens, cache reads and writes, SMS segments, Twilio Conversation Orchestrator characters, Twilio Conversation Memory recalls, and timing |
 | Price list | Versions of list prices, each line with its source page and the date it was read |
 | Open conversations | Saves the meter's figures between texts, so a conversation can span many requests |
@@ -63,7 +64,8 @@ The claim test writes five recorded conversations to a real D1 database, in Mini
 - Each receipt is priced to the micro-dollar under the version in effect when its conversation ended.
 - The receipts total $0.162491, with 3 saved appointments.
 - A receipt with an unmeasured figure is partial, its line says "not measured," and a figure left out entirely is refused.
-- Re-estimating under version 2026-12-10 gives $0.162086, no stored row changes, and the database refuses an update or a delete.
+- Re-estimating under version 2026-12-10 gives $0.162086, and no stored row changes.
+- The database refuses to update, delete, or replace a receipt.
 
 More tests close and reopen the database between texts and get the same receipt as in one run, overlap two texts in an open conversation without losing usage, and give a conversation that was already open a partial receipt.
 
@@ -93,7 +95,7 @@ D1 runs in the same Worker as the platform blueprint, and on a laptop through Mi
 
 ## Use it in your own project
 
-[The guide to using receipts in your own project](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/adopting.md) says which files to copy, what to change, how to keep the meter's figures between texts, and which tests to bring.
+[The guide to using receipts in your own project](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/adopting.md) says which files to copy, what to change, how to keep the meter's figures between texts, and which tests to bring. Your own outcomes go in one small file and one line of the migration, and a project that doesn't use Conversation Orchestrator passes one option.
 
 ## What receipts can't see
 
@@ -119,7 +121,7 @@ Visitline's receipts have been compared with a real bill twice. The first time w
 
 ## What automated tests cover and what a person has tested
 
-Automated tests cover the claim and the meter, its figures saved between texts, the price list, the rounding, and the usage report, against D1 in Miniflare. Nothing in this blueprint has been tested by a person on a real Twilio account, its receipts haven't been compared with a real bill, and the usage records it reconciles against are fake. An automated agent followed the blueprint's README in a fresh copy, on the local path, and that run timed the workshop guide. No person has followed it yet.
+Automated tests cover the claim and the meter, its figures saved between texts, the price list, the rounding, the outcomes, and the usage report, against D1 in Miniflare. Nothing in this blueprint has been tested by a person on a real Twilio account, its receipts haven't been compared with a real bill, and the usage records it reconciles against are fake. An automated agent followed the blueprint's README in a fresh copy, on the local path, and that run timed the workshop guide. No person has followed it yet.
 
 ## State
 

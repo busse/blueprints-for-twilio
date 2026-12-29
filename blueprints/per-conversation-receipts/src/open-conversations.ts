@@ -12,10 +12,11 @@
 // which is one transaction: both happen or neither does.
 
 import { checkUsage } from "./costs";
-import { firstFigures, restoreMeter, type Meter, type Outcome, type RunningFigures } from "./meter";
+import { firstFigures, restoreMeter, type Meter, type MeterOptions, type RunningFigures } from "./meter";
+import type { Outcome } from "./outcomes";
 import { prepareReceipt, type StoredReceipt } from "./receipts";
 
-export type OpenConversation = {
+export type OpenConversation = MeterOptions & {
   conversationId: string;
   modelName: string;
   startedAt: Date;
@@ -39,7 +40,8 @@ const checkedFigures = (figures: RunningFigures): RunningFigures => {
  * Adds one text's usage to its conversation and saves it. Given an ending, it
  * also writes the receipt and returns it. `count` can run more than once, so
  * it should only call the meter it's given, and it must not be async. The
- * start time and `earlierUsage` count on the first text only. To end a
+ * start time and `earlierUsage` count on the first text only. Pass
+ * `usesConversationOrchestrator` the same way on every text. To end a
  * conversation that went quiet, pass a `count` that adds nothing.
  */
 export const meterText = async (database: D1Database, conversation: OpenConversation, count: (meter: Meter) => void, ending: Ending | null = null): Promise<StoredReceipt | null> => {
@@ -51,7 +53,7 @@ export const meterText = async (database: D1Database, conversation: OpenConversa
     }
     const earlier = saved ? checkedFigures(JSON.parse(saved.figures) as RunningFigures) : firstFigures(conversation);
     if (earlier.modelName !== conversation.modelName) throw new Error(`this conversation is metered as ${earlier.modelName}, and a receipt prices one model`);
-    const meter = restoreMeter(earlier);
+    const meter = restoreMeter(earlier, conversation);
     count(meter);
     const figures = checkedFigures(meter.figures());
 

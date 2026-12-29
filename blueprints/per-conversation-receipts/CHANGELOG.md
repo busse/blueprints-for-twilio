@@ -2,6 +2,30 @@
 
 This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
 
+## 0.3.0, December 29, 2026
+
+**What to do:**
+
+1. If your code reads the result of `costReport`, use the new names in `CostReport`:
+
+   | Before | Now |
+   |---|---|
+   | `savedAppointments` | `successes` |
+   | `costOfSavingConversationsMicroUsd` | `costOfSuccessfulConversationsMicroUsd` |
+   | `costPerSavedAppointmentMicroUsd` | `costPerSuccessMicroUsd` |
+   | `fullyLoadedCostPerSavedAppointmentMicroUsd` | `fullyLoadedCostPerSuccessMicroUsd` |
+
+2. If you update a copy of `src/meter.ts`, copy `src/outcomes.ts` too, and put your own outcomes in it. `OUTCOMES`, `Outcome`, and `savesAppointment` moved there, and `savesAppointment` is now `isSuccess`. The old names can still be imported from `src/meter.ts`.
+
+There's no new migration and no new setting. Receipts and saved figures from 0.2.0 work as they are, and no figure changes unless you use the new option.
+
+- The outcomes, and which ones count as a success, are in a file of their own. A new test fails when that file and the receipts table don't list the same outcomes.
+- A project that doesn't use Twilio Conversation Orchestrator can pass `usesConversationOrchestrator: false` to `meterText`, `createMeter`, `firstFigures`, or `restoreMeter`. A new conversation's characters then stay at 0. A conversation that's already open keeps the characters counted before, and a figure saved as unknown stays unknown. They were always counted before, so you had to take them out by hand.
+- The error for a success with no `appointmentId` no longer speaks of appointments only.
+- The claim test checks re-pricing and that a receipt can't change in two separate tests.
+- The claim test's check of a negative figure now names the figure in the error it expects. In a copy with other outcomes, it could pass because the outcome was refused.
+- `test/units.test.ts` imports only from `src/`, so you can copy it whole. The usage report and local conversation tests moved to `test/demonstration.test.ts`.
+
 ## 0.2.0, December 29, 2026
 
 **What to do:**

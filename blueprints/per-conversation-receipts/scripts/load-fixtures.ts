@@ -9,7 +9,8 @@ import { join } from "node:path";
 
 import { blueprintRoot, openDatabase } from "../local/database";
 import type { ConversationUsage } from "../src/costs";
-import type { ConversationTiming, Outcome } from "../src/meter";
+import type { ConversationTiming } from "../src/meter";
+import type { Outcome } from "../src/outcomes";
 import { recordReceipt } from "../src/receipts";
 
 type Recorded = { conversationId: string; appointmentId: string | null; outcome: Outcome; timing: ConversationTiming; usage: ConversationUsage };

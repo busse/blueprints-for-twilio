@@ -19,11 +19,8 @@ export type ProviderUsage = {
   cache_creation_input_tokens?: number | null;
 };
 
-export const OUTCOMES = ["confirmed", "rescheduled", "cancelled", "handed_to_person", "no_action"] as const;
-export type Outcome = (typeof OUTCOMES)[number];
-
-/** A saved appointment is one the assistant kept on the calendar: confirmed, or moved to a time that works. */
-export const savesAppointment = (outcome: Outcome): boolean => outcome === "confirmed" || outcome === "rescheduled";
+/** These were in this file before version 0.3.0, so an older import still works. A new copy can leave this line out. */
+export { OUTCOMES, isSuccess as savesAppointment, type Outcome } from "./outcomes";
 
 export type ConversationTiming = {
   startedAt: string;
@@ -98,8 +95,11 @@ const sumKnown = (total: number | null, next: number | null | undefined): number
 /** A meter's running figures between two texts: plain data, so it can be saved as JSON. It holds no message text and no phone number. */
 export type RunningFigures = ConversationUsage & Omit<ConversationTiming, "endedAt">;
 
+/** Pass false if your project doesn't use Twilio Conversation Orchestrator. Its characters are then no longer counted. A conversation already open keeps what it has. */
+export type MeterOptions = { usesConversationOrchestrator?: boolean };
+
 /** Every figure known, at 0. Or, for a conversation that was already open when metering began, every usage figure unknown. */
-export const firstFigures = (input: { modelName: string; startedAt: Date; earlierUsage?: "none" | "unknown" }): RunningFigures => {
+export const firstFigures = (input: { modelName: string; startedAt: Date; earlierUsage?: "none" | "unknown" } & MeterOptions): RunningFigures => {
   const usage = input.earlierUsage === "unknown" ? null : 0;
   return {
     modelName: input.modelName,
@@ -112,14 +112,17 @@ export const firstFigures = (input: { modelName: string; startedAt: Date; earlie
     outputTokens: usage,
     outboundSegments: usage,
     inboundSegments: usage,
-    orchestratorCharacters: usage,
+    orchestratorCharacters: input.usesConversationOrchestrator === false ? 0 : usage,
     memoryRecalls: usage,
   };
 };
 
 /** A meter that carries on from saved figures. A figure that was unknown stays unknown, whatever is added to it. */
-export const restoreMeter = (saved: RunningFigures) => {
+export const restoreMeter = (saved: RunningFigures, { usesConversationOrchestrator = true }: MeterOptions = {}) => {
   const figures = { ...saved };
+  const countCharacters = (text: string | null): void => {
+    if (usesConversationOrchestrator) figures.orchestratorCharacters = sumKnown(figures.orchestratorCharacters, text === null ? null : characterCount(text));
+  };
   return {
     modelCall: (usage: ProviderUsage, milliseconds: number): void => {
       figures.inputTokens = sumKnown(figures.inputTokens, usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0));
@@ -132,11 +135,11 @@ export const restoreMeter = (saved: RunningFigures) => {
     inboundText: (text: string | null): void => {
       figures.turns += 1;
       figures.inboundSegments = sumKnown(figures.inboundSegments, text === null ? null : estimateSegments(text));
-      figures.orchestratorCharacters = sumKnown(figures.orchestratorCharacters, text === null ? null : characterCount(text));
+      countCharacters(text);
     },
     outboundText: (text: string): void => {
       figures.outboundSegments = sumKnown(figures.outboundSegments, estimateSegments(text));
-      figures.orchestratorCharacters = sumKnown(figures.orchestratorCharacters, characterCount(text));
+      countCharacters(text);
     },
     memoryRecall: (): void => {
       figures.memoryRecalls = sumKnown(figures.memoryRecalls, 1);
@@ -152,4 +155,4 @@ export const restoreMeter = (saved: RunningFigures) => {
 
 export type Meter = ReturnType<typeof restoreMeter>;
 
-export const createMeter = (input: { modelName: string; startedAt: Date }): Meter => restoreMeter(firstFigures(input));
+export const createMeter = (input: { modelName: string; startedAt: Date } & MeterOptions): Meter => restoreMeter(firstFigures(input), input);

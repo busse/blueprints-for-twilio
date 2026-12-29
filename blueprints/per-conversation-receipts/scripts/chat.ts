@@ -17,8 +17,8 @@ import { BUSINESS_NAME, CUSTOMER, MODEL_NAME, startAssistant } from "../local/as
 import { openDatabase } from "../local/database";
 import { estimateCost, formatMicroUsd } from "../src/costs";
 import { meterText } from "../src/open-conversations";
+import type { Outcome } from "../src/outcomes";
 import { priceListVersion } from "../src/prices";
-import type { Outcome } from "../src/meter";
 import type { StoredReceipt } from "../src/receipts";
 
 const { values } = parseArgs({ options: { message: { type: "string", multiple: true } } });

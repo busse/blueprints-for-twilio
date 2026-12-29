@@ -7,7 +7,8 @@
 // In the platform blueprint, the real model's usage and the real texts feed
 // the same meter.
 
-import { createMeter, type Meter, type Outcome, type ProviderUsage } from "../src/meter";
+import { createMeter, type Meter, type ProviderUsage } from "../src/meter";
+import type { Outcome } from "../src/outcomes";
 
 export const BUSINESS_NAME = "Thistledown Piano Tuning";
 export const MODEL_NAME = "claude-haiku-5-5";
