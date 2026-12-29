@@ -1,11 +1,11 @@
 // Where the direct stack keeps its files, the ports it uses, and the exact
 // downloads it runs. The ports match supabase/config.toml, so everything
 // that talks to the working stack finds this one in the same place.
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const REPOSITORY_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-export const STACK_FOLDER = process.env["DIRECT_STACK_FOLDER"] ?? join(REPOSITORY_ROOT, ".direct-stack");
+export const STACK_FOLDER = resolve(process.env["DIRECT_STACK_FOLDER"] ?? join(REPOSITORY_ROOT, ".direct-stack"));
 
 const port = (name: string, fallback: number): number => Number(process.env[name] ?? fallback);
 

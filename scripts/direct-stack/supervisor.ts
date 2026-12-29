@@ -3,13 +3,14 @@
 // When one program ends by itself, the others stop too, so the stack is
 // either whole or down.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { applyMigrations, databaseUrl, connect, prepareAuth, prepareRoles } from "./database";
+import { programEnvironment } from "./environment";
 import { createGateway } from "./gateway";
 import { roleKey, signingSecret } from "./keys";
-import { PATHS, PORTS, programFolder } from "./settings";
+import { PATHS, PORTS, programFolder, STACK_FOLDER } from "./settings";
 
 const postgresFolder = join(programFolder("postgres"), "package/native");
 const authFolder = programFolder("auth");
@@ -39,9 +40,10 @@ const stop = async (exitCode: number): Promise<void> => {
   process.exit(exitCode);
 };
 
-const run = (name: string, command: string, commandArguments: string[], environment: NodeJS.ProcessEnv = {}): void => {
+const run = (name: string, command: string, commandArguments: string[], settings: NodeJS.ProcessEnv = {}): void => {
   const log = openSync(join(PATHS.logs, `${name}.log`), "w");
-  const child = spawn(command, commandArguments, { stdio: ["ignore", log, log], env: { ...process.env, ...environment } });
+  // Started in the stack's own folder, because Supabase Auth also reads a .env file from where it starts, and the repository's root has one.
+  const child = spawn(command, commandArguments, { cwd: STACK_FOLDER, stdio: ["ignore", log, log], env: programEnvironment(settings) });
   running.push({ name, child });
   child.on("error", (error) => {
     console.error(`${name} did not start: ${error.message}`);
@@ -52,6 +54,19 @@ const run = (name: string, command: string, commandArguments: string[], environm
     console.error(`${name} stopped by itself with exit code ${code}. See ${join(PATHS.logs, `${name}.log`)}.`);
     void stop(1);
   });
+};
+
+/** Runs a program that ends by itself, with its output in the log folder. */
+const runToEnd = (name: string, command: string, commandArguments: string[], settings: NodeJS.ProcessEnv = {}): void => {
+  const path = join(PATHS.logs, `${name}.log`);
+  const log = openSync(path, "w");
+  try {
+    execFileSync(command, commandArguments, { cwd: STACK_FOLDER, stdio: ["ignore", log, log], env: programEnvironment(settings) });
+  } catch {
+    throw new Error(`${name} failed. See ${path}.`);
+  } finally {
+    closeSync(log);
+  }
 };
 
 const authEnvironment: NodeJS.ProcessEnv = {
@@ -90,7 +105,7 @@ const start = async (): Promise<void> => {
     // Without the marker, an earlier first start was interrupted before the
     // database could be used, so there's nothing in it to keep.
     rmSync(PATHS.data, { recursive: true, force: true });
-    execFileSync(join(postgresFolder, "bin/initdb"), ["-D", PATHS.data, "-U", "supabase_admin", "-A", "trust", "-E", "UTF8", "--locale=C"], { stdio: "ignore" });
+    runToEnd("initdb", join(postgresFolder, "bin/initdb"), ["-D", PATHS.data, "-U", "supabase_admin", "-A", "trust", "-E", "UTF8", "--locale=C"]);
   }
   run("postgres", join(postgresFolder, "bin/postgres"), [
     "-D", PATHS.data,
@@ -102,7 +117,7 @@ const start = async (): Promise<void> => {
   ]);
   await (await connect("supabase_admin")).end();
   if (isNew) await prepareRoles();
-  execFileSync(join(authFolder, "auth"), ["migrate"], { cwd: authFolder, env: { ...process.env, ...authEnvironment }, stdio: "ignore" });
+  runToEnd("auth-migrate", join(authFolder, "auth"), ["migrate"], authEnvironment);
   await prepareAuth();
   if (isNew) {
     await applyMigrations();
