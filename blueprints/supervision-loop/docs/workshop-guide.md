@@ -36,7 +36,7 @@ It checks Node.js, warns if Docker or the Supabase CLI is missing, and installs 
 make db-start
 ```
 
-This starts a Supabase stack named `supervision-loop` on ports 54500 to 54509, runs the six migrations, and loads `supabase/seed.sql`. It prints the stack's local address and keys when it's ready. Those keys are Supabase's fixed local defaults, never real credentials. Other local stacks keep running.
+This starts a Supabase stack named `supervision-loop` on ports 54500 to 54509, runs the eight migrations, and loads `supabase/seed.sql`. It prints the stack's local address and keys when it's ready. Those keys are Supabase's fixed local defaults, never real credentials. Other local stacks keep running.
 
 On a Mac with Apple silicon and no Docker, run this in its place:
 
@@ -74,7 +74,7 @@ Now you're Gail Potter, the supervisor:
 
 1. Open http://localhost:8794 and sign in with `gail.potter@quarrystone.example` and `local-only-quarrystone-supervisor`.
 2. Open the flag. It says that Donna's inspection is booked at 8:00am, that the contractor works weekdays from 1 to 5pm, and that the assistant didn't check.
-3. Select **A problem**. Under "Guidance for the assistant", select **Check the contractor's availability before rebooking**. Add a note if you like. The assistant never sees it.
+3. Select **A problem**. Under "The assistant, from now on", select **Offer only times in the contractor's hours**. Add a note if you like. The assistant never sees it.
 4. Select **Record ruling**. "What changes now" says what the assistant does from its next reply. It also says that this visit is still booked at 8:00am, so someone needs to contact Donna.
 
 To do the same in the terminal, run `make flags`, then `make rule`.
@@ -83,7 +83,7 @@ To do the same in the terminal, run `make flags`, then `make rule`.
 make conversation
 ```
 
-The same two messages now get only afternoon times, and the booking fits the roofer's hours. Load the flag's page again, and it says that the visit moved. The ruling didn't move it. Donna did, by writing again. Run `make operator-results` again, and nothing is flagged.
+The same two messages now get only afternoon times, and the booking fits the roofer's hours. Load the flag's page again, and it says that the visit is now booked for an afternoon that fits. The ruling didn't move it. Donna did, by writing again. Run `make operator-results` again, and nothing is flagged.
 
 ## 6. Try to break it (3 minutes)
 

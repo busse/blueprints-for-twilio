@@ -19,7 +19,7 @@ An operator is a prompt Conversation Intelligence runs over a finished conversat
 
 ## Scenario
 
-Donna Keller's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, a fictional contractor that works weekday afternoons only. She texts to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule flags it. A supervisor rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Donna sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
+Donna Keller's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, a fictional contractor that works weekday afternoons only. She texts to move it, and the assistant books the first open time, a morning. The operators report that the assistant moved the visit without confirming the contractor could attend, and the rule flags it. A supervisor rules that it was a problem and publishes "Offer only times in the contractor's hours" for inspections. Donna sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
 
 ## Claim
 
