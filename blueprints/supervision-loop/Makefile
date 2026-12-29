@@ -65,7 +65,7 @@ db-stop: ## Stop this blueprint's local Supabase stack and delete its data. Othe
 
 ##@ Run the loop (no Twilio account needed)
 
-dev: ## Start the Worker on PORT (8794) against the local stack. Leave it running
+dev: ## Start the Worker and the supervisor's pages on PORT (8794) against the local stack. Leave it running
 	@$(REQUIRE_DEPENDENCIES)
 	@KEY="$$($(TSX) scripts/stack-env.ts)" || exit 1; \
 		$(WRANGLER) dev --config fakes/wrangler.toml --port $(PORT) --var "SUPABASE_ANON_KEY:$$KEY"
@@ -98,7 +98,7 @@ setup-operators: ## Create the two operators and their end-of-conversation rule 
 
 ##@ Test
 
-test: ## Run the claim, database, unit, and setup tests. Needs make db-start first
+test: ## Run the claim, database, page, unit, and setup tests. Needs make db-start first
 	@$(REQUIRE_DEPENDENCIES)
 	@$(REQUIRE_DATABASE)
 	npm test
@@ -129,5 +129,7 @@ help: ## List every target with a one-line description, in workflow order
 	@printf "\nWorkflow\n"
 	@printf "  1. make setup, then make db-start\n"
 	@printf "  2. make dev in one terminal\n"
-	@printf "  3. In another: make conversation, make operator-results, make flags, make rule, then make conversation again\n"
+	@printf "  3. In another: make conversation, make operator-results\n"
+	@printf "     Rule on the flag at http://localhost:$(PORT), or with make flags and make rule. The README has the sign-in\n"
+	@printf "     Then make conversation again\n"
 	@printf "  4. make check, then make db-stop when you are done\n\n"

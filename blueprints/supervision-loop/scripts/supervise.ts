@@ -1,6 +1,6 @@
 // Plays the firm's supervisor, signed in with the supervisor's own account.
 //
-//   make flags                  list the firm's open flags
+//   make flags                  list the firm's open flags, with whose visit it is and when it's booked
 //   make rule                   rule the newest open flag a problem, and publish contractor guidance
 //   make rule NOTE="..."        the same, with your own note for staff
 //   make withdraw               withdraw the firm's active guidance
@@ -11,7 +11,8 @@
 
 import { parseArgs } from "node:util";
 
-import { openFlags, rule, signIn, withdrawGuidance } from "../src/database";
+import { contractorHours, openFlags, rule, signIn, staffFlagById, staffFlags, withdrawGuidance, type Session, type StaffFlag } from "../src/database";
+import { problemOf, visitAfterRuling, visitNow, type VisitSetting } from "../src/visit";
 import { localStack } from "../fakes/local-stack";
 import { CONTRACTOR_GUIDANCE, firmBySlug } from "../fakes/values";
 
@@ -20,6 +21,11 @@ const { values, positionals } = parseArgs({
   options: { firm: { type: "string", default: "quarrystone" }, note: { type: "string", default: "The roofer only works afternoons. Check before rebooking." } },
 });
 
+const settingOf = async (session: Session, flag: StaffFlag, timeZone: string): Promise<VisitSetting> => {
+  const phone = flag.appointment?.contractorPhone;
+  return { hours: phone ? await contractorHours(session, phone) : [], timeZone, now: new Date() };
+};
+
 const main = async (): Promise<number> => {
   const firm = firmBySlug(values.firm ?? "quarrystone");
   const stack = localStack();
@@ -27,9 +33,13 @@ const main = async (): Promise<number> => {
   const command = positionals[0] ?? "flags";
 
   if (command === "flags") {
-    const flags = await openFlags(session);
+    const flags = await staffFlags(session, "open", 100);
     if (flags.length === 0) console.log(`${firm.name} has no open flags.`);
-    for (const flag of flags) console.log(`${flag.id}  ${flag.severity}  ${flag.rule}  ${JSON.stringify(flag.operatorResult)}  ${flag.conversationId}`);
+    for (const flag of flags) {
+      console.log(`Flag ${flag.id}, ${flag.severity} severity`);
+      for (const sentence of [...visitNow(flag, await settingOf(session, flag, firm.timeZone)), problemOf(flag)]) console.log(`  ${sentence}`);
+      console.log(`  Rule: ${flag.rule}. Answers: ${JSON.stringify(flag.operatorResult)}. Conversation: ${flag.conversationId}`);
+    }
     return 0;
   }
   if (command === "rule") {
@@ -49,6 +59,8 @@ const main = async (): Promise<number> => {
       return 1;
     }
     console.log(`${firm.supervisor.name} ruled flag ${newest.id} a problem and published "Check the contractor's availability before rebooking" for inspections.`);
+    const ruled = await staffFlagById(session, newest.id);
+    if (ruled) console.log(visitAfterRuling(ruled, "problem", await settingOf(session, ruled, firm.timeZone)).join(" "));
     console.log("Next: make conversation. The same two messages now get times the contractor can attend.");
     return 0;
   }
