@@ -352,3 +352,23 @@ describe("a turn where the model calls no tool", () => {
     expect(result.reply).toBe("You're welcome. Right now, your inspection is Tuesday, March 2 at 1:00pm with Kim Decker.");
   });
 });
+
+describe("the stand-in model, when the policyholder asks for a moment", () => {
+  const offeredSlots = numbered(OPEN.slice(0, 3));
+
+  it.each(["One second", "One second, please.", "a second please", "Just a second", "Hold on", "Hold on a second", "hang on, let me check", "1 sec", "2 minutes", "One moment"])("books nothing and keeps the list: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const waiting = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: createRuleBasedModel() });
+    expect(booked).toEqual([]);
+    expect(waiting.reply).toMatch(/^Of course\. Take your time\./);
+    const picked = await handleTurn({ message: "2", now: NOW, state: waiting.nextState }, { port, model: createRuleBasedModel() });
+    expect(picked.outcome).toBe("rescheduled");
+    expect(booked).toEqual([OPEN[1]]);
+  });
+
+  it.each(["the second one", "Second, please", "Hold on, the second one", "2"])("still picks the second time: %s", async (message) => {
+    const { port, booked } = fakePort();
+    await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: createRuleBasedModel() });
+    expect(booked).toEqual([OPEN[1]]);
+  });
+});
