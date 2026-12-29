@@ -9,7 +9,7 @@ hero:
   title: Blueprints <span class="hero-title-relation">for Twilio</span>
   tagline: <span class="hero-byline">by the Bussetech Software Studio, led by <a href="https://www.linkedin.com/in/chrisbusse">Chris Busse</a><br><span class="hero-independent">Independent of Twilio</span></span> Your AI agent can answer the phone. What happens when a customer asks for something it shouldn't decide, or when you sign your second client? Six working projects for Twilio Agent Connect show you how to handle what comes next.
   image:
-    html: <video class="hero-film" controls playsinline preload="none" width="1080" height="1080" poster="/film/blueprints-explainer-poster.jpg" aria-label="What each blueprint does, how they fit together, and how to use them. 1 minute 44 seconds, with sound."><source src="/film/blueprints-explainer.mp4" type="video/mp4"><track kind="captions" src="/film/blueprints-explainer.en.vtt" srclang="en" label="English"></video>
+    html: <video class="hero-film" controls playsinline preload="none" width="1080" height="1080" poster="/film/blueprints-explainer-poster.jpg" aria-label="What each blueprint does, how they fit together, and how to use them. 1 minute 41 seconds, with sound."><source src="/film/blueprints-explainer.mp4" type="video/mp4"><track kind="captions" src="/film/blueprints-explainer.en.vtt" srclang="en" label="English"></video>
   actions:
     - text: See the blueprints
       link: "#blueprints"
@@ -134,7 +134,7 @@ Know what each conversation costs. Every one gets a receipt. This sample came to
 
 And two more, that aren't ready yet. Call the customer first, if they've agreed to it. And correct a mistake for good, with a ruling the agent has to follow.
 
-Now, snap them together, and you get Visitline. A working demo, that schedules insurance inspections for made-up firms.
+A working demo, that schedules insurance inspections for made-up firms.
 
 Thaddeus asks for Saturday. Workers takes the message. Only the right firm's rules apply. And weekends need a person. So, a supervisor approves with a passkey. The visit moves. And the receipt estimates what it cost.
 

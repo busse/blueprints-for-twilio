@@ -10,11 +10,11 @@ const picture = `${siteUrl}/link-preview.png`;
 const film = {
   "@type": "VideoObject",
   name: "Blueprints for Twilio: what each one does, how they fit together, and how to use them",
-  description: "What the six blueprints do, how they come together in Visitline, and how to run one.",
+  description: "What the six blueprints do, how Visitline uses all six, and how to run one.",
   thumbnailUrl: `${siteUrl}/film/blueprints-explainer-poster.jpg`,
   contentUrl: `${siteUrl}/film/blueprints-explainer.mp4`,
   uploadDate: "2026-12-28",
-  duration: "PT1M44S",
+  duration: "PT1M41S",
 };
 
 export const onRequest = defineRouteMiddleware((context) => {

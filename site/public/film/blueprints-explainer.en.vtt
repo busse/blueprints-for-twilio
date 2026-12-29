@@ -75,74 +75,71 @@ And correct a mistake for good,
 00:50.340 --> 00:52.160
 with a ruling the agent has to follow.
 
-00:52.620 --> 00:54.930
-Now, snap them together, and you get Visitline.
-
-00:55.300 --> 00:57.410
+00:52.400 --> 00:54.510
 A working demo, that schedules insurance
 
-00:57.410 --> 00:59.030
+00:54.510 --> 00:56.130
 inspections for made-up firms.
 
-00:59.620 --> 01:01.130
+00:56.720 --> 00:58.230
 Thaddeus asks for Saturday.
 
-01:01.430 --> 01:02.960
+00:58.530 --> 01:00.060
 Workers takes the message.
 
-01:02.960 --> 01:04.770
+01:00.060 --> 01:01.870
 Only the right firm's rules apply.
 
-01:04.770 --> 01:06.370
+01:01.870 --> 01:03.470
 And weekends need a person.
 
-01:06.370 --> 01:08.860
+01:03.470 --> 01:05.960
 So, a supervisor approves with a passkey.
 
-01:08.860 --> 01:09.870
+01:05.960 --> 01:06.970
 The visit moves.
 
-01:09.870 --> 01:11.610
+01:06.970 --> 01:08.710
 And the receipt estimates what it cost.
 
-01:12.620 --> 01:13.910
+01:09.720 --> 01:11.010
 So, how do you use them?
 
-01:13.910 --> 01:15.430
+01:11.010 --> 01:12.530
 Don't start with all six.
 
-01:15.430 --> 01:16.430
+01:12.530 --> 01:13.530
 Start with your problem.
 
-01:16.710 --> 01:19.390
+01:13.810 --> 01:16.490
 Open that one blueprint, and run it on your own computer,
 
-01:19.390 --> 01:20.340
+01:16.490 --> 01:17.440
 with made-up data.
 
-01:20.710 --> 01:22.910
+01:17.810 --> 01:20.010
 Five of the six don't even need a Twilio account.
 
-01:23.620 --> 01:26.040
+01:20.720 --> 01:23.140
 Run its tests, and watch the main promise hold.
 
-01:26.340 --> 01:28.490
+01:23.440 --> 01:25.590
 Then follow the write-up to the lines that matter,
 
-01:28.490 --> 01:30.000
+01:25.590 --> 01:27.100
 and use them in your own project.
 
-01:30.270 --> 01:31.230
+01:27.370 --> 01:28.330
 The code is open.
 
-01:32.120 --> 01:33.860
+01:29.220 --> 01:30.960
 So that's Blueprints for Twilio.
 
-01:33.860 --> 01:36.000
+01:30.960 --> 01:33.100
 Six answers, for what comes after hello.
 
-01:36.290 --> 01:38.190
+01:33.390 --> 01:35.290
 One demo, that puts them all together.
 
-01:38.190 --> 01:39.290
+01:35.290 --> 01:36.390
 Which one do you need first?
