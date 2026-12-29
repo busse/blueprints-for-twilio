@@ -46,10 +46,13 @@ const CHOICE_WORDS = new Set(["a", "one", "option", "number", "slot", "time", "t
 
 /** Phrases that turn down every time, or ask to leave the visit alone. */
 const CLEAR_NO = [
-  /^(?:no|nope|nah)$/,
+  /^(?:no|nope|nah|none)(?: sorry)?$/,
   /\bno (?:thanks|thank you)\b/,
   /\bnone of (?:those|these|them|the times)\b/,
   /\bneither\b/,
+  /\b(?:that|those|these|they) (?:doesn't|don't|won't|do not|does not|will not) work\b/,
+  /\b(?:can't|cannot|can not) (?:do|make) any of (?:those|these|them)\b/,
+  /\bnot interested\b/,
   /\b(?:never ?mind|forget it)\b/,
   /\bleave (?:it|things|everything|my \w+|the \w+|our \w+)(?: (?:where|as|alone|there|how)\b|$)/,
   /(?<!(?:n't|not) )\bkeep (?:it (?:where|as|there|how)|(?:the|my|our) (?:original|current|existing|old|same|appointment|visit|inspection|time))\b/,
