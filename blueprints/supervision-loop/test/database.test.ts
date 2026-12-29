@@ -138,10 +138,28 @@ describe("a time that has passed", () => {
     expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
   });
 
+  it("is booked in the turn that lists it only when the message names it", async () => {
+    // This model always lists and then books the first time, Tuesday at 8:00am.
+    const model: LanguageModel = async () => ({
+      kind: "tool_calls",
+      toolCalls: [
+        { id: "call-1", name: "list_open_slots", arguments: {} },
+        { id: "call-2", name: "reschedule_appointment", arguments: { slot_id: "slot-1" } },
+      ],
+    });
+    for (const message of ["1", "Can we move the inspection?", "Tuesday at 8am doesn't work for me"]) {
+      const run = await runConversation(QUARRYSTONE, { model, messages: [message] });
+      expect(run.results[0], message).toMatchObject({ outcome: "clarifying", flags: ["slot_not_shown"], movedTo: null });
+      expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
+    }
+    await runConversation(QUARRYSTONE, { model, messages: ["Can you move it to Tuesday at 8am?"] });
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.morning);
+  });
+
   it("isn't guessed from a number sent again after a booking", async () => {
     const run = await runConversation(QUARRYSTONE, { messages: ["Can we move the inspection?", "1", "1"] });
     expect(run.results[1]?.outcome).toBe("rescheduled");
-    expect(run.results[2]?.reply).toMatch(/^Your inspection is .+ with Kim Decker\. Would you like to move it to another time\?$/);
+    expect(run.results[2]?.reply).toMatch(/^Your inspection is .+ with Kim Decker\. To move it, reply "move" and I'll send open times\.$/);
     expect(await appointmentOf(QUARRYSTONE)).toEqual(run.movedTo);
   });
 
