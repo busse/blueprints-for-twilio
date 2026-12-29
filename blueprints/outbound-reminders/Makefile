@@ -53,7 +53,9 @@ db-reset: ## Rebuild the local database from the migration and the seed. Deletes
 # --no-backup removes the stack's data volume, so the next db-start runs the
 # migration and the seed again.
 db-stop: ## Stop this blueprint's local Supabase stack and delete its data. Other stacks keep running
-	@if $(RUNS_DIRECT); then $(TSX) scripts/direct-database.ts stop; else supabase stop --no-backup; fi
+	@if $(RUNS_DIRECT); then $(TSX) scripts/direct-database.ts stop; \
+	elif ! docker info >/dev/null 2>&1; then echo "Nothing to stop. Docker isn't running, and neither is the database that runs without it."; \
+	else supabase stop --no-backup; fi
 
 ##@ Run (no Twilio account needed)
 

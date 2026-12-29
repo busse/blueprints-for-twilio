@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "blueprints");
 const read = (blueprint: string, path: string): string => readFileSync(join(root, blueprint, path), "utf8");
@@ -20,6 +20,10 @@ const sharedText = (blueprint: string): string =>
 const portsOf = (blueprint: string): number[] => (PORTS_LINE.exec(read(blueprint, SCRIPT)) ?? []).slice(1).map(Number);
 
 const blueprints = ["human-approval-over-a2h", "multi-tenant-agent-connect", "outbound-reminders", "supervision-loop"];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe.each(blueprints)("the database without Docker in %s", (blueprint) => {
   it("is the same script as in human approval, apart from its ports, its address, and one import", () => {
@@ -37,6 +41,19 @@ describe.each(blueprints)("the database without Docker in %s", (blueprint) => {
       expect(Math.floor(port / 10)).toBe(Math.floor(api / 10));
       expect(config).not.toContain(`port = ${port}\n`);
     }
+  });
+
+  it("gives the programs none of the shell's own settings", async () => {
+    for (const name of ["GOTRUE_DB_DATABASE_URL", "DATABASE_URL", "PGRST_DB_URI", "PGHOST", "PGPORT", "PGDATA", "PGOPTIONS"]) vi.stubEnv(name, "another-database");
+    const script = (await import(join(root, blueprint, SCRIPT))) as { programEnvironment: (settings?: Record<string, string>) => Record<string, string | undefined> };
+    const { PATH, HOME, TMPDIR } = process.env;
+    expect(script.programEnvironment({ GOTRUE_LOG_LEVEL: "warn" })).toEqual({ PATH, HOME, TMPDIR, LC_ALL: "C", GOTRUE_LOG_LEVEL: "warn" });
+    // Every program starts with that environment. tar and ps only read what the script names.
+    const text = read(blueprint, SCRIPT);
+    expect(text.match(/process\.env\b/g)).toHaveLength(1);
+    const starts = text.split("\n").filter((line) => /\b(spawn|execFileSync)\((?!"(tar|ps)")/.test(line));
+    expect(starts).toHaveLength(3);
+    for (const line of starts) expect(line).toContain("env: programEnvironment(");
   });
 
   it("has its make target, and keeps its files out of git", () => {

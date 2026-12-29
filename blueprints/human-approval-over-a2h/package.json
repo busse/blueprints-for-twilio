@@ -1,7 +1,7 @@
 {
   "name": "human-approval-over-a2h",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "A request outside policy becomes an A2H proposal with evidence, a deadline, and a default, and a supervisor approves it with a passkey",
   "type": "module",

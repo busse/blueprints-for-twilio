@@ -11,7 +11,7 @@
 
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { createConnection } from "node:net";
 import { join } from "node:path";
@@ -76,6 +76,17 @@ const fetchProgram = async (name: string, download: Download): Promise<void> => 
   execFileSync("tar", ["-xf", archive, "-C", partial]);
   rmSync(archive);
   renameSync(partial, download.folder);
+};
+
+/**
+ * The environment each program gets: these few variables from the shell, and
+ * what the script sets. Nothing else is passed on. Supabase Auth, PostgREST,
+ * and Postgres read GOTRUE_*, PGRST_*, and PG* variables, and one left over in
+ * the shell would win over the script's own and could name another database.
+ */
+export const programEnvironment = (settings: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => {
+  const { PATH, HOME, TMPDIR } = process.env;
+  return { PATH, HOME, TMPDIR, LC_ALL: "C", ...settings };
 };
 
 const databaseUrl = (role: string): string => `postgres://${role}@127.0.0.1:${PORTS.database}/postgres`;
@@ -185,9 +196,11 @@ const serve = async (): Promise<void> => {
     }
     process.exit(code);
   };
-  const run = (name: string, command: string, commandArguments: string[], environment: NodeJS.ProcessEnv = {}): void => {
+  const run = (name: string, command: string, commandArguments: string[], settings: NodeJS.ProcessEnv = {}): void => {
+    if (stopping) return;
     const log = openSync(join(LOGS, `${name}.log`), "w");
-    const child = spawn(command, commandArguments, { stdio: ["ignore", log, log], env: { ...process.env, ...environment } });
+    // Started outside the blueprint's folder, because Supabase Auth also reads a .env file from where it starts.
+    const child = spawn(command, commandArguments, { cwd: DIRECT_FOLDER, stdio: ["ignore", log, log], env: programEnvironment(settings) });
     closeSync(log);
     running.push(child);
     child.on("error", (error) => console.error(`${name} did not start: ${error.message}`));
@@ -196,6 +209,18 @@ const serve = async (): Promise<void> => {
       console.error(`${name} stopped by itself with exit code ${code}. See ${join(LOGS, `${name}.log`)}.`);
       void stopAll(1);
     });
+  };
+  /** Runs a program that ends by itself, with its output in the log folder. */
+  const runToEnd = (name: string, command: string, commandArguments: string[], settings: NodeJS.ProcessEnv = {}): void => {
+    const path = join(LOGS, `${name}.log`);
+    const log = openSync(path, "w");
+    try {
+      execFileSync(command, commandArguments, { cwd: DIRECT_FOLDER, stdio: ["ignore", log, log], env: programEnvironment(settings) });
+    } catch {
+      throw new Error(`${name} failed. See ${path}.`);
+    } finally {
+      closeSync(log);
+    }
   };
   const waitFor = async (name: string, url: string): Promise<void> => {
     const deadline = Date.now() + 30_000;
@@ -211,7 +236,9 @@ const serve = async (): Promise<void> => {
     // Kept between starts, so a Worker that is already running can still use its keys after make db-reset.
     if (!existsSync(SECRET)) writeFileSync(SECRET, randomBytes(32).toString("hex"), { mode: 0o600 });
     const secret = readFileSync(SECRET, "utf8").trim();
-    execFileSync(join(POSTGRES, "bin/initdb"), ["-D", DATA, "-U", "supabase_admin", "-A", "trust", "-E", "UTF8", "--locale=C"], { stdio: "ignore" });
+    runToEnd("initdb", join(POSTGRES, "bin/initdb"), ["-D", DATA, "-U", "supabase_admin", "-A", "trust", "-E", "UTF8", "--locale=C"]);
+    // Checked again, because the downloads take a while and another program can take a port in the meantime.
+    await refuseTakenPorts();
     run("postgres", join(POSTGRES, "bin/postgres"), [
       "-D", DATA, "-p", String(PORTS.database),
       "-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", "-c", "timezone=UTC",
@@ -238,7 +265,7 @@ const serve = async (): Promise<void> => {
       PORT: String(PORTS.auth),
     };
     const auth = join(DOWNLOADS.auth.folder, "auth");
-    execFileSync(auth, ["migrate"], { cwd: DOWNLOADS.auth.folder, env: { ...process.env, ...authEnvironment }, stdio: "ignore" });
+    runToEnd("auth-migrate", auth, ["migrate"], authEnvironment);
     await runAs("supabase_admin", PREPARE_AUTH);
     const migrations = join(BLUEPRINT_ROOT, "supabase/migrations");
     const files = [...readdirSync(migrations).filter((file) => file.endsWith(".sql")).sort().map((file) => join(migrations, file)), join(BLUEPRINT_ROOT, "supabase/seed.sql")];
@@ -308,15 +335,21 @@ const endLeftovers = async (): Promise<void> => {
   }
 };
 
+const refuseTakenPorts = async (): Promise<void> => {
+  for (const port of Object.values(PORTS)) {
+    if (await portIsTaken(port)) {
+      throw new Error(`Port ${port} is in use. This blueprint's Docker stack or another copy of this blueprint may be running. Use that one, or stop it with make db-stop in its folder.`);
+    }
+  }
+};
+
 const start = async (): Promise<void> => {
   if (readDirectStatus()) return console.log("The database is already running without Docker.");
   if (process.platform !== "darwin" || process.arch !== "arm64") {
     throw new Error("Running without Docker works on a Mac with Apple silicon only. On this computer, start Docker and run make db-start.");
   }
   await endLeftovers();
-  for (const port of Object.values(PORTS)) {
-    if (await portIsTaken(port)) throw new Error(`Port ${port} is in use. If this blueprint's Docker stack is running, use that, or stop it with supabase stop.`);
-  }
+  await refuseTakenPorts();
   mkdirSync(PROGRAMS, { recursive: true, mode: 0o700 });
   mkdirSync(LOGS, { recursive: true });
   for (const [name, download] of Object.entries(DOWNLOADS)) await fetchProgram(name, download);
@@ -325,13 +358,33 @@ const start = async (): Promise<void> => {
   rmSync(DIRECT_STATUS, { force: true });
   const logPath = join(LOGS, "direct-database.log");
   const log = openSync(logPath, "w");
-  const server = spawn(process.execPath, ["--import", "tsx", THIS_FILE, "serve"], { cwd: BLUEPRINT_ROOT, detached: true, stdio: ["ignore", log, log] });
+  let interrupted = false;
+  const interrupt = (): void => void (interrupted = true);
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  for (const signal of signals) process.on(signal, interrupt);
+  const server = spawn(process.execPath, ["--import", "tsx", THIS_FILE, "serve"], { cwd: BLUEPRINT_ROOT, detached: true, stdio: ["ignore", log, log], env: programEnvironment() });
   server.unref();
+  const hasEnded = (): boolean => server.exitCode !== null || server.signalCode !== null;
   const deadline = Date.now() + 90_000;
-  while (!readDirectStatus()) {
-    if (server.exitCode !== null || Date.now() > deadline) throw new Error(`The database did not start:\n${readFileSync(logPath, "utf8").trim()}`);
+  while (interrupted || !readDirectStatus()) {
+    const tookTooLong = Date.now() > deadline;
+    if (interrupted || hasEnded() || tookTooLong) {
+      // The server runs in the background, so it has to be stopped here, with everything it started.
+      if (!hasEnded()) server.kill("SIGTERM");
+      const forceAt = Date.now() + 40_000;
+      while (!hasEnded()) {
+        if (Date.now() > forceAt) server.kill("SIGKILL");
+        await pause(200);
+      }
+      await endLeftovers();
+      rmSync(DATA, { recursive: true, force: true });
+      rmSync(DIRECT_STATUS, { force: true });
+      if (interrupted) throw new Error("Interrupted. The database was stopped.");
+      throw new Error(`The database did not start${tookTooLong ? " in 90 seconds" : ""}. The logs are in ${LOGS}.\n${readFileSync(logPath, "utf8").trim()}`.trim());
+    }
     await pause(200);
   }
+  for (const signal of signals) process.off(signal, interrupt);
   console.log(`The database is running without Docker, at http://127.0.0.1:${PORTS.api}, with the migrations and the seed applied.`);
 };
 
@@ -361,12 +414,17 @@ const commands: Record<string, () => Promise<void>> = {
   },
 };
 
-const command = commands[process.argv[2] ?? ""];
-if (!command) {
-  console.error("Usage: tsx scripts/direct-database.ts start|stop|reset");
-  process.exit(2);
+/** False when a test imports this file. */
+const isRunDirectly = process.argv[1] !== undefined && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(THIS_FILE);
+
+if (isRunDirectly) {
+  const command = commands[process.argv[2] ?? ""];
+  if (!command) {
+    console.error("Usage: tsx scripts/direct-database.ts start|stop|reset");
+    process.exit(2);
+  }
+  await command().catch((error: Error) => {
+    console.error(`Error: ${error.message}`);
+    process.exit(1);
+  });
 }
-await command().catch((error: Error) => {
-  console.error(`Error: ${error.message}`);
-  process.exit(1);
-});
