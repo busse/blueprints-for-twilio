@@ -130,7 +130,7 @@ make check              # Type check, every test, and the Worker bundle
 make db-stop            # Stop this blueprint's stack and delete its data
 ```
 
-The tests reset the scenario's rows, so run `make db-reset` before you run the loop again by hand after `make check`.
+The tests reset the scenario's rows, so run `make db-reset` before you run the loop again by hand after `make check`. Run it after you update your copy too. No target here adds new migrations to a database that is already running. `make db-reset` starts the sample again.
 
 ## Set up
 
@@ -190,7 +190,7 @@ Each inspection is booked 5 days after the stack was last reset, at 2pm firm tim
 
 `test/database.test.ts` checks row-level security, the grants, and each function's refusals, such as a time that has passed. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/refused-picks.test.ts` runs models that misbehave after a pick is refused: they try to book another time, or say the refused one is booked. `test/setup-operators.test.ts` runs the setup against a fake Twilio API.
 
-`test/guidance-kept.test.ts` changes and withdraws rulings that asked for the same guidance, in each order and by two supervisors at the same moment, and checks what the assistant follows after each one.
+`test/guidance-kept.test.ts` changes and withdraws rulings that asked for the same guidance, in each order and by two supervisors at the same moment, and checks what the assistant follows after each one. `test/guidance-repair.test.ts` makes rulings with the functions as they were released, runs the part of the migration that corrects them, and checks that guidance withdrawn on purpose stays withdrawn.
 
 `test/pages.test.ts` uses the pages through the Worker's own fetch handler. It signs in as each supervisor, as the assistant, and with a wrong password. It rules on a flag, runs the next conversation, and checks what the page says when the visit is still at a wrong time, was moved, was canceled, or isn't stored. It posts forms from another site, the same form three times at once, and rulings from two supervisors at the same moment. It also runs an accessibility check on every page.
 
