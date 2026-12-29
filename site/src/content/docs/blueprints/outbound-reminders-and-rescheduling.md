@@ -13,7 +13,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Know before you use it
 
-- It only places calls and can't answer one. Three of its messages ask for a call back: to a customer who wants to cancel, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
+- It only places calls and can't answer one. Five of its messages ask for a call: to a customer who wants to cancel, to one who finds no open time, when a turn fails, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Scenario

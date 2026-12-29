@@ -24,6 +24,8 @@ import { blueprintRoot, localStack, outboundCallFields, resetToDaytime, signedFo
 const ORIGIN = `http://${PUBLIC_HOST}`;
 const bundleDirectory = join(blueprintRoot, ".wrangler/call-test");
 const escapedRequests: string[] = [];
+/** A database function that answers with an error while a test sets it. */
+let failingFunction: string | null = null;
 let miniflare: Miniflare;
 let stack: LocalStack;
 
@@ -114,6 +116,7 @@ beforeAll(async () => {
       outboundService: async (request: { method: string; url: string; headers: Headers; text: () => Promise<string> }) => {
         const url = new URL(request.url);
         if (url.hostname === "127.0.0.1" && url.port === "54481") {
+          if (failingFunction !== null && url.pathname.endsWith(`/rpc/${failingFunction}`)) return new MiniflareResponse("{}", { status: 500 });
           const headers = new Headers(request.headers);
           for (const name of ["content-length", "host", "cf-worker"]) headers.delete(name);
           const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();
@@ -189,12 +192,12 @@ describe("a reminder call: the identity check comes first, stop is honored in co
 
     const offered = await relay.say("No, could we move it to another day?");
     expect((await records()).modelCalls).toBe(before + 1);
-    expect(offered.reply).toMatch(/^Rick Dawson can come on the first, .+, the second, (.+), the third, .+\. Which one works for you\?$/);
+    expect(offered.reply).toMatch(/^Rick Dawson has three open times\. The first option is .+\. The second option is .+\. The third option is .+\. Which one works for you\?$/);
 
     const rebooked = await relay.say("The second one.");
     expect(rebooked.ended).toBe(true);
     expect(rebooked.reply).toMatch(/^Done\. Your annual boiler service is now on .+ with Rick Dawson\. Thank you, goodbye\.$/);
-    const secondOffered = /the second, ([^,]+, [^,]+), the third/.exec(offered.reply)?.[1];
+    const secondOffered = /The second option is (.+)\. The third/.exec(offered.reply)?.[1];
     expect(rebooked.reply).toContain(secondOffered);
     const [visit] = await table(stack).select("appointments?select=starts_at&id=eq.b0000000-0000-4000-8000-000000000174");
     expect(visit?.["starts_at"]).not.toBe(visitBefore);
@@ -217,6 +220,21 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     expect((await records()).modelCalls).toBe(before);
     expect(await attemptOf(call.reminderId)).toEqual({ outcome: "wrong_person", call_sid: call.callSid });
     expect(await reminderOf(call.reminderId)).toEqual({ status: "pending", reason: "wrong_person" });
+    relay.close();
+  });
+
+  it("asks the customer to call when a turn fails, and doesn't promise that a person will", async () => {
+    const call = (await placeReminderCalls()).get(CUSTOMERS.becky.phone)!;
+    const relay = await openRelay(call, (await answer(call)).twiml);
+    expect((await relay.say("Yes, this is Becky.")).ended).toBe(false);
+    failingFunction = "open_times";
+    try {
+      const failed = await relay.say("No, could we move it to another day?");
+      expect(failed.ended, failed.reply).toBe(true);
+      expect(failed.reply).toBe("Sorry, I cannot finish that right now. Please call us at 5 5 5, 5 5 5, 0 1 0 8. Goodbye.");
+    } finally {
+      failingFunction = null;
+    }
     relay.close();
   });
 

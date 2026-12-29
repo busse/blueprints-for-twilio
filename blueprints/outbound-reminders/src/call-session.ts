@@ -27,6 +27,7 @@
 import { twiMLRequestFromForm, type ConversationId, type ConversationSession, type PendingHandoffData } from "twilio-agent-connect";
 
 import { createVoiceRuntime, VOICE_ACTION_PATH, VOICE_SOCKET_PATH, type VoiceRuntime } from "./agent-connect";
+import { spokenNumber } from "./call-back";
 import { checkCallToken, createCallToken, digestOf, TOKEN_LIFETIME_MILLISECONDS, type IssuedToken } from "./call-token";
 import { isRefusal, type Database } from "./database";
 import { FASTEST_MS_PER_CHARACTER, identityStep, initialIdentityGate, openingMoment, outboundOpening, type GateOutcome, type IdentityGate } from "./identity-check";
@@ -43,7 +44,8 @@ const MAX_FAILED_TOKEN_CHECKS = 5;
 const MAX_VISIT_QUESTION_REPEATS = 2;
 
 export const REFUSAL = "Sorry, this call cannot continue right now. Goodbye.";
-const FAILURE = "Sorry, I cannot finish that right now. A person will call you back. Goodbye.";
+/** Said when a turn fails. Nothing tells a person to call the customer, so it doesn't say that one will. */
+const failureLine = (callBackNumber: string): string => `Sorry, I cannot finish that right now. Please call us at ${spokenNumber(callBackNumber)}. Goodbye.`;
 const TIME_LIMIT_LINE = "This call has reached its time limit. Goodbye.";
 
 /** What the Worker sends when Twilio asks for the answered call's TwiML. */
@@ -211,7 +213,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
         result = await answer(live, message);
       } catch (error) {
         log({ event: "voice.turn_failed", call_sid: live.callSid, error: errorCode(error) });
-        result = { line: FAILURE, ends: "failed" };
+        result = { line: failureLine(live.callBackNumber), ends: "failed" };
       }
       if (result.ends) await endCall(live, session, result.line, result.ends, abortSignal);
       else if (result.line.length > 0) await say(live, conversationId, result.line, abortSignal);

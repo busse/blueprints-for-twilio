@@ -130,15 +130,25 @@ export const resolveChoice = (message: string, offered: readonly string[], timeZ
 
 const ordinals = ["first", "second", "third"];
 
-const offer = (times: readonly string[], timeZone: string, lead: string): string =>
-  `${lead} ${times.map((time, index) => `the ${ordinals[index]}, ${formatWhen(time, timeZone)}`).join(", ")}. Which one works for you?`;
+/** The open times as a list to hear. "The first option" can't be taken for a day of the month, the way "the first" can. */
+const offer = (visit: Visit, times: readonly string[]): string => {
+  const [only] = times;
+  if (only !== undefined && times.length === 1) return `${visit.engineerName} has one open time: ${formatWhen(only, visit.timeZone)}. To take it, say the first one.`;
+  const options = times.map((time, index) => `The ${ordinals[index]} option is ${formatWhen(time, visit.timeZone)}.`).join(" ");
+  return `${visit.engineerName} has ${times.length === 2 ? "two" : "three"} open times. ${options} Which one works for you?`;
+};
 
-const offerOpenTimes = async (state: ConversationState, tools: VisitTools, lead: string): Promise<TurnResult> => {
+const offerOpenTimes = async (state: ConversationState, tools: VisitTools, apology = ""): Promise<TurnResult> => {
+  const { visit, callBackNumber } = state;
   const times = (await tools.openTimes()).slice(0, 3);
   if (times.length === 0) {
-    return { reply: "I don't see another open time in the next two weeks. A person will call you to find one. Goodbye.", state, ends: "no_open_times" };
+    return {
+      reply: `${apology}I don't see another open time in the next two weeks. To find one, please call us at ${spokenNumber(callBackNumber)}. Until then, your ${visit.service} stays on ${formatWhen(visit.startsAt, visit.timeZone)}. Goodbye.`,
+      state,
+      ends: "no_open_times",
+    };
   }
-  return { reply: offer(times, state.visit.timeZone, lead), state: { ...state, offered: times }, ends: null };
+  return { reply: `${apology}${offer(visit, times)}`, state: { ...state, offered: times }, ends: null };
 };
 
 /** One turn after the visit question. */
@@ -147,7 +157,7 @@ export const rescheduleTurn = async (message: string, state: ConversationState, 
   const choice = resolveChoice(message, state.offered, visit.timeZone);
   if (choice === "ambiguous") return { reply: "Sorry, which one did you mean? Please say first, second, or third.", state, ends: null };
   if (choice !== null) {
-    if ((await tools.rebook(choice)) === "taken") return offerOpenTimes(state, tools, "Sorry, that time was just taken. I can offer");
+    if ((await tools.rebook(choice)) === "taken") return offerOpenTimes(state, tools, "Sorry, that time was just taken. ");
     return {
       reply: `Done. Your ${visit.service} is now on ${formatWhen(choice, visit.timeZone)} with ${visit.engineerName}. Thank you, goodbye.`,
       state: { ...state, visit: { ...visit, startsAt: choice }, offered: [] },
@@ -162,12 +172,12 @@ export const rescheduleTurn = async (message: string, state: ConversationState, 
       ends: "cancel_requested",
     };
   }
-  if (intent === "move") return offerOpenTimes(state, tools, `${visit.engineerName} can come on`);
+  if (intent === "move") return offerOpenTimes(state, tools);
   if (intent === "confirm" && state.offered.length === 0) {
     await tools.confirm();
     return { reply: `Thank you. Your ${visit.service} on ${formatWhen(visit.startsAt, visit.timeZone)} is confirmed. Goodbye.`, state, ends: "confirmed" };
   }
   if (intent === "done") return { reply: "Thank you. Your visit stays as it is. Goodbye.", state, ends: "caller_done" };
-  if (state.offered.length > 0) return { reply: offer(state.offered, visit.timeZone, "Sorry, I didn't catch that. I can offer"), state, ends: null };
+  if (state.offered.length > 0) return { reply: `Sorry, I didn't catch that. ${offer(visit, state.offered)}`, state, ends: null };
   return { reply: `I can confirm your visit on ${formatWhen(visit.startsAt, visit.timeZone)} or move it to another open time. Which would you like?`, state, ends: null };
 };

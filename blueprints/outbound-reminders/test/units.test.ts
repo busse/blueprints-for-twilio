@@ -207,6 +207,43 @@ describe("the rescheduling turn's readers", () => {
     expect(resolveChoice("the second one, or actually can we do Saturday", offered, zone)).toBeNull();
   });
 
+  it("reads open times as options a caller can follow, and picks the one they name", async () => {
+    const visit = { appointmentId: "a", service: "boiler service", engineerName: "Rick Bell", startsAt: "2026-12-11T15:00:00Z", timeZone: zone };
+    const state = { visit, offered: [], callBackNumber: CONTEXT.callBackNumber };
+    const booked: string[] = [];
+    const toolsWith = (times: string[], rebook: "rebooked" | "taken" = "rebooked") => ({
+      confirm: async () => undefined,
+      openTimes: async () => times,
+      rebook: async (startsAt: string) => { booked.push(startsAt); return rebook; },
+    });
+    const list =
+      "Rick Bell has three open times. The first option is Monday, December 14 at 9:00am. The second option is Monday, December 14 at 1:00pm. The third option is Tuesday, December 15 at 9:00am. Which one works for you?";
+    const moved = await rescheduleTurn("Can we move it?", state, toolsWith(offered), ruleBasedIntentModel);
+    expect(moved.reply).toBe(list);
+    expect((await rescheduleTurn("purple", moved.state, toolsWith(offered), ruleBasedIntentModel)).reply).toBe(`Sorry, I didn't catch that. ${list}`);
+    expect((await rescheduleTurn("The first one", moved.state, toolsWith(offered, "taken"), ruleBasedIntentModel)).reply).toBe(`Sorry, that time was just taken. ${list}`);
+    for (const message of ["The second one.", "the second option", "second"]) {
+      booked.length = 0;
+      expect((await rescheduleTurn(message, moved.state, toolsWith(offered), ruleBasedIntentModel)).ends, message).toBe("rebooked");
+      expect(booked, message).toEqual([offered[1]]);
+    }
+    const two = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 2)), ruleBasedIntentModel);
+    expect(two.reply).toBe("Rick Bell has two open times. The first option is Monday, December 14 at 9:00am. The second option is Monday, December 14 at 1:00pm. Which one works for you?");
+    const one = await rescheduleTurn("Can we move it?", state, toolsWith(offered.slice(0, 1)), ruleBasedIntentModel);
+    expect(one.reply).toBe("Rick Bell has one open time: Monday, December 14 at 9:00am. To take it, say the first one.");
+    expect((await rescheduleTurn("The first one", one.state, toolsWith(offered), ruleBasedIntentModel)).ends).toBe("rebooked");
+  });
+
+  it("asks the customer to call when there's no open time, and doesn't promise that a person will", async () => {
+    const visit = { appointmentId: "a", service: "boiler service", engineerName: "Rick Bell", startsAt: "2026-12-14T15:00:00Z", timeZone: zone };
+    const tools = { confirm: async () => undefined, openTimes: async () => [], rebook: async () => "taken" as const };
+    const none = await rescheduleTurn("Can we move it?", { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, tools, ruleBasedIntentModel);
+    expect(none).toMatchObject({
+      reply: "I don't see another open time in the next two weeks. To find one, please call us at 5 5 5, 5 5 5, 0 1 0 8. Until then, your boiler service stays on Monday, December 14 at 9:00am. Goodbye.",
+      ends: "no_open_times",
+    });
+  });
+
   it("doesn't take a yes that cut off the question asked again, unless it gives the name", () => {
     const askedAgain = { ...initialIdentityGate, whoAnswers: 1 };
     expect(identityStep(askedAgain, "Yes?", CONTEXT, "finished", true)).toMatchObject({ kind: "reply", outcome: null });
