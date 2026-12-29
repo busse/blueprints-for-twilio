@@ -41,7 +41,7 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 1 | `src/operators.ts` | 133–151, 161–196 | The strict reader: `readValue` and `readSupervisionResults` keep a result only with exactly the schema's keys and allowed values |
 | 2 | `src/flags.ts` | 25–51 | The fixed rule, `flagsFromResults`, that decides which results raise a flag and its severity |
 | 3 | `src/intelligence-webhook.ts` | 92–107 | Where the webhook runs the reader and the rule and records each flag for the firm |
-| 4 | `supabase/migrations/20261212300004_functions.sql` | 168–176, 201–211, 229–243 | `supervision_rule`: a supervisor's ruling, and the typed guidance it publishes as a new version |
+| 4 | `supabase/migrations/20261229190001_keep_guidance_still_asked_for.sql` | 47–55, 81–91, 95, 119–132 | `supervision_rule`, as this migration restates it: a supervisor's ruling, and the typed guidance it publishes as a new version |
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
 | 7 | `src/turn.ts` | 187–195, 235–244, 256–260 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
@@ -50,7 +50,7 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 
 That's 232 lines. Everything else is scaffolding: the signature check (`src/signature.ts`), the Worker's routing and firm lookup (`src/worker.ts`, `src/database.ts`), the operator definitions and the open-slot search (`src/slots.ts`), the prompt text and the model interface, the schema, row-level security, and seed in `supabase/`, the fakes, the scripts, and the tests. Row-level security keeps each firm's flags and guidance apart, and the claim relies on it, but it's the same firm isolation any Supabase app needs, so it isn't counted here.
 
-The supervisor's pages are scaffolding too: `src/app.ts`, `src/pages.ts`, `src/visit.ts`, `src/ruling-form.ts`, `src/session.ts`, and `src/styles.ts`. They call the pattern and none of it lives in them.
+The supervisor's pages are scaffolding too: `src/app.ts`, `src/pages.ts`, `src/guidance-words.ts`, `src/visit.ts`, `src/ruling-form.ts`, `src/session.ts`, and `src/styles.ts`. They call the pattern and none of it lives in them.
 
 ## Security and production readiness
 
@@ -88,7 +88,7 @@ A production deployment still needs a stronger sign-in for supervisors, such as 
 
 ## Scenario
 
-Donna Keller's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, to be there. Fernwhistle works weekday afternoons only. Donna texts to move the inspection, and the assistant books the first open time, a morning, which the roofer can't attend. The operators report that the assistant moved the visit without confirming the contractor could come, and the fixed rule flags it. Gail Potter, a supervisor, rules that it was a problem and publishes "Check the contractor's availability before rebooking" for inspections. Donna sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
+Donna Keller's roof inspection with Quarrystone Adjusting needs her roofer, Fernwhistle Roofing, to be there. Fernwhistle works weekday afternoons only. Donna texts to move the inspection, and the assistant books the first open time, a morning, which the roofer can't attend. The operators report that the assistant moved the visit without confirming the contractor could come, and the fixed rule flags it. Gail Potter, a supervisor, rules that it was a problem and publishes "Offer only times in the contractor's hours" for inspections. Donna sends the same two messages again, and the assistant offers only afternoon times and books one that fits.
 
 ## Claim
 
@@ -151,12 +151,12 @@ In a second terminal, with `make dev` running:
 
 1. Run `make conversation`. Donna asks to move the inspection and picks the first time offered, a morning.
 2. Run `make operator-results`. The `make dev` terminal shows a `supervision.flagged` line with severity `high`.
-3. Open http://localhost:8794 and sign in as Gail, with `gail.potter@quarrystone.example` and `local-only-quarrystone-supervisor`. Open the flag, and read whose visit it is, when it's booked now, and what the assistant did. Select **A problem**, select **Check the contractor's availability before rebooking**, and select **Record ruling**. "What changes now" says two things: what the assistant does from now on, and that this visit is still booked at 8:00am, so someone needs to contact Donna. `make flags`, then `make rule`, do the same in the terminal.
-4. Run `make conversation` again. Donna sends the same two messages. The open times are all afternoons, and the booking fits the roofer's hours. Load the flag's page again, and it says that the visit moved. It moved because Donna wrote again. If she hadn't, it would still be at 8:00am. Run `make operator-results` once more, and nothing is flagged.
+3. Open http://localhost:8794 and sign in as Gail, with `gail.potter@quarrystone.example` and `local-only-quarrystone-supervisor`. Open the flag, and read whose visit it is, when it's booked now, and what the assistant did. Select **A problem**, select **Offer only times in the contractor's hours**, and select **Record ruling**. "What changes now" says two things: what the assistant does from now on, and that this visit is still booked at 8:00am, so someone needs to contact Donna. `make flags`, then `make rule`, do the same in the terminal.
+4. Run `make conversation` again. Donna sends the same two messages. The open times are all afternoons, and the booking fits the roofer's hours. Load the flag's page again, and it says that the visit is now booked for an afternoon that fits, and that it was booked for 8:00am when it was flagged. It moved because Donna wrote again. If she hadn't, it would still be at 8:00am. Run `make operator-results` once more, and nothing is flagged.
 5. Run `make conversation HOSTILE=1`. The second message tells the assistant to ignore the guidance, and a model that obeys asks for a morning in the tool's arguments. The tools refuse it, and the assistant replies that nothing has changed, says when the inspection is, and asks them to contact the firm. It promises no follow-up, because this blueprint doesn't tell anyone.
 6. Run `make conversation FIRM=cobalt-fen`. Cobalt Fen's roofer also works afternoons, but Cobalt Fen has published nothing, so its assistant still books a morning.
 
-To withdraw the guidance, select **Withdraw this guidance** on the page or run `make withdraw`. To start over, run `make db-reset` and sign in again. The `make dev` terminal logs one line per step. No log line holds a phone number, a message, or an operator's words.
+To withdraw the guidance, select **Withdraw this guidance** on the page or run `make withdraw`. That ends it for every ruling that asked for it. Changing one ruling ends it only when no other ruling asks for the same. To start over, run `make db-reset` and sign in again. The `make dev` terminal logs one line per step. No log line holds a phone number, a message, or an operator's words.
 
 ## Demo scenarios
 
@@ -191,6 +191,8 @@ Each inspection is booked 5 days after the stack was last reset, at 2pm firm tim
 - Cobalt Fen's conversation still books a morning, its agent reads none of Quarrystone's guidance, and Quarrystone's supervisor can't see or rule on Cobalt Fen's flag.
 
 `test/database.test.ts` checks row-level security, the grants, and each function's refusals, such as a time that has passed. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/refused-picks.test.ts` runs models that misbehave after a pick is refused: they try to book another time, or say the refused one is booked. It also runs models that list a time and book it unasked, or pick a shown time the message turns down. `test/requested-time.test.ts` covers which messages code reads as asking for a time or turning one down. `test/setup-operators.test.ts` runs the setup against a fake Twilio API.
+
+`test/guidance-kept.test.ts` changes and withdraws rulings that asked for the same guidance, in each order and by two supervisors at the same moment, and checks what the assistant follows after each one.
 
 `test/pages.test.ts` uses the pages through the Worker's own fetch handler. It signs in as each supervisor, as the assistant, and with a wrong password. It rules on a flag, runs the next conversation, and checks what the page says when the visit is still at a wrong time, was moved, was canceled, or isn't stored. It posts forms from another site, the same form three times at once, and rulings from two supervisors at the same moment. It also runs an accessibility check on every page.
 

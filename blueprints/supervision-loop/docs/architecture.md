@@ -17,7 +17,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 | Turn | `src/turn.ts` | The prompt, the two tools, the executor that holds the hard rules, and the reply |
 | Open slots | `src/slots.ts` | Candidate times on weekdays in business hours, and wall-clock time in a firm's time zone |
 | Database calls | `src/database.ts` | Sign-in with the firm checked, the agent's port, flag recording, and the supervisor's ruling |
-| Supervisor's pages | `src/app.ts`, `src/pages.ts`, `src/visit.ts`, `src/ruling-form.ts`, `src/session.ts`, `src/styles.ts` | Sign-in, the list of flags and guidance, a flag's page with what's true of the visit now, and the ruling form |
+| Supervisor's pages | `src/app.ts`, `src/pages.ts`, `src/guidance-words.ts`, `src/visit.ts`, `src/ruling-form.ts`, `src/session.ts`, `src/styles.ts` | Sign-in, the list of flags and guidance, a flag's page with what's true of the visit now, and the ruling form |
 | Database | `supabase/migrations/` | Eleven tables, row-level security on each, and the functions every write goes through |
 
 ## The loop
@@ -62,6 +62,7 @@ sequenceDiagram
 | The assistant books only with two hours' notice | The open-slot search in `src/slots.ts`, and before every reschedule in `src/turn.ts` | `test/database.test.ts` |
 | Only supervisors rule, publish, and withdraw | `require_role` in each function | `test/database.test.ts` |
 | Only a firm's own supervisor sees its flags and guidance on the pages | The read policies, with the supervisor's own token, and `src/session.ts` | `test/pages.test.ts` |
+| Guidance stays in force while any ruling in force asks for it, and withdrawing it ends it for all of them | `supervision_rule` and `guidance_withdraw`, one at a time in a firm | `test/guidance-kept.test.ts` |
 | A ruling never replaces one its author didn't see | `supervision_rule_if_unchanged` | `test/pages.test.ts` |
 | The page says what's true of the flagged visit now | `src/visit.ts`, from the stored appointment | `test/pages.test.ts` |
 | A form from another site changes nothing | `isSameOrigin` in `src/session.ts` | `test/pages.test.ts` |

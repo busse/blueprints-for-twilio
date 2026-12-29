@@ -32,6 +32,7 @@ form.card{justify-items:stretch}form.card>button{justify-self:start}.card>h2:not
 dl{display:grid;grid-template-columns:12rem minmax(0,1fr);gap:.5rem 1rem}dt{color:var(--soft)}dd{font-weight:500}
 fieldset{border:1px solid var(--line);border-radius:6px;padding:.75rem 1rem 1rem;margin:0 0 1rem;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}legend{font-weight:600;padding:0 .5rem}
 .field{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem;margin-bottom:1rem}.field label{font-weight:600}fieldset .field{margin-bottom:0}
+form:has(#verdict-no-problem:checked) .for-a-problem{display:none}
 .choice{display:flex;gap:.75rem;align-items:flex-start;min-height:2.75rem;padding:.5rem 0}.choice+.choice{border-top:1px solid var(--line)}.choice input{flex:none;width:1.25rem;height:1.25rem;margin:.15rem 0 0;accent-color:var(--accent)}.choice label{flex:1}
 input:not([type=radio]),select{font:inherit;width:100%;min-height:2.75rem;padding:.5rem;border:1px solid #768382;border-radius:6px;background:var(--surface);color:var(--ink)}
 button{font:inherit;font-weight:600;min-height:2.75rem;padding:.5rem 1rem;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}button:hover{background:var(--accent-strong)}

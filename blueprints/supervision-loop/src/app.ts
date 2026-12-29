@@ -13,14 +13,15 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
-import { contractorHours, guidanceInForce, ruleIfUnchanged, staffFlagById, staffFlags, withdrawGuidance } from "./database";
+import { contractorHours, guidanceInForce, ruleIfUnchanged, staffFlagById, staffFlags, withdrawGuidance, type StaffFlag } from "./database";
 import { flagPage, flagsPage, layout, loginPage, messagePage, type Markup, type Reader } from "./pages";
-import { EMPTY_RULING_FORM, readRulingForm, UUID, type RulingForm } from "./ruling-form";
+import type { AvailabilityWindow } from "./guidance";
+import { EMPTY_RULING_FORM, formFromRuling, readRulingForm, UUID, type RulingForm } from "./ruling-form";
 import { isSameOrigin, signInSupervisor, signOutSupervisor, supervisorOf, type PageBindings, type PageContext, type SupervisorSession } from "./session";
 import { STYLES } from "./styles";
+import type { VisitSetting } from "./visit";
 
-const RULED_FLAGS_SHOWN = 20;
-const OPEN_FLAGS_SHOWN = 100;
+const FLAGS_READ = 100;
 
 export const CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
@@ -37,12 +38,16 @@ const notFound = (context: PageContext, supervisor: SupervisorSession | null) =>
 /** The posted form, or an empty one when the body isn't a form. Each handler refuses what's missing. */
 const formOf = (context: PageContext): Promise<FormData> => context.req.formData().catch(() => new FormData());
 
+/** An id, or nothing. What isn't one never reaches an address or a form. */
+const idOf = (value: unknown): string | undefined => (typeof value === "string" && UUID.test(value) ? value : undefined);
+
 /** Runs a handler for a signed-in supervisor. Anyone else gets the sign-in page and nothing else. */
 const forSupervisor = (handler: (context: PageContext, supervisor: SupervisorSession) => Promise<Response>) => async (context: PageContext) => {
   const supervisor = await supervisorOf(context);
   if (supervisor) return handler(context, supervisor);
-  if (context.req.method === "GET") return context.redirect("/login", 302);
-  return page(context, "Sign in", loginPage("You are not signed in, so nothing was saved. Sign in and try again."), null, 401);
+  const flagId = context.req.path.startsWith("/flags/") ? idOf(context.req.param("id")) : undefined;
+  if (context.req.method === "GET") return context.redirect(flagId ? `/login?flag=${flagId}` : "/login", 302);
+  return page(context, "Sign in", loginPage("You are not signed in, so nothing was saved. Sign in and try again.", flagId), null, 401);
 };
 
 export const app = new Hono<{ Bindings: PageBindings }>();
@@ -68,14 +73,15 @@ app.get("/", (context) => context.redirect("/flags", 302));
 
 // ------------------------------------------------------------ sign-in
 
-app.get("/login", (context) => page(context, "Sign in", loginPage(), null));
+app.get("/login", (context) => page(context, "Sign in", loginPage(undefined, idOf(context.req.query("flag"))), null));
 
 app.post("/login", async (context) => {
   const form = await formOf(context);
   const result = await signInSupervisor(context, String(form.get("email") ?? "").trim(), String(form.get("password") ?? ""));
-  if (result === "signed_in") return context.redirect("/flags", 303);
-  if (result === "unavailable") return page(context, "Sign in", loginPage("Sign-in is not answering right now, so nothing was checked. Try again in a minute."), null, 503);
-  return page(context, "Sign in", loginPage("That email and password did not sign in a supervisor."), null, 403);
+  const flagId = idOf(form.get("flag"));
+  if (result === "signed_in") return context.redirect(flagId ? `/flags/${flagId}` : "/flags", 303);
+  if (result === "unavailable") return page(context, "Sign in", loginPage("Sign-in is not answering right now, so nothing was checked. Try again in a minute.", flagId), null, 503);
+  return page(context, "Sign in", loginPage("That email and password did not sign in a supervisor.", flagId), null, 403);
 });
 
 app.post("/logout", async (context) => {
@@ -85,10 +91,17 @@ app.post("/logout", async (context) => {
 
 // ------------------------------------------------------------ flags and guidance
 
+const settingWith = (hours: Record<string, AvailabilityWindow[]>, timeZone: string) => {
+  const now = new Date();
+  return ({ appointment }: StaffFlag): VisitSetting => ({ hours: hours[appointment?.contractorPhone ?? ""] ?? [], timeZone, now });
+};
+
 const renderFlags = async (context: PageContext, supervisor: SupervisorSession, problem?: { status: Status; text: string }) => {
   const { session } = supervisor;
-  const [open, ruled, guidance] = await Promise.all([staffFlags(session, "open", OPEN_FLAGS_SHOWN), staffFlags(session, "ruled", RULED_FLAGS_SHOWN), guidanceInForce(session)]);
-  return page(context, "Supervision", flagsPage({ open, ruled, guidance }, readerOf(supervisor), problem?.text), supervisor, problem?.status);
+  const [open, ruled, guidance] = await Promise.all([staffFlags(session, "open", FLAGS_READ), staffFlags(session, "ruled", FLAGS_READ), guidanceInForce(session)]);
+  const hours = await contractorHours(session, ruled.flatMap(({ appointment }) => appointment?.contractorPhone ?? []));
+  const settingOf = settingWith(hours, supervisor.firm.timeZone);
+  return page(context, "Supervision", flagsPage({ open, ruled, guidance, settingOf }, readerOf(supervisor), problem?.text), supervisor, problem?.status);
 };
 
 type RulingProblem = { status: Status; text: string; values?: RulingForm };
@@ -97,10 +110,12 @@ const renderFlag = async (context: PageContext, supervisor: SupervisorSession, f
   const flag = await staffFlagById(supervisor.session, flagId);
   if (!flag) return notFound(context, supervisor);
   const phone = flag.appointment?.contractorPhone;
-  const hours = phone ? await contractorHours(supervisor.session, phone) : [];
+  const [hours, following] = await Promise.all([contractorHours(supervisor.session, phone ? [phone] : []), guidanceInForce(supervisor.session)]);
+  const setting = settingWith(hours, supervisor.firm.timeZone)(flag);
   const shown = typeof problem === "function" ? problem(flag.rulings[0]?.decidedBy) : problem;
-  const values = shown?.values ?? { ...EMPTY_RULING_FORM, ...(flag.appointment ? { appointmentKind: flag.appointment.kind } : {}) };
-  return page(context, "Flag", flagPage(flag, { hours, timeZone: supervisor.firm.timeZone, now: new Date() }, readerOf(supervisor), { values, ...(shown ? { error: shown.text } : {}) }), supervisor, shown?.status);
+  const [current] = flag.rulings;
+  const values = shown?.values ?? (current ? formFromRuling(current) : undefined) ?? { ...EMPTY_RULING_FORM, ...(flag.appointment ? { appointmentKind: flag.appointment.kind } : {}) };
+  return page(context, "Flag", flagPage(flag, following, setting, readerOf(supervisor), { values, ...(shown ? { error: shown.text } : {}) }), supervisor, shown?.status);
 };
 
 app.get("/flags", forSupervisor((context, supervisor) => renderFlags(context, supervisor)));
@@ -116,7 +131,7 @@ app.get(
 /** What a supervisor reads when the database refuses a ruling. */
 const refusedRuling = (code: string): RulingProblem => {
   if (code === "42501") return { status: 403, text: "Your account may no longer rule on flags, so nothing was saved." };
-  if (code === "VL008") return { status: 409, text: "This flag already has that ruling, so nothing was saved. To change it, select the other ruling or add guidance." };
+  if (code === "VL008") return { status: 409, text: "This flag already has that ruling, so nothing was saved. To change it, select another ruling, other guidance, or another note." };
   return { status: 409, text: "The database refused this ruling, so nothing was saved. Try again." };
 };
 
@@ -146,10 +161,10 @@ app.post(
   forSupervisor(async (context, supervisor) => {
     const guidanceId = context.req.param("id") ?? "";
     if (!UUID.test(guidanceId)) return notFound(context, supervisor);
-    // Read first, because the flag it came from is where the supervisor sees what changed.
-    const entry = (await guidanceInForce(supervisor.session)).find((candidate) => candidate.id === guidanceId);
+    // The flag the button was on is where the supervisor sees what changed.
+    const flagId = idOf((await formOf(context)).get("flag"));
     const answer = await withdrawGuidance(supervisor.session, guidanceId);
-    if (!("refused" in answer)) return context.redirect(entry?.flagId ? `/flags/${entry.flagId}#outcome` : "/flags", 303);
+    if (!("refused" in answer)) return context.redirect(flagId ? `/flags/${flagId}#outcome` : "/flags", 303);
     if (answer.refused === "P0002") return notFound(context, supervisor);
     if (answer.refused === "42501") return renderFlags(context, supervisor, { status: 403, text: "Your account may no longer withdraw guidance, so nothing changed." });
     return renderFlags(context, supervisor, { status: 409, text: "That guidance was already withdrawn or replaced, so nothing changed." });
