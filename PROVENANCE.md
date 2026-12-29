@@ -207,6 +207,7 @@ Brought back into the app since: the app's call now reads the visit through its 
 | Open-slot candidates and wall-clock time in a time zone | `src/slots.ts` | `src/agent/slots.ts`, `src/domain/time.ts` |
 | Reading guidance and contractor windows as the agent, never the staff note | `src/database.ts` | `src/agent/supabase-port.ts` |
 | The supervision tables, `supervision_flag_record`, `supervision_rule`, `guidance_withdraw`, the parameter CHECK, and the read policies | `supabase/migrations/` | `supabase/migrations/20261212100001_supervision_loop.sql` |
+| The supervisor's pages: the ruling form, the refusal messages, the colors, and the accessibility lint, and from the human approval blueprint, sign-in with an httpOnly cookie, the content security policy, and the page layout | `src/app.ts`, `src/pages.ts`, `src/ruling-form.ts`, `src/session.ts`, `src/styles.ts`, `test/accessibility.ts` | `src/console/supervision/`, `src/console/styles.ts`, `test/console/accessibility.ts`, `blueprints/human-approval-over-a2h/src/` |
 | The rule-based model, trimmed to moving one inspection | `fakes/rule-based-model.ts` | `src/agent/rule-based-model.ts` |
 | The operator setup with a dry run, the end-of-conversation rule, and keeping every other rule | `scripts/setup-operators.ts` | `scripts/twilio/supervision-operators.ts`, `scripts/twilio/resource-bodies.ts` |
 | The signature check, trimmed to JSON bodies | `src/signature.ts` | `blueprints/multi-tenant-agent-connect/src/signature.ts` |

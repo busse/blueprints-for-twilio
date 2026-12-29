@@ -26,10 +26,11 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 | `src/operators.ts`, `src/flags.ts` | The operator definitions, the strict reader, and the fixed rule | Yes |
 | `src/guidance.ts`, `src/turn.ts`, `src/slots.ts`, `src/model.ts` | The guidance guard, the turn and its tools, open slots, and the model seam | Yes |
 | `src/database.ts` | Every database call, as the agent or the supervisor | Yes |
+| `src/app.ts`, `src/pages.ts`, `src/visit.ts`, `src/ruling-form.ts`, `src/session.ts`, `src/styles.ts` | The supervisor's pages: the routes, the HTML, the sentences about a visit, the ruling form's reader, sign-in, and the stylesheet | Yes |
 | `fakes/` | The stand-in and obeying models, the operators' stand-in, the fictional values, and the local Worker config | Yes |
 | `scripts/` | The conversation, operator results, supervisor commands, operator setup, and the database without Docker | Yes |
 | `supabase/` | Stack config, migrations, and the local seed | Yes |
-| `test/` | The claim, database, unit, and setup tests | Yes |
+| `test/` | The claim, database, page, unit, and setup tests | Yes |
 | `node_modules/`, `.wrangler/`, `.local/`, `supabase/.temp/`, `.direct-database/` | Installed packages, build output, the last local conversation, CLI state, and the database without Docker | No |
 
 ## Commands
@@ -39,7 +40,7 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 | `make db-start` | Starts this blueprint's Supabase stack on ports 54500 to 54509. Run it before the tests. |
 | `make db-start-direct` | Starts the same database without Docker, on a Mac with Apple silicon. |
 | `make check` | Runs the type check, every test, and the Worker bundle. Run it before you finish any change. |
-| `make dev`, then `make conversation` | Run the Worker and the scenario's conversation. |
+| `make dev`, then `make conversation` | Run the Worker and the scenario's conversation. The supervisor's pages are at http://localhost:8794, and the README has the local sign-in. |
 | `make setup-operators DRY_RUN=1` | Prints the operator setup and sends nothing. |
 | `make db-stop` | Stops this blueprint's stack and deletes its data. |
 
@@ -50,6 +51,10 @@ Don't run `make deploy` or `make setup-operators` without `DRY_RUN=1` unless the
 - Use synthetic data only. Invent names, use `.example` email domains, and use phone numbers from 555-0100 to 555-0199.
 - Never let text reach a flag, a guidance entry, or the prompt. Operator results are enums and booleans, and guidance is a kind with typed parameters.
 - Keep every guidance kind enforced in both places: the guard in `src/guidance.ts` and `guidance_allows_slot` in the database.
+- Let the database decide what a supervisor may do. The pages call its functions as the signed-in supervisor and turn its error codes into sentences.
+- A ruling from a page goes through `supervision_rule_if_unchanged`, with the ruling the page showed, so nobody replaces one they never saw.
+- A ruling never moves the flagged visit. Say what is true of it from the stored appointment, with the sentences in `src/visit.ts`.
+- Keep the pages free of scripts and inline styles. The content security policy forbids both.
 - Never give the Worker or the scripts the service role key. Only `test/helpers.ts` uses it, to reset rows.
 - Write TypeScript in strict mode, with functions, named exports, and full words in names. `src/worker.ts` keeps its default export, which Workers needs.
 - Use conventional commit messages in the imperative mood.

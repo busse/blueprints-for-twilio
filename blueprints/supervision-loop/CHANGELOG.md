@@ -2,6 +2,15 @@
 
 This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
 
+## 0.4.0, December 29, 2026
+
+**What to do:** apply `supabase/migrations/20261229180001_rule_on_what_was_seen.sql` to your database. It adds one function and changes no data. If you're coming from a version before 0.3.0, apply that version's migration first. `hono` is a new dependency. If you use this folder's `make` commands, run `make setup` again, then `make db-reset`.
+
+- Supervisors have pages. At the Worker's address, they sign in, read a flag in plain words, rule on it, pick guidance from the fixed list, and withdraw it. After a ruling, the page says what the assistant does differently from now on. `make flags`, `make rule`, and `make withdraw` still work.
+- A ruling never moved the visit that was flagged, and now that's said. The page and `make rule` say whether the visit is still booked at a wrong time and whether someone needs to contact the customer. `make flags` shows whose visit it is and when it's booked.
+- `supervision_rule_if_unchanged` rules on a flag only if the ruling in force is still the one the supervisor saw. Otherwise it refuses with the new error code `VL017`. The pages use it, so a form sent twice is recorded once, and nobody undoes a colleague's ruling without having read it.
+- The Worker now answers more than the webhook. If you deploy it and don't want the pages, change `src/worker.ts` to answer 404 for every other address, as it did before.
+
 ## 0.3.0, December 29, 2026
 
 **What to do:** apply `supabase/migrations/20261229140001_refuse_past_times.sql` to your database. It replaces `appointment_reschedule` and changes no data. If you changed that function yourself, add the new check to your version instead. If you run the sample from this folder, run `make db-reset`.

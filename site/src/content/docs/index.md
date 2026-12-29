@@ -52,7 +52,7 @@ hero:
 </article>
 <article class="blueprint-card">
 <h3><a href="/blueprints/supervision-loop/">Correct a mistake for good</a></h3>
-<p>A supervisor reviews what went wrong in a conversation and rules on it. The ruling becomes a limit the agent follows from its next turn.</p>
+<p>A supervisor reviews what went wrong in a conversation and rules on it. The ruling becomes a limit the agent follows from its next turn. A visit that's already booked wrong stays until someone changes it.</p>
 <p class="blueprint-name">Supervision loop <span class="state">Upcoming release</span></p>
 </article>
 </div>
