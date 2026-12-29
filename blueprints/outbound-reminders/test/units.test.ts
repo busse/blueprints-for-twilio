@@ -277,6 +277,51 @@ describe("the rescheduling turn's readers", () => {
       expect((await play(["Can we move it?", "The first", message])).did).toEqual([]);
     });
 
+    it.each(["Yes, I need to push it back", "Yes, I'd like to postpone", "Yes, that's too early", "Yes, I'm busy then", "Yes, I don't need it anymore", "Thursday works better", "Good question", "I'm good, thanks", "Yes, how much is it?", "yeah i cant", "Okay", "Don't change it"])(
+      "%j doesn't confirm the visit",
+      async (message) => expect((await play([message])).did).toEqual([]),
+    );
+
+    it.each(["Yes", "Yes, that works", "Sure", "Absolutely", "No problem", "No, that's fine", "I'll be there", "that's right"])("%j confirms the visit", async (message) => {
+      expect(await play([message])).toMatchObject({ ends: "confirmed", did: ["confirmed"] });
+    });
+
+    it("checks before it confirms when the model hears a yes and the words hold more", async () => {
+      const checked = await play(["Yes, how much is it?"]);
+      expect(checked.reply).toBe("Just to check. Should I keep your visit on Friday, December 11 at 9:00am as it is?");
+      expect((await play(["Yes, how much is it?", "No"])).reply).toContain("has three open times");
+      expect((await play(["Yes, how much is it?", "Okay"])).did).toEqual(["confirmed"]);
+    });
+
+    it.each(["I have a one o'clock", "I have Tuesday", "Tuesday good for you", "What about Tuesday?", "The last time"])("%j isn't booked without a yes", async (message) => {
+      expect((await play(["Can we move it?", message])).did).toEqual([]);
+    });
+
+    it("reads back a time on the weekday the visit is already on", async () => {
+      const nextFriday = ["2026-12-18T15:00:00Z", offered[2]!];
+      const turn = await play(["Can we move it?", "Friday is fine"], nextFriday);
+      expect(turn).toMatchObject({ reply: "That's Friday, December 18 at 9:00am. Should I book it?", did: [] });
+    });
+
+    it("takes a no after a pause as a no, and reads the time out again after a plain pause", async () => {
+      expect((await play(["Can we move it?", "The first", "Hold on, no", "Okay"])).did).toEqual([]);
+      expect((await play(["Can we move it?", "The first", "Hold on", "Okay"])).did).toEqual([]);
+      expect((await play(["Can we move it?", "The first", "Hold on", "Okay", "Yes"])).did).toEqual([offered[0]]);
+    });
+
+    it("reads back the time in a correction", async () => {
+      const turn = await play(["Can we move it?", "The first", "No, the third one"]);
+      expect(turn).toMatchObject({ reply: "That's Tuesday, December 15 at 9:00am. Should I book it?", did: [] });
+    });
+
+    it.each(["Go ahead", "Yes, go ahead", "Do it", "Absolutely", "All right", "That'll work", "Yes, thank you so much"])("%j agrees to a time read back", async (message) => {
+      expect((await play(["Can we move it?", "The first", message])).did).toEqual([offered[0]]);
+    });
+
+    it.each(["is that right", "is that the right time"])("%j is a question about a time read back", async (message) => {
+      expect((await play(["Can we move it?", "The first", message])).did).toEqual([]);
+    });
+
     it("lets the customer keep the visit, ask for a person, or hear the times again", async () => {
       const move = "Can we move it?";
       for (const message of ["None of those", "No", "No thanks", "Never mind", "Keep my original time"]) expect(await play([move, message]), message).toMatchObject({ ends: "caller_done", did: [] });
@@ -294,7 +339,7 @@ describe("the rescheduling turn's readers", () => {
       expect((await play([move, "Monday"], offered.slice(0, 2))).reply).toBe("Sorry, I didn't catch that. Which one did you mean? Please say the first one or the second one.");
       // An unclear answer drops the time read back before it.
       expect((await play([move, "The first", "Monday", "Yes"])).did).toEqual([]);
-      expect((await play([move, "purple", "purple"])).reply).toContain("Or say keep it, to leave your visit as it is.");
+      expect((await play([move, "purple", "purple"])).reply).toContain("To leave your visit as it is, say keep it.");
       expect(await play([move, "purple", "purple", "purple"])).toMatchObject({ ends: "not_understood", did: [] });
       expect(await play(["purple", "purple", "purple"])).toMatchObject({ ends: "not_understood", did: [] });
     });
@@ -333,7 +378,8 @@ describe("the rescheduling turn's readers", () => {
     expect(resolveChoice("at 2", offered, zone)).toBeNull();
     expect(resolveChoice("2", offered, zone)).toBeNull();
     expect(possibleChoice("2", offered, zone)).toBe(offered[1]);
-    expect(resolveChoice("How about the second one?", offered, zone)).toBe(offered[1]);
+    expect(resolveChoice("How about the second one?", offered, zone)).toBeNull();
+    expect(possibleChoice("How about the second one?", offered, zone)).toBe(offered[1]);
   });
 
   it.each(["Is the first one good, please?", "Great, is the first one good", "Would the first one work please", "Can I think about the first one?", "The first one?", "The first one is at what time", "Can I get what time the first one is", "How about that, is the first one good?", "What about the first one, is it good?", "Will the first one work"])(
@@ -341,7 +387,7 @@ describe("the rescheduling turn's readers", () => {
     (message) => expect(resolveChoice(message, offered, zone)).toBeNull(),
   );
 
-  it.each(["The first one, please?", "Can we do the first one?", "Let’s do the first one", "What about the first one?"])("%j books the first time", (message) =>
+  it.each(["The first one, please?", "Can we do the first one?", "Let’s do the first one"])("%j books the first time", (message) =>
     expect(resolveChoice(message, offered, zone)).toBe(offered[0]),
   );
 

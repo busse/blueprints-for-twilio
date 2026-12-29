@@ -34,7 +34,7 @@ import { FASTEST_MS_PER_CHARACTER, identityStep, initialIdentityGate, openingMom
 import { createNodeStyleSocket } from "./node-style-socket";
 import { isSpokenOptOut, spokenOptOutReply } from "./opt-out";
 import { callBackNumberOf } from "./ports";
-import { BOOK_IT, isPlainYes, NO_VISIT, rescheduleTurn, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
+import { BOOK_IT, giveUp, isPlainYes, NO_VISIT, rescheduleTurn, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
 
 /** The longest a call may run. The object is billed while it's awake, so a forgotten call ends. */
 export const MAX_CALL_MILLISECONDS = 10 * 60_000;
@@ -70,9 +70,9 @@ type LiveCall = {
   /** The last line that asked who is speaking, when it was said, and the words heard of it when an interrupt cut it off. */
   identityQuestion: { text: string; heard: string | null; saidAtMilliseconds: number } | null;
   /** The visit question until it's heard, with the words heard of it when an interrupt cut it off. */
-  visitQuestion: { text: string; heard: string | null; repeats: number } | null;
+  visitQuestion: { text: string; heard: string | null; repeats: number; saidAtMilliseconds: number } | null;
   /** The last line that a plain yes answers with a booking, with the words heard of it when an interrupt cut it off. */
-  bookingQuestion: { text: string; heard: string | null } | null;
+  bookingQuestion: { text: string; heard: string | null; saidAtMilliseconds: number } | null;
   ending: boolean;
   timers: ReturnType<typeof setTimeout>[];
 };
@@ -96,8 +96,19 @@ const heardInFull = (said: string, heard: string): boolean => {
   return heardWords.length >= saidWords.length - 1 && heardWords.every((word, index) => (saidWords[index] ?? "").startsWith(word));
 };
 
-/** Whether an interrupt came after the time in a line that ends by asking to book it. */
-const timeWasHeard = (said: string, heard: string): boolean => wordsOf(heard).length >= wordsOf(said).length - wordsOf(BOOK_IT).length;
+/**
+ * Whether a yes came before the customer could have heard `upTo`, the part of
+ * the line it answers. An interrupt says what was heard. Without one, the yes
+ * came too early when nobody could have spoken those words so fast.
+ */
+const cameTooEarly = (asked: { heard: string | null; saidAtMilliseconds: number }, upTo: string): boolean =>
+  asked.heard !== null ? wordsOf(asked.heard).length < wordsOf(upTo).length : Date.now() - asked.saidAtMilliseconds < [...upTo].length * FASTEST_MS_PER_CHARACTER;
+
+/** A line that asks to book a time, up to the end of the time. */
+const upToTheTime = (line: string): string => line.slice(0, line.lastIndexOf(BOOK_IT));
+
+/** The visit question, up to the end of the visit's time. */
+const upToTheVisit = (line: string): string => line.slice(0, line.lastIndexOf(" with "));
 
 /** Each word is its own text token, so an interrupt can stop a reply partway. */
 const wordTokens = (text: string): string[] => text.split(/(?<=\s)/).filter((token) => token !== "");
@@ -190,30 +201,36 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       if (!row) return { line: NO_VISIT, ends: "no_visit" };
       const visit: Visit = { appointmentId: row.appointment_id, service: row.service, engineerName: row.engineer_name, startsAt: row.starts_at, timeZone: row.time_zone };
       live.conversation = { visit, offered: [], callBackNumber: live.callBackNumber };
-      live.visitQuestion = { text: visitQuestion(visit), heard: null, repeats: 0 };
+      live.visitQuestion = { text: visitQuestion(visit), heard: null, repeats: 0, saidAtMilliseconds: Date.now() };
       return { line: live.visitQuestion.text, ends: null };
     }
     const asked = live.visitQuestion;
     if (asked) {
       // The answer cut the visit question off before it was heard: it isn't
       // an answer to it. The question is asked again, and the answer is dropped.
-      if (asked.heard !== null && !heardInFull(asked.text, asked.heard) && asked.repeats < MAX_VISIT_QUESTION_REPEATS) {
-        live.visitQuestion = { text: visitQuestionAgain(live.conversation.visit), heard: null, repeats: asked.repeats + 1 };
+      const isEarlyYes = isPlainYes(message) && cameTooEarly(asked, upToTheVisit(asked.text));
+      if (isEarlyYes && asked.repeats >= MAX_VISIT_QUESTION_REPEATS) {
+        // The customer keeps saying yes to a visit they haven't heard.
+        const stopped = giveUp(live.conversation);
+        return { line: stopped.reply, ends: stopped.ends };
+      }
+      if ((isEarlyYes || (asked.heard !== null && !heardInFull(asked.text, asked.heard))) && asked.repeats < MAX_VISIT_QUESTION_REPEATS) {
+        live.visitQuestion = { text: visitQuestionAgain(live.conversation.visit), heard: null, repeats: asked.repeats + 1, saidAtMilliseconds: Date.now() };
         log({ event: "voice.asked_again", call_sid: live.callSid, question: "visit", repeats: asked.repeats + 1 });
         return { line: live.visitQuestion.text, ends: null };
       }
       live.visitQuestion = null;
     }
     const booking = live.bookingQuestion;
-    if (booking && booking.heard !== null && live.conversation.asked && !timeWasHeard(booking.text, booking.heard) && isPlainYes(message)) {
+    if (booking && live.conversation.asked && isPlainYes(message) && cameTooEarly(booking, upToTheTime(booking.text))) {
       // A yes said before the time was read out can't agree to it.
-      live.bookingQuestion = { text: booking.text, heard: null };
+      live.bookingQuestion = { ...booking, heard: null, saidAtMilliseconds: Date.now() };
       log({ event: "voice.asked_again", call_sid: live.callSid, question: "booking" });
       return { line: booking.text, ends: null };
     }
     const turn = await rescheduleTurn(message, live.conversation, toolsFor(database!, live.conversation.visit), model);
     live.conversation = turn.state;
-    if (turn.reply.endsWith(BOOK_IT)) live.bookingQuestion = { text: turn.reply, heard: null };
+    if (turn.reply.endsWith(BOOK_IT)) live.bookingQuestion = { text: turn.reply, heard: null, saidAtMilliseconds: Date.now() };
     return { line: turn.reply, ends: turn.ends };
   };
 

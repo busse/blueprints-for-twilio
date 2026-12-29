@@ -12,7 +12,9 @@
 // A time is booked only when the customer plainly chose it ("the second
 // one", "Tuesday at 9") or said yes after the call read that time back. An
 // answer that might be a choice ("the first", "2", "the earlier one") is
-// read back first, since "the first" can also be a day of the month.
+// read back first, since "the first" can also be a day of the month. A visit
+// is confirmed the same way: an answer that isn't plainly a yes gets a
+// question, even when the model reads it as one.
 //
 // The blueprint ships a rule-based model and no model key. A real model
 // goes behind the same IntentModel type.
@@ -43,6 +45,10 @@ export type ConversationState = {
   callBackNumber: string;
   /** The time the last reply asked the customer to agree to. A plain yes books it. */
   asked?: string | null;
+  /** The time that was waiting for a yes when the customer asked for a moment. It's read out again before a yes books it. */
+  paused?: string | null;
+  /** Whether the last reply asked if the visit stays as it is. A plain yes confirms it. */
+  isChecking?: boolean;
   /** How many answers in a row weren't understood. */
   misses?: number;
 };
@@ -61,7 +67,10 @@ export const visitQuestion = (visit: Visit): string => `Thank you. ${visitQuesti
 
 export const NO_VISIT = "Thank you. I don't see an upcoming visit to remind you about anymore. Goodbye.";
 
-const plain = (text: string): string => text.toLowerCase().replace(/[‘’ʼ]/g, "'");
+/** Speech recognition can write "can't" as "cant". */
+const MISSING_APOSTROPHE = /\b(ca|wo|do|does|did|is|are|was|would|could|should|have|has)nt\b/g;
+
+const plain = (text: string): string => text.toLowerCase().replace(/[‘’ʼ]/g, "'").replace(MISSING_APOSTROPHE, "$1n't").replace(/\bthats\b/g, "that's");
 
 const has = (text: string, pattern: RegExp): boolean => pattern.test(plain(text));
 
@@ -86,7 +95,8 @@ export const ruleBasedIntentModel: IntentModel = async (original) => {
   const mentionsCanceling = message !== plain(original);
   const praise = message.replace(GREETING, " ");
   if (has(message, /\b(cancel\w*|call it off)\b/)) return "cancel";
-  if (has(message, /\b(move|change|reschedul\w*|another|different|other (day|time)|can't|cannot|won't|doesn't work|does not work|no longer|not good)\b/)) return "move";
+  if (has(message, /\b(?:don't|do not|no need to|never) (?:move|change|reschedule)\b/)) return "unclear";
+  if (has(message, /\b(move|change|postpone|push (?:it|that) back|too (?:early|late)|busy|reschedul\w*|another|different|other (day|time)|can't|cannot|won't|doesn't work|does not work|no longer|not good)\b/)) return "move";
   if (has(praise, NOT_GOOD)) return "move";
   if (has(message, /\b(that's all|that is all|bye|goodbye|nothing else|no thanks)\b/)) return "done";
   if (has(message, /^\s*no\b/) && !mentionsCanceling) return "move";
@@ -101,7 +111,7 @@ const HOURS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "
 
 const LEAD_IN = "^(?:(?:um|uh|oh|ok|okay|so|and|yes|yeah|well|alright|right|great|good|perfect|fine|sure|sorry|thanks|thank you) )*";
 /** Asks for a time, so it's a choice even with a "?" at the end: "Can we do the first one?". */
-const REQUEST = new RegExp(`${LEAD_IN}(?:(?:can|could|may) (?:we|i|you) (?:please )?(?:do|take|have|get|book|go|pick|choose|make)|how about|what about|let's|lets|i'll take)\\b`);
+const REQUEST = new RegExp(`${LEAD_IN}(?:(?:can|could|may) (?:we|i|you) (?:please )?(?:do|take|have|get|book|go|pick|choose|make)|how about|what about|(?:let's|lets)(?: do)?|i'll take)\\b`);
 /** Starts a question about a time. Speech recognition doesn't always write the "?". */
 const QUESTION_OPENER = new RegExp(`${LEAD_IN}(?:is|are|was|will(?! take| go| do| be)|would(?! like)|does|do (?:you|we|i|they)|did|has|can|could|may|what|what's|when|which|where|who|why)\\b`);
 /** A choice with a "?" that only asks to be polite: "The first one, please?". */
@@ -118,13 +128,13 @@ const asksAboutATime = (text: string, message: string): boolean =>
   ASKED_AFTER.test(text) || IS_BEFORE_TIME.test(text) || (!REQUEST.test(text) && (QUESTION_OPENER.test(text) || (message.trimEnd().endsWith("?") && !POLITE_END.test(text))));
 
 /** Words around a choice that choose nothing themselves, so "um" alone never books a time. */
-const CHOICE_FILLER = /^(the|a|one|please|ok|okay|yes|yeah|sure|that|works|i'll|i'd|like|take|have|let's|lets|go|with|on|at|in|how|about|we|i|do|get|um|uh|time|option|number|is|fine|good|great|for|me|thanks|thank|you)$/;
+const CHOICE_FILLER = /^(the|a|one|please|ok|okay|yes|yeah|sure|that|works|i'll|i'd|like|take|let's|lets|go|with|on|at|in|i|um|uh|time|option|number|is|fine|good|great|for|me|thanks|thank|you)$/;
 
 /** Words that turn a named time down, or ask for something else. The model reads these messages. */
-const NOT_A_CHOICE = /\b(?:no|not|none|neither|never|cannot|without|except|but|cancel\w*|move|change|reschedul\w*|another|different|or|\w+n't)\b/;
+const NOT_A_CHOICE = /\b(?:no|not|none|neither|never|cannot|without|except|but|cancel\w*|move|change|reschedul\w*|another|different|or|bad|wrong|busy|booked|\w+n't)\b/;
 
 /** "One second, please" asks for a moment. "The second one" doesn't. */
-const PAUSE = /\b(?:(?:one|a|just|another) (?:second|sec|moment|minute)|hold on|hang on)\b(?! (?:one|option|time)\b)/g;
+const PAUSE = /\b(?:(?:one|two|a|a few|just|another) (?:seconds?|secs?|moments?|minutes?)|hold on|hang on)\b(?! (?:one|option|time)\b)/g;
 
 /** The words of an answer, with every way to say an hour written as "1pm", "1:30pm", or "1oclock". */
 const answerWords = (message: string): string[] =>
@@ -152,7 +162,8 @@ const readChoice = (message: string, offered: readonly string[], timeZone: strin
   if (asksAboutATime(text, message) || NOT_A_CHOICE.test(text)) return null;
   const answer = text.replace(REQUEST, "").trim();
   const chosen = answer.replace(PAUSE, " ").split(" ").filter(Boolean);
-  let isPlain = chosen.join(" ") === answer;
+  // "What about Tuesday?" may be a question or a choice.
+  let isPlain = chosen.join(" ") === answer && !/\b(?:how|what) about\b/.test(text);
   let names = false;
   const matching = offered.filter((startsAt, index) => {
     const local = localDateTime(new Date(startsAt), timeZone);
@@ -164,7 +175,8 @@ const readChoice = (message: string, offered: readonly string[], timeZone: strin
         return matches;
       };
       const isLabeled = before === "option" || before === "number" || after === "one" || after === "option" || after === "time";
-      if (word === "last") return named(index === offered.length - 1, isLabeled);
+      if (word === "last") return named(index === offered.length - 1, isLabeled && after !== "time");
+      if (word === "middle") return named(offered.length === 3 && index === 1, false);
       if (word === "one" && (before === "option" || before === "number" || chosen.length === 1)) return named(index === 0, chosen.length > 1);
       // "At 1" is a time of day. "1" alone may be the first time offered, or 1pm.
       if (word in POSITIONS && !(before === "at" && /^\d$/.test(word))) {
@@ -184,7 +196,8 @@ const readChoice = (message: string, offered: readonly string[], timeZone: strin
       if (word === "morning" || word === "afternoon") return named((word === "morning") === local.hour < 12);
       if (word === "earlier" || word === "earliest") return named(index === 0, false);
       if (word === "later" || word === "latest") return named(index === offered.length - 1, false);
-      if (!CHOICE_FILLER.test(word)) isPlain = false;
+      // "Tuesday, thank you" is a choice. "Tuesday good for you" may be a question.
+      if (!CHOICE_FILLER.test(word) || (word === "you" && before !== "thank")) isPlain = false;
       return true;
     });
   });
@@ -205,18 +218,38 @@ export const possibleChoice = (message: string, offered: readonly string[], time
   return choice === null || choice === "ambiguous" || choice.isPlain ? null : choice.startsAt;
 };
 
-const YES_WORDS = new Set(["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "correct", "right", "works", "good", "great", "fine", "perfect", "take", "book"]);
-const YES_FILLER = new Set(["that", "that's", "it", "it's", "is", "one", "the", "a", "time", "please", "i", "i'll", "i'd", "like", "would", "for", "me", "do", "sounds", "thanks", "thank", "you", "oh", "um", "uh", "and", "so", "well", "very", "to"]);
+/** The one offered time an answer names, however sure it is. */
+const timeNamed = (message: string, offered: readonly string[], timeZone: string): string | null => {
+  const choice = readChoice(message, offered, timeZone);
+  return choice === null || choice === "ambiguous" ? null : choice.startsAt;
+};
+
+const YES_WORDS = new Set(["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "correct", "right", "works", "good", "great", "fine", "perfect", "take", "book", "yessir", "absolutely", "definitely", "certainly", "alright"]);
+const YES_FILLER = new Set(["that", "that's", "it", "it's", "is", "one", "the", "a", "time", "please", "i", "i'll", "i'd", "like", "would", "for", "me", "do", "sounds", "thanks", "thank", "you", "oh", "um", "uh", "and", "so", "well", "very", "to", "much"]);
+/** Phrases that mean yes, as answers to "Should I book it?". */
+const YES_PHRASES = /\b(?:go ahead|do it|of course|all right|that'll work|that will work)\b/g;
 
 /** A yes and nothing else. "Yes?" and "Yes, but" aren't. */
 export const isPlainYes = (message: string): boolean => {
-  const words = answerWords(message);
-  return words.length <= 10 && !message.trimEnd().endsWith("?") && words.some((word) => YES_WORDS.has(word)) && words.every((word) => YES_WORDS.has(word) || YES_FILLER.has(word));
+  const words = answerWords(answerWords(message).join(" ").replace(YES_PHRASES, "yes"));
+  return words.length <= 10 && words[0] !== "is" && !message.trimEnd().endsWith("?") && words.some((word) => YES_WORDS.has(word)) && words.every((word) => YES_WORDS.has(word) || YES_FILLER.has(word));
 };
 
-const PLAIN_NO = /^(?:um |uh |oh )?(?:no|nope|nah)(?: (?:thanks|thank you|sorry|it isn't|it's not|that's wrong))?$/;
+const PLAIN_NO = /^(?:um |uh |oh )?(?:(?:no|nope|nah)(?: (?:thanks|thank you|sorry|it isn't|it's not|it doesn't|that's wrong|that's not right))?|it doesn't|that doesn't|that's wrong|wrong)$/;
+
+/** Ways to say the visit stays, besides a plain yes. "No problem" and "No, that's fine" are two of them. */
+const KEEPS_TIME = /^(?:(?:yes|yeah|yep|sure|ok|okay|um|uh|oh) )*(?:i'll be there|i will be there|keep it|it does|that does|no problem|(?:no )?(?:that's|that is|it's) (?:fine|good|great|perfect|okay|ok)|no that works|see you then)(?: (?:thanks|thank you|bye|goodbye))*$/;
+/** "Okay" alone can mean "I'm listening". */
+const ONLY_LISTENING = /^(?:(?:um|uh|oh|ok|okay|right|good|great) ?)+$/;
+const plainlyConfirms = (message: string): boolean => {
+  const text = answerWords(message).join(" ");
+  return !message.trimEnd().endsWith("?") && (KEEPS_TIME.test(text) || (isPlainYes(message) && !ONLY_LISTENING.test(text)));
+};
+
+/** "No, the second one": a no to the last line, then a choice. */
+const NO_THEN = /^\s*(?:no|nope|nah|wait)\b[\s,.]*(?:(?:no|wait|sorry|actually|i said|i meant)\b[\s,.]*)*(?=\S)/i;
 const KEEPS_VISIT = /\b(?:never ?mind|keep (?:it|my|the|what)|leave it|forget it)\b/;
-const NONE_OF_THEM = /\b(?:none (?:of|work)|neither|(?:don't|do not|can't|cannot|won't) (?:\w+ )?(?:any|either) of)\b/;
+const NONE_OF_THEM = /\b(?:none (?:of|work)|neither|(?:don't|do not|can't|cannot|won't) (?:\w+ )?(?:(?:any|either) of|those|them|these))\b/;
 const WANTS_PERSON = /\b(?:speak|talk|connect me|transfer me|put me through) (?:to|with) (?:a |an |the )?(?:person|human|someone|somebody|agent|operator|representative|manager|real)\b|\b(?:real person|representative|operator)\b/;
 const WANTS_REPEAT = /\b(?:repeat|say (?:that|it|them|those) again|one more time|come again|pardon)\b/;
 
@@ -225,7 +258,7 @@ const MAX_MISSES = 3;
 
 const ordinals = ["first", "second", "third"];
 
-/** Ends every line that a plain yes answers with a booking. */
+/** Asked in every line that a plain yes answers with a booking. */
 export const BOOK_IT = "Should I book it?";
 
 /** The open times as a list to hear. "The first option" can't be taken for a day of the month, the way "the first" can. */
@@ -237,7 +270,14 @@ const offer = (visit: Visit, times: readonly string[]): string => {
 };
 
 /** Waits for a choice among these times. With one time, a plain yes books it. */
-const offering = (state: ConversationState, times: readonly string[]): ConversationState => ({ ...state, offered: times, asked: times.length === 1 ? (times[0] ?? null) : null });
+const offering = (state: ConversationState, times: readonly string[]): ConversationState => ({ ...state, offered: times, asked: times.length === 1 ? (times[0] ?? null) : null, paused: null, isChecking: false });
+
+/** Reads a time back. Only a plain yes books it. */
+const readBack = (startsAt: string, state: ConversationState): TurnResult => ({
+  reply: `That's ${formatWhen(startsAt, state.visit.timeZone)}. ${BOOK_IT}`,
+  state: { ...state, asked: startsAt, paused: null, misses: 0 },
+  ends: null,
+});
 
 /** Where the visit stands and what to call for help, for a call that ends with the visit unchanged. */
 const staysAsBooked = ({ visit, callBackNumber }: ConversationState, purpose: string): string =>
@@ -261,12 +301,15 @@ const book = async (startsAt: string, state: ConversationState, tools: VisitTool
   };
 };
 
+/** Ends a call that can't tell what the customer wants. The visit stays as booked. */
+export const giveUp = (state: ConversationState): TurnResult => ({ reply: `Sorry, I'm having trouble understanding. ${staysAsBooked(state, "To change your visit")}`, state, ends: "not_understood" });
+
 /** Asks again after an answer the call couldn't read, and gives up after MAX_MISSES of them. */
 const askAgain = (state: ConversationState, question: string): TurnResult => {
   const misses = (state.misses ?? 0) + 1;
-  if (misses >= MAX_MISSES) return { reply: `Sorry, I'm having trouble understanding. ${staysAsBooked(state, "To change your visit")}`, state, ends: "not_understood" };
-  const wayOut = misses > 1 && state.offered.length > 0 ? " Or say keep it, to leave your visit as it is." : "";
-  return { reply: `Sorry, I didn't catch that. ${question}${wayOut}`, state: { ...state, misses }, ends: null };
+  if (misses >= MAX_MISSES) return giveUp(state);
+  const wayOut = misses > 1 && state.offered.length > 0 ? "To leave your visit as it is, say keep it. " : "";
+  return { reply: `Sorry, I didn't catch that. ${wayOut}${question}`, state: { ...state, misses, isChecking: false }, ends: null };
 };
 
 /** An answer after open times were offered, read in code. Null leaves it to the model. */
@@ -277,13 +320,21 @@ const answerToOffer = async (message: string, state: ConversationState, tools: V
   if (asked && isPlainYes(message)) return book(asked, heard, tools);
   const choice = resolveChoice(message, offered, visit.timeZone);
   if (choice === "ambiguous") return askAgain(offering(state, offered), `Which one did you mean? Please say ${offered.length === 2 ? "the first one or the second one" : "the first one, the second one, or the third one"}.`);
-  if (choice !== null) return book(choice, heard, tools);
-  const possible = possibleChoice(message, offered, visit.timeZone);
-  if (possible !== null) return { reply: `That's ${formatWhen(possible, visit.timeZone)}. ${BOOK_IT}`, state: { ...heard, asked: possible }, ends: null };
+  if (choice !== null) {
+    // "Tuesday is fine" may mean the Tuesday the visit is already on.
+    const isVisitDay = localDateTime(new Date(choice), visit.timeZone).isoWeekday === localDateTime(new Date(visit.startsAt), visit.timeZone).isoWeekday;
+    const namesDay = WEEKDAY_NAMES.some((name) => answerWords(message).join(" ").includes(name.toLowerCase()));
+    return isVisitDay && namesDay && choice !== asked ? readBack(choice, heard) : book(choice, heard, tools);
+  }
+  const corrected = message.replace(NO_THEN, "");
+  const possible = possibleChoice(message, offered, visit.timeZone) ?? (corrected === message ? null : timeNamed(corrected, offered, visit.timeZone));
+  if (possible !== null) return readBack(possible, heard);
+  if (state.paused && isPlainYes(message)) return readBack(state.paused, heard);
   const text = answerWords(message).join(" ");
   if (/\bcancel/.test(text)) return null;
   if (KEEPS_VISIT.test(text)) return { reply: "Thank you. Your visit stays as it is. Goodbye.", state, ends: "caller_done" };
-  const isNo = PLAIN_NO.test(text);
+  // "Hold on, no" is a no.
+  const isNo = PLAIN_NO.test(text.replace(PAUSE, " ").trim());
   if (isNo && asked && offered.length > 1) return { reply: `All right. ${offer(visit, offered)}`, state: offering(heard, offered), ends: null };
   if (isNo || NONE_OF_THEM.test(text)) return { reply: `All right. ${staysAsBooked(state, "To find another time")}`, state, ends: "caller_done" };
   return null;
@@ -295,14 +346,23 @@ export const rescheduleTurn = async (message: string, state: ConversationState, 
   const answered = await answerToOffer(message, state, tools);
   if (answered) return answered;
   const text = answerWords(message).join(" ");
+  const confirmVisit = async (): Promise<TurnResult> => {
+    await tools.confirm();
+    return { reply: `Thank you. Your ${visit.service} on ${formatWhen(visit.startsAt, visit.timeZone)} is confirmed. Goodbye.`, state, ends: "confirmed" };
+  };
+  if (offered.length === 0) {
+    if (plainlyConfirms(message) || (state.isChecking && isPlainYes(message))) return confirmVisit();
+    if (PLAIN_NO.test(text)) return offerOpenTimes({ ...state, misses: 0 }, tools);
+  }
   const intent = await model(message);
   if (intent === "cancel") return { reply: `I can't cancel a visit on this call. ${staysAsBooked(state, "To cancel it")}`, state, ends: "cancel_requested" };
   if (WANTS_PERSON.test(text)) return { reply: `I can't connect you to a person on this call. ${staysAsBooked(state, "To talk to one")}`, state, ends: "person_requested" };
-  if (text.replace(PAUSE, "") !== text && intent !== "move") return { reply: "Of course. Take your time.", state, ends: null };
+  if (text.replace(PAUSE, "") !== text && intent !== "move") return { reply: "Of course. Take your time.", state: { ...state, asked: null, paused: state.asked ?? state.paused ?? null, isChecking: false }, ends: null };
   if (intent === "move" && offered.length === 0) return offerOpenTimes({ ...state, misses: 0 }, tools);
   if (intent === "confirm" && offered.length === 0) {
-    await tools.confirm();
-    return { reply: `Thank you. Your ${visit.service} on ${formatWhen(visit.startsAt, visit.timeZone)} is confirmed. Goodbye.`, state, ends: "confirmed" };
+    // The model heard a yes, and the words hold more than one. The call checks.
+    const again = askAgain(state, `Should I keep your visit on ${formatWhen(visit.startsAt, visit.timeZone)} as it is?`);
+    return again.ends ? again : { ...again, reply: again.reply.replace("Sorry, I didn't catch that.", "Just to check."), state: { ...again.state, isChecking: true } };
   }
   if (intent === "done") return { reply: "Thank you. Your visit stays as it is. Goodbye.", state, ends: "caller_done" };
   const question = offered.length > 0 ? offer(visit, offered) : `I can confirm your visit on ${formatWhen(visit.startsAt, visit.timeZone)} or move it to another open time. Which would you like?`;

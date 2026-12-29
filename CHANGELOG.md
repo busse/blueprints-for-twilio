@@ -4,7 +4,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 ## December 28, 2026
 
-- Stop a reminder call from acting on an answer the customer didn't mean as a choice. "One second, please" used to book the second open time, and "That's not a good time" confirmed the visit. The call now reads an unsure choice back and books it only after a yes. It also understands more answers, such as "1:00 PM" and "number two", lets the customer keep the visit, and stops after three answers it can't read.
+- Stop a reminder call from acting on an answer the customer didn't mean as a choice. "One second, please" used to book the second open time, and "That's not a good time" confirmed the visit. The call now acts at once only on a plain answer. It reads any other choice back, and books or confirms only after a yes. It also understands more answers, such as "1:00 PM" and "number two", lets the customer keep the visit, and stops after three answers it can't read.
 - Read open times on a reminder call as options, such as "The first option is Wednesday, December 30 at 9:00am". The call used to say that the engineer "can come on the first", which sounds like a date.
 - Stop two reminder messages from promising that a person will call, because the blueprint doesn't tell anyone to. They now ask the customer to call `CALL_BACK_NUMBER`.
 - Read out a number you set when the reminders blueprint asks for a call back. Its three messages said "this number", and the blueprint can't answer a call. If you've deployed it, set `CALL_BACK_NUMBER` as a Worker secret, in a form such as `+15555550108`, because calls now stay off until you do.
