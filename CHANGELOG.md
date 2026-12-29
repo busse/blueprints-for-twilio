@@ -4,6 +4,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 ## December 29, 2026
 
+- Stop two blueprints from telling a customer something untrue. Human approval no longer promises that a person will follow up when a request fails, because nothing told anyone. The multi-tenant blueprint adds a line to each reply its model writes, saying that nothing was booked or changed.
 - Keep your shell's settings out of the database that human approval runs without Docker. A variable such as `GOTRUE_DB_DATABASE_URL` could point Supabase Auth at another database, where it created its tables. Ctrl-C now also stops everything `make db-start-direct` started.
 - Run the multi-tenant, outbound reminders, and supervision loop blueprints without Docker on a Mac with Apple silicon, with `make db-start-direct`, as human approval already could. Docker still works, and CI still uses it.
 - Give each blueprint its own version number, changelog, and tag. Outbound reminders and per-conversation receipts are 0.2.0, because each needs something from you when you update.

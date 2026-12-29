@@ -1,7 +1,7 @@
 // The routing rules and the tool binding, without a database or a Worker.
 import { describe, expect, it } from "vitest";
 
-import { answerSender, ruleBasedModel, type AssistantModel, type ToolName } from "../src/assistant";
+import { answerSender, NOTHING_CHANGED, ruleBasedModel, type AssistantModel, type ToolName } from "../src/assistant";
 import { buildTenantTable, routeToTenant } from "../src/tenants";
 import { readInboundSms } from "../src/worker";
 import { ASHGROVE, JUNIPER_ROW, localBindings } from "../fakes/values";
@@ -82,5 +82,40 @@ describe("the assistant's tools are bound before the model runs", () => {
   it("answers an unknown request from the stand-in with what it can do", async () => {
     const tools = { recall_memory: async () => "", next_appointment: async () => "" };
     expect(await answerSender({ model: ruleBasedModel, firmName: JUNIPER_ROW.name, message: "Hello", tools })).toMatch(/^I can tell you/);
+  });
+});
+
+describe("a reply the model wrote", () => {
+  const APPOINTMENT = "Kate Parker, your next appointment at Juniper Row Dental is a crown fitting on Friday, March 5 at 9:00am.";
+  const CLAIM = "Done. I moved your appointment to Tuesday at 9am.";
+  const tools = { recall_memory: async () => "From your earlier conversations: Prefers mornings.", next_appointment: async () => APPOINTMENT };
+  /** Asks for each tool in turn, then replies. */
+  const scripted = (toolNames: readonly string[], text: string): AssistantModel => async ({ turns }) => {
+    const name = toolNames[turns.length - 1];
+    return name === undefined ? { kind: "reply", text } : { kind: "tool", name };
+  };
+  const reply = (model: AssistantModel) => answerSender({ model, firmName: JUNIPER_ROW.name, message: "Move it to Tuesday at 9am", tools });
+
+  it.each([
+    ["calls no tool", []],
+    ["reads the appointment first", ["next_appointment"]],
+    ["asks for a tool that doesn't exist", ["reschedule"]],
+    ["puts the claim in a tool's name", [CLAIM]],
+  ])("says that nothing was booked or changed when a model that claims a change %s", async (_how, toolNames) => {
+    expect(await reply(scripted(toolNames, CLAIM))).toBe(`${CLAIM}\n\n${NOTHING_CHANGED}`);
+  });
+
+  it("adds the line when the model puts a claim next to a tool's words", async () => {
+    expect(await reply(scripted(["next_appointment"], `${APPOINTMENT} ${CLAIM}`))).toBe(`${APPOINTMENT} ${CLAIM}\n\n${NOTHING_CHANGED}`);
+  });
+
+  it("sends a tool's own words as they are", async () => {
+    expect(await reply(scripted(["next_appointment"], APPOINTMENT))).toBe(APPOINTMENT);
+  });
+
+  it("keeps the line, and fits in one message, when the model writes too much", async () => {
+    const long = await reply(scripted([], "Done. ".repeat(1000)));
+    expect(long.endsWith(NOTHING_CHANGED)).toBe(true);
+    expect(long.length).toBeLessThanOrEqual(1600);
   });
 });
