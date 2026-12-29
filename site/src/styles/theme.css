@@ -66,6 +66,46 @@
   white-space: nowrap;
 }
 
+/* Links to the main pages in the header. A page with a side menu shows them only when there's room. */
+
+.header-links {
+  display: none;
+  gap: 1.25rem;
+  font-size: var(--sl-text-sm);
+}
+
+.header-links a {
+  color: var(--sl-color-gray-1);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-links a:hover,
+.header-links a:focus-visible {
+  color: var(--sl-color-text-accent);
+  text-decoration: underline;
+}
+
+@media (min-width: 64rem) {
+  .header-links {
+    display: flex;
+  }
+}
+
+/* The same links on the home page, where a narrow header has no room for them */
+
+.phone-links p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+@media (min-width: 64rem) {
+  .phone-links {
+    display: none;
+  }
+}
+
 /* Cards for the six blueprints */
 
 .blueprint-cards {
@@ -86,18 +126,18 @@
   background: var(--blueprints-card-background);
 }
 
-.blueprint-card h3 {
+.blueprint-card h4 {
   margin: 0 !important;
   font-size: var(--sl-text-lg);
 }
 
-.blueprint-card h3 a {
+.blueprint-card h4 a {
   color: var(--sl-color-white);
   text-decoration: none;
 }
 
-.blueprint-card h3 a:hover,
-.blueprint-card h3 a:focus-visible {
+.blueprint-card h4 a:hover,
+.blueprint-card h4 a:focus-visible {
   color: var(--sl-color-accent-high);
   text-decoration: underline;
 }
@@ -321,8 +361,47 @@
   }
 }
 
-.pick-up {
-  margin-top: 3rem;
+/* The steps under the prompt on the home page */
+
+.build-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.build-steps li {
+  margin: 0 !important;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--sl-color-accent);
+  font-size: var(--sl-text-sm);
+  counter-increment: step;
+}
+
+.build-steps strong {
+  display: block;
+  font-size: var(--sl-text-base);
+}
+
+.build-steps strong::before {
+  content: counter(step) ". ";
+}
+
+.card-group {
+  margin-top: 2rem !important;
+  font-size: var(--sl-text-lg) !important;
+}
+
+/* The platform's card runs the full width, so it reads as a different kind from the patterns. */
+
+.blueprint-cards-platform {
+  grid-template-columns: 1fr;
+}
+
+.blueprint-cards-platform .blueprint-card {
+  border-left: 4px solid var(--sl-color-accent);
 }
 
 /* Type pills */
@@ -344,6 +423,11 @@
 .pill-platform {
   background: var(--blueprints-pill-platform-background);
   color: var(--blueprints-pill-platform-text);
+}
+
+.pill-upcoming {
+  border: 1px solid currentcolor;
+  color: var(--blueprints-state-partial);
 }
 
 /* State labels. The words carry the meaning, and the color only repeats it. */
@@ -465,4 +549,48 @@
 .sl-markdown-content img[src$=".png"] {
   border: 1px solid var(--blueprints-card-border);
   border-radius: 0.5rem;
+}
+
+/* The copy button stays in view, because the prompt is there to be copied */
+
+.sl-markdown-content .expressive-code .copy button {
+  opacity: 0.85;
+}
+
+/*
+ * On a narrow screen: say that a wide diagram or table scrolls, and wrap
+ * code so that the copy button never covers it.
+ */
+
+@media (max-width: 45rem) {
+  .sl-markdown-content p:has(> img[src$=".svg"])::before,
+  .diagram::before {
+    content: "Swipe sideways to see all of it";
+    position: sticky;
+    left: 0;
+    display: block;
+    margin-bottom: 0.5rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-xs);
+  }
+
+  .sl-markdown-content table:not(:where(.not-content *)) {
+    background:
+      linear-gradient(to right, var(--sl-color-bg) 30%, transparent) left / 2rem 100% no-repeat local,
+      linear-gradient(to left, var(--sl-color-bg) 30%, transparent) right / 2rem 100% no-repeat local,
+      linear-gradient(to right, var(--sl-color-gray-4), transparent) left / 0.6rem 100% no-repeat scroll,
+      linear-gradient(to left, var(--sl-color-gray-4), transparent) right / 0.6rem 100% no-repeat scroll;
+  }
+
+  .sl-markdown-content .expressive-code pre > code {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline-end: 3.5rem;
+  }
+
+  .sl-markdown-content .expressive-code .ec-line .code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }

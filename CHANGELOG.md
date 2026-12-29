@@ -4,6 +4,11 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 ## December 29, 2026
 
+- Open the home page with building with the AI tool you already use, and put the prompt above the blueprints. Show the platform blueprint, Cloudflare Workers, apart from the five patterns, on the home page, in the list, and in the menu. Tell what a real bill taught us about cost.
+- Add a page, From blueprint to production, that gathers what's left to do before customers use one, and an order to do it in.
+- Say how long two timed runs with a coding tool took, and what they can't tell you.
+- Say that the separate repositories for the first four blueprints are planned and don't exist yet.
+- Link the main pages from the header, label upcoming releases in the menu and at the top of their pages, and make wide pictures, tables, and code easier to read on a phone.
 - Give each blueprint its own version number, changelog, and tag. Outbound reminders and per-conversation receipts are 0.2.0, because each needs something from you when you update.
 - Stop a reminder call from acting on an answer the customer didn't mean as a choice. "One second, please" used to book the second open time, and "That's not a good time" confirmed the visit. The call now acts at once only on a plain answer. It reads any other choice back, and books or confirms only after a yes. It also understands more answers, such as "1:00 PM" and "number two", lets the customer keep the visit, and stops after three answers it can't read.
 - Read open times on a reminder call as options, such as "The first option is Wednesday, December 30 at 9:00am". The call used to say that the engineer "can come on the first", which sounds like a date.

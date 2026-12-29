@@ -49,7 +49,7 @@ describe("each page for search engines and AI tools", () => {
       );
       assert.ok(tag("og:title").includes("Blueprints for Twilio"));
       assert.ok(markdown.startsWith("# ") && markdown.includes(independenceNotice));
-      assert.doesNotMatch(withoutCode(markdown), /<\/?(?:a|p|div|span|h[1-6]|article|aside|details|summary|video)\b|\]\(\//);
+      assert.doesNotMatch(withoutCode(markdown), /<\/?(?:a|p|div|span|h[1-6]|li|ol|strong|article|aside|details|summary|video)\b|\]\(\//);
       assertAddressesExist(markdown);
       if (page.path !== "index.html") assert.ok(html.includes("Copy as Markdown") && html.includes("Build with AI"));
     });

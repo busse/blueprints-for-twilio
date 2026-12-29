@@ -7,16 +7,25 @@
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
-import { siteUrl, sourceRepositoryUrl } from "./src/site.ts";
+import { blueprintOf, siteUrl, sourceRepositoryUrl } from "./src/site.ts";
 
-export const blueprintPages = [
-  "blueprints/multi-tenant-agent-connect",
-  "blueprints/outbound-reminders-and-rescheduling",
+const platformPages = ["blueprints/agent-connect-on-cloudflare-workers"];
+
+const patternPages = [
   "blueprints/human-approval",
-  "blueprints/supervision-loop",
+  "blueprints/multi-tenant-agent-connect",
   "blueprints/per-conversation-receipts",
-  "blueprints/agent-connect-on-cloudflare-workers",
+  "blueprints/outbound-reminders-and-rescheduling",
+  "blueprints/supervision-loop",
 ];
+
+export const blueprintPages = [...platformPages, ...patternPages];
+
+/** An upcoming release says so in the menu. */
+const menuItem = (slug: string) =>
+  blueprintOf(slug)?.isReady === false
+    ? { slug, badge: { text: "Upcoming", variant: "caution" as const } }
+    : slug;
 
 export default defineConfig({
   site: siteUrl,
@@ -43,6 +52,7 @@ export default defineConfig({
         PageTitle: "./src/components/PageTitle.astro",
         PageSidebar: "./src/components/PageSidebar.astro",
         SiteTitle: "./src/components/SiteTitle.astro",
+        SocialIcons: "./src/components/SocialIcons.astro",
       },
       routeMiddleware: "./src/route-data.ts",
       sidebar: [
@@ -53,11 +63,16 @@ export default defineConfig({
             "build-with-ai",
             "getting-started",
             "how-they-fit-together",
+            "production",
           ],
         },
         {
           label: "Blueprints",
-          items: [{ label: "All blueprints", link: "/blueprints/" }, ...blueprintPages],
+          items: [
+            { label: "All blueprints", link: "/blueprints/" },
+            { label: "Platform", items: platformPages },
+            { label: "Patterns", items: patternPages.map(menuItem) },
+          ],
         },
         {
           label: "Reference",

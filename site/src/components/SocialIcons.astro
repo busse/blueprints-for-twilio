@@ -1,0 +1,18 @@
+---
+// The header's right side. The home page has no side menu, so the main pages
+// are linked here too, on every page wide enough to show them.
+import DefaultSocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
+
+const links = [
+  { label: "Blueprints", href: "/blueprints/" },
+  { label: "Build with AI", href: "/build-with-ai/" },
+  { label: "What we learned", href: "/what-we-learned/" },
+  { label: "To production", href: "/production/" },
+  { label: "Versions", href: "/versions/" },
+];
+---
+
+<nav class="header-links" aria-label="Main pages">
+  {links.map(({ label, href }) => <a href={href}>{label}</a>)}
+</nav>
+<DefaultSocialIcons />

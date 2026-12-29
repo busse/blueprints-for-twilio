@@ -36,6 +36,7 @@ describe("every built page", () => {
       "what-we-learned/index.html",
       "getting-started/index.html",
       "costs/index.html",
+      "production/index.html",
       "versions/index.html",
       "contributing/index.html",
       "license/index.html",

@@ -3,7 +3,7 @@ title: Outbound reminders and rescheduling
 description: Have a Twilio Agent Connect agent call customers before a visit and move it if needed, with consent and calling hours checked in Postgres.
 ---
 
-<div class="blueprint-summary"><span class="pill pill-pattern">Pattern</span> <span class="state state-working">Built, tested against fakes</span><p>The blueprint is in the repository at <a href="https://github.com/busse/blueprints-for-twilio/tree/main/blueprints/outbound-reminders"><code>blueprints/outbound-reminders/</code></a>. Its tests run against a real local Postgres and a fake Twilio. No call has been placed through it on a real Twilio account.</p></div>
+<div class="blueprint-summary"><span class="pill pill-pattern">Pattern</span> <span class="pill pill-upcoming">Upcoming release</span> <span class="state state-working">Built, tested against fakes</span><p>The blueprint is in the repository at <a href="https://github.com/busse/blueprints-for-twilio/tree/main/blueprints/outbound-reminders"><code>blueprints/outbound-reminders/</code></a>. Its tests run against a real local Postgres and a fake Twilio. No call has been placed through it on a real Twilio account.</p></div>
 
 This pattern blueprint shows an assistant built on Twilio Agent Connect that starts the conversation. It calls a customer the day before a visit, checks it's speaking with the right person, and offers open times when the visit no longer works. It calls only customers who agreed to calls, never after they've said stop, and only inside fixed contact hours and outside the business's quiet hours. It was cut from the reminders in Visitline, the working demo, and trimmed to one fictional business and one scenario.
 

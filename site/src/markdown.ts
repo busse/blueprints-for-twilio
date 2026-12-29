@@ -6,7 +6,7 @@ import { independenceNotice, markdownPath, siteUrl } from "./site.ts";
 
 export type Page = { id: string; title: string; description: string; body: string };
 
-const layoutTags = /<\/?(?:article|aside|details|div|p|span)\b[^>]*>/g;
+const layoutTags = /<\/?(?:article|aside|details|div|ol|p|span)\b[^>]*>/g;
 
 const absolute = (target: string): string => {
   const [path = "", fragment] = target.split("#");
@@ -19,9 +19,11 @@ const absolute = (target: string): string => {
 const convertProse = (text: string): string =>
   text
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "Picture: $1")
-    .replace(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/g, (_match, level: string, words: string) => `\n${"#".repeat(Number(level))} ${words}\n`)
+    .replace(/<h([234])\b[^>]*>([\s\S]*?)<\/h\1>/g, (_match, level: string, words: string) => `\n${"#".repeat(Number(level))} ${words}\n`)
     .replace(/<summary>([\s\S]*?)<\/summary>/g, "\n## $1\n")
     .replace(/<a\b[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, "[$2]($1)")
+    .replace(/<strong>([\s\S]*?)<\/strong>/g, "**$1**")
+    .replace(/<li>([\s\S]*?)<\/li>/g, "1. $1")
     .replace(/<code>([\s\S]*?)<\/code>/g, "`$1`")
     .replace(/<\/p>/g, "\n\n")
     .replace(/<\/span>\s*/g, ". ")

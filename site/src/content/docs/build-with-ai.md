@@ -19,6 +19,10 @@ If you've already picked one, open its page and select **Build with AI**, beside
 - [Multi-tenant Twilio Agent Connect](/blueprints/multi-tenant-agent-connect/), when one deployment serves several businesses
 - [Per-conversation receipts](/blueprints/per-conversation-receipts/), when you need to know what each conversation costs
 - [Twilio Agent Connect on Cloudflare Workers](/blueprints/agent-connect-on-cloudflare-workers/), when you want to run on Cloudflare Workers
+- [Outbound reminders and rescheduling](/blueprints/outbound-reminders-and-rescheduling/) (upcoming release), when your agent should call the customer first
+- [Supervision loop](/blueprints/supervision-loop/) (upcoming release), when a supervisor's ruling should change what the agent does next
+
+The two upcoming releases run on your computer today, with made-up data. Their first tries on a real Twilio account are still to come, as they are for the other four.
 
 [Per-conversation receipts](/blueprints/per-conversation-receipts/) is a good first try. It runs on your computer with two commands, and needs no Twilio account and no database server.
 
@@ -31,6 +35,25 @@ I want people to approve some of my agent's requests before they take effect. Re
 ```
 
 When a newer version comes out, [Versions and updates](/versions/) has a prompt for comparing it with your copy.
+
+## Two runs we timed
+
+### From a prompt to another project
+
+On December 28, 2026, we gave Claude Code the prompt from the receipts blueprint's page and an empty folder.
+
+| Step | Time from the start |
+|---|---|
+| It read the page and the instructions, downloaded the code, and had the blueprint running | 1 minute 13 seconds |
+| It compared the pattern with a small made-up bike shop app, proposed a plan, and moved the pattern in after a yes | 8 minutes 58 seconds |
+
+The app's 3 tests still passed, and 15 of the 20 tests the blueprint had that day came along under their own names. The other five covered parts the app didn't use, or were changed, and the tool said which. It also told us what our documents had left out, so we wrote [the guide to using receipts in your own project](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/per-conversation-receipts/docs/adopting.md).
+
+It was one run of one tool, on made-up data. Another AI tool wrote the developer's three messages, so it doesn't show how it goes for a person.
+
+### From the home page's prompt
+
+On December 29, 2026, we ran the home page's prompt with Claude Code. That's the run in the home page's film. The tool asked what the hard part was. The answer was that nobody could say what each conversation cost. It suggested receipts, listed what hadn't been tested, and had the sample conversation running about a minute later. It ended with a plan and changed nothing else. An AI tool played the developer again.
 
 ## What your tool can read
 
