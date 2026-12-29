@@ -70,6 +70,12 @@ describe("the direct stack's programs", () => {
     expect(starts).toHaveLength(3);
     for (const line of starts) expect(line).toMatch(/env: (program|supervisor)Environment\(/);
   });
+
+  it("start away from the repository's own folder, because Supabase Auth reads a .env file from where it starts", () => {
+    const starts = read("scripts/direct-stack/supervisor.ts").split("\n").filter((line) => /\b(spawn|execFileSync)\(/.test(line));
+    expect(starts).toHaveLength(2);
+    for (const line of starts) expect(line).toContain("cwd: STACK_FOLDER,");
+  });
 });
 
 describe("a download", () => {
