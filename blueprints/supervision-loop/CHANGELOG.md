@@ -4,19 +4,22 @@ This file lists the versions of this blueprint, newest first, and what each one 
 
 ## 0.4.0, December 29, 2026
 
-**What to do:** apply `supabase/migrations/20261229180001_rule_on_what_was_seen.sql` to your database. It adds one function and changes no data. If you're coming from a version before 0.3.0, apply that version's migration first. `hono` is a new dependency. If you use this folder's `make` commands, run `make setup` again, then `make db-reset`. If you copied `src/turn.ts`, copy `src/requested-time.ts` with it. `ToolFlag` has a new value, `slot_not_shown`. Handle it if you check every value.
+**What to do:** apply `supabase/migrations/20261229180001_rule_on_what_was_seen.sql` to your database. It adds one function and changes no data. If you're coming from a version before 0.3.0, apply that version's migration first. `hono` is a new dependency. If you use this folder's `make` commands, run `make setup` again, then `make db-reset`. If you copied `src/turn.ts`, copy `src/requested-time.ts` with it. `ToolFlag` has three new values: `slot_not_shown`, `policyholder_said_no`, and `choice_unclear`. Handle them if you check every value. `ConversationState` has a new optional field, `askedAgain`. If you store the state yourself, store that too.
 
 - Supervisors have pages. At the Worker's address, they sign in, read a flag in plain words, rule on it, pick guidance from the fixed list, and withdraw it. After a ruling, the page says what the assistant does differently from now on. `make flags`, `make rule`, and `make withdraw` still work.
 - A ruling never moved the visit that was flagged, and now that's said. The page and `make rule` say whether the visit is still booked at a wrong time and whether someone needs to contact the customer. `make flags` shows whose visit it is and when it's booked.
 - `supervision_rule_if_unchanged` rules on a flag only if the ruling in force is still the one the supervisor saw. Otherwise it refuses with the new error code `VL017`. The pages use it, so a form sent twice is recorded once, and nobody undoes a colleague's ruling without having read it.
 - The Worker now answers more than the webhook. If you deploy it and don't want the pages, change `src/worker.ts` to answer 404 for every other address, as it did before.
 - A time listed in a turn is booked in that turn only when the policyholder was shown it before, or their message names its day and clock time, as in "Can you move it to Tuesday at 9am?" Until now, a model could list times and book one the policyholder had never seen or asked for. They were told which time was booked.
-- Code decides whether a message names a time, from a short list of words it knows. With any other word in the message, the policyholder gets the open times and picks. [WRITEUP.md](WRITEUP.md#we-book-a-time-nobody-was-shown-only-when-the-message-names-it) says what stays possible.
+- Code decides whether a message names a time, from a few plain ways to ask. With any other wording, the policyholder gets the open times and picks. [WRITEUP.md](WRITEUP.md#we-book-a-time-nobody-was-shown-only-when-the-message-names-it) says what stays possible.
+- A message that describes the booked inspection, such as "Can you move my inspection on Tuesday at 9am?", isn't read as asking for that time.
+- A shown time isn't booked when the whole message says no, such as "None of those work for me". When it says no and something else, or plainly names another number, day, or time, the policyholder gets the list again. If that happens twice in a row, the reply asks for only the number and says who to contact. The model could book the time anyway. In other messages the model's choice stands.
 - A number that isn't in the offer gets open times that were looked up again. The old offer was repeated, and could include a time that had passed.
 - Guidance is read again before every list of times, so a ruling published during a turn applies to the times that turn offers.
 - When the model calls no tool, its reply ends with the time that's booked. The model could claim a booking that didn't happen.
 - A number with no list behind it gets the time that's booked and how to move it. The reply used to ask a question that "Yes, please" didn't answer.
 - When no time fits, or the assistant can't help, the reply says that nothing has changed, when the inspection is, and to contact the firm. It used to promise that someone would follow up, but nothing told anyone. After a database error it doesn't know, it says it couldn't confirm the change. If your channel records a handoff, you can say so in the reply.
+- The sample model takes "One second" and "Hold on" as a request to wait. It used to book the second time on "One second".
 
 ## 0.3.0, December 29, 2026
 

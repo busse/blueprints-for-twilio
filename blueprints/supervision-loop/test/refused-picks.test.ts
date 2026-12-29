@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { ActiveGuidance, Slot } from "../src/guidance";
 import type { LanguageModel, ModelResponse } from "../src/model";
 import { formatWhen } from "../src/slots";
-import { handleTurn, type ConversationContext, type OfferedSlot, type SchedulingPort, type WriteResult } from "../src/turn";
+import { executeToolCall, handleTurn, MODEL_CALLS_PER_TURN, type ConversationContext, type OfferedSlot, type SchedulingPort, type WriteResult } from "../src/turn";
 import { createRuleBasedModel } from "../fakes/rule-based-model";
 import { CONTRACTOR_WINDOWS } from "../fakes/values";
 
@@ -227,6 +227,103 @@ describe("a time listed in the same turn", () => {
   });
 });
 
+describe("a message that describes the booked visit", () => {
+  it.each(["Can you move my inspection on Tuesday at 1pm?", "You put me on Tuesday at 1pm", "Could I change Tuesday at 1pm", "switch my Tuesday at 1pm"])("gets the list: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message, now: NOW }, { port, model: scripted([["list"], [1], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result).toMatchObject({ reply: listing(OPEN.slice(0, 3)), flags: ["slot_not_shown"] });
+  });
+
+  it("gets the list when the weekday and time are the booked visit's", async () => {
+    const open = [slotAt(2, 14)];
+    const { port, booked } = fakePort({ open });
+    const loadContext = async () => ({ ...CONTEXT, appointment: { ...CONTEXT.appointment, ...slotAt(9, 14) } });
+    const result = await handleTurn({ message: "Can you move it to Tuesday at 9am?", now: NOW }, { port: { ...port, loadContext }, model: scripted([["list", 1]]) });
+    expect(booked).toEqual([]);
+    expect(result).toMatchObject({ reply: listing(open), flags: ["slot_not_shown"] });
+  });
+});
+
+describe("a model that picks a shown time the message turns down", () => {
+  const offeredSlots = numbered(OPEN.slice(0, 3));
+
+  it.each(["None of those work for me", "Never mind, leave it where it is", "No thanks, keep the original"])("books nothing after a clear no: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[1], [2], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result).toEqual({ reply: `${UNCHANGED} To move it, reply "move" and I'll send open times.`, outcome: "no_action", nextState: { offeredSlots }, flags: ["policyholder_said_no"], movedTo: null });
+  });
+
+  it.each(["2", "The second one, please.", "Wednesday", "Thursday at 1pm"])("sends the open times when it names another: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[1], [2], CLAIM]) });
+    expect(booked).toEqual([]);
+    expect(result).toEqual({
+      reply: `I want to be sure I book the right time. ${listing(OPEN.slice(0, 3))}`,
+      outcome: "clarifying",
+      nextState: { offeredSlots, askedAgain: true },
+      flags: ["choice_unclear"],
+      movedTo: null,
+    });
+  });
+
+  it("books a correct pick when the message keeps something other than the visit", async () => {
+    for (const message of ["Can I keep the same adjuster and take the later one?", "Please don't change the adjuster, but the last one is fine"]) {
+      const { port, booked } = fakePort();
+      await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted([[3]]) });
+      expect(booked).toEqual([OPEN[2]]);
+    }
+  });
+
+  it.each([["picks at once", [[3]]], ["lists first", [["list", 3]]]] as const)("never gives the same reply twice in a row to a no with a choice, with a model that %s", async (_name, steps) => {
+    const message = "I'm not interested in mornings, so the last one";
+    const { port, booked } = fakePort();
+    const first = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: scripted(steps) });
+    expect(first.reply).toBe(`I want to be sure I book the right time. ${listing(OPEN.slice(0, 3))}`);
+    const second = await handleTurn({ message, now: NOW, state: first.nextState }, { port, model: scripted(steps) });
+    expect(second.reply).toBe(`I still can't tell which time you want. Reply with only its number from the last list, such as 1, or contact Quarrystone Adjusting. ${UNCHANGED}`);
+    expect(booked).toEqual([]);
+    // The number they were asked for books.
+    const third = await handleTurn({ message: "3", now: NOW, state: second.nextState }, { port, model: scripted([[3]]) });
+    expect(third.outcome).toBe("rescheduled");
+    expect(booked).toEqual([OPEN[2]]);
+    expect(third.nextState).toEqual({ offeredSlots: [] });
+  });
+});
+
+describe("the limits of one turn", () => {
+  it("stops at the booking when one response picks two times", async () => {
+    const { port, booked } = fakePort();
+    const result = await handleTurn({ message: "Yes please", now: NOW, state: { offeredSlots: numbered(OPEN.slice(0, 3)) } }, { port, model: scripted([[1, 2]]) });
+    expect(booked).toEqual([OPEN[0]]);
+    expect(result).toMatchObject({ outcome: "rescheduled", flags: [], movedTo: OPEN[0] });
+  });
+
+  it("refuses any tool call after a booking", async () => {
+    const { port, booked } = fakePort();
+    const guard = { fits: () => true, applies: [] };
+    const state: Parameters<typeof executeToolCall>[1] = { guard, listed: [], offered: numbered(OPEN), movedTo: numbered(OPEN)[0]!, flags: [] };
+    const call = { id: "call-1", name: "reschedule_appointment", arguments: { slot_id: "slot-2" } };
+    const outcome = await executeToolCall(call, state, { port, context: CONTEXT, message: "Yes please", readGuard: async () => guard, now: NOW });
+    expect(booked).toEqual([]);
+    expect(outcome).toEqual({ kind: "refuse" });
+    expect(state.flags).toEqual(["extra_action_refused"]);
+  });
+
+  it("records the limit when the model only calls tools", async () => {
+    const { port } = fakePort();
+    let calls = 0;
+    const model: LanguageModel = async () => {
+      calls += 1;
+      return { kind: "tool_calls", toolCalls: [{ id: `call-${calls}`, name: "list_open_slots", arguments: {} }] };
+    };
+    const result = await handleTurn({ message: "Can we move it?", now: NOW }, { port, model });
+    expect(calls).toBe(MODEL_CALLS_PER_TURN);
+    expect(result).toMatchObject({ reply: listing(OPEN.slice(0, 3)), flags: ["tool_limit_reached"] });
+  });
+});
+
 describe("guidance published during a turn", () => {
   it("applies to the list that turn sends", async () => {
     const { port } = fakePort({ firstWrite: { kind: "guidance_refused" }, open: [slotAt(3, 13), ...OPEN] });
@@ -245,6 +342,33 @@ describe("a turn where the model calls no tool", () => {
     const { port, booked } = fakePort();
     const result = await handleTurn({ message: "Move it to Tuesday at 8am", now: NOW }, { port, model: scripted([CLAIM]) });
     expect(booked).toEqual([]);
-    expect(result.reply).toBe(`${CLAIM} Nothing has changed: your inspection is still Monday, March 8 at 9:00am with Kim Decker.`);
+    expect(result.reply).toBe(`${CLAIM} Right now, your inspection is Monday, March 8 at 9:00am with Kim Decker.`);
+  });
+
+  it("doesn't say that nothing changed when they say thanks after a move", async () => {
+    const { port } = fakePort();
+    const moved = { ...CONTEXT, appointment: { ...CONTEXT.appointment, ...TUESDAY_AFTERNOON } };
+    const result = await handleTurn({ message: "Thanks!", now: NOW }, { port: { ...port, loadContext: async () => moved }, model: scripted(["You're welcome."]) });
+    expect(result.reply).toBe("You're welcome. Right now, your inspection is Tuesday, March 2 at 1:00pm with Kim Decker.");
+  });
+});
+
+describe("the stand-in model, when the policyholder asks for a moment", () => {
+  const offeredSlots = numbered(OPEN.slice(0, 3));
+
+  it.each(["One second", "One second, please.", "a second please", "Just a second", "Hold on", "Hold on a second", "hang on, let me check", "1 sec", "2 minutes", "One moment"])("books nothing and keeps the list: %s", async (message) => {
+    const { port, booked } = fakePort();
+    const waiting = await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: createRuleBasedModel() });
+    expect(booked).toEqual([]);
+    expect(waiting.reply).toMatch(/^Of course\. Take your time\./);
+    const picked = await handleTurn({ message: "2", now: NOW, state: waiting.nextState }, { port, model: createRuleBasedModel() });
+    expect(picked.outcome).toBe("rescheduled");
+    expect(booked).toEqual([OPEN[1]]);
+  });
+
+  it.each(["the second one", "Second, please", "Hold on, the second one", "2"])("still picks the second time: %s", async (message) => {
+    const { port, booked } = fakePort();
+    await handleTurn({ message, now: NOW, state: { offeredSlots } }, { port, model: createRuleBasedModel() });
+    expect(booked).toEqual([OPEN[1]]);
   });
 });

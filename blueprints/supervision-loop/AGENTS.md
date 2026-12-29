@@ -24,7 +24,7 @@ The version is in `package.json`, and `CHANGELOG.md` says what each one changed 
 |---|---|---|
 | `src/worker.ts`, `src/intelligence-webhook.ts`, `src/signature.ts` | The Worker, the webhook's order of checks, and the signature check | Yes |
 | `src/operators.ts`, `src/flags.ts` | The operator definitions, the strict reader, and the fixed rule | Yes |
-| `src/guidance.ts`, `src/turn.ts`, `src/requested-time.ts`, `src/slots.ts`, `src/model.ts` | The guidance guard, the turn and its tools, the check that a message asks for one time, open slots, and the model seam | Yes |
+| `src/guidance.ts`, `src/turn.ts`, `src/requested-time.ts`, `src/slots.ts`, `src/model.ts` | The guidance guard, the turn and its tools, the checks that a message asks for a time or turns one down, open slots, and the model seam | Yes |
 | `src/database.ts` | Every database call, as the agent or the supervisor | Yes |
 | `src/app.ts`, `src/pages.ts`, `src/visit.ts`, `src/ruling-form.ts`, `src/session.ts`, `src/styles.ts` | The supervisor's pages: the routes, the HTML, the sentences about a visit, the ruling form's reader, sign-in, and the stylesheet | Yes |
 | `fakes/` | The stand-in and obeying models, the operators' stand-in, the fictional values, and the local Worker config | Yes |

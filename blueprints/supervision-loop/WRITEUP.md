@@ -53,7 +53,7 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 4 | `supabase/migrations/20261212300004_functions.sql` | 168–176, 201–211, 229–243 | `supervision_rule`: a supervisor's ruling, and the typed guidance it publishes as a new version |
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
-| 7 | `src/turn.ts` | 173–181, 215–223, 235–240 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
+| 7 | `src/turn.ts` | 187–195, 235–244, 256–260 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
 | 8 | `supabase/migrations/20261212300004_functions.sql` | 46–71 | `guidance_allows_slot`: whether a time fits the firm's active guidance |
 | 9 | `supabase/migrations/20261229140001_refuse_past_times.sql` | 38–41 | Where `appointment_reschedule`, as this migration restates it, calls it to refuse a time with `VL010` |
 
@@ -99,15 +99,18 @@ The alternative was to rely on the prompt, with a sentence telling the model to 
 
 ### We book a time nobody was shown only when the message names it
 
-A model can list open times and book one of them in the same turn. That's right when the policyholder wrote "Can you move it to Tuesday at 9am?", and wrong when they wrote "Can we move the inspection?" Code can't tell what a sentence means, so `src/requested-time.ts` checks something narrower. The message must have one clock time and a day, both must match the slot, and every other word must be on a short list, such as "can", "move", and "please". A word that isn't on the list, such as "not", "from", or "or", makes the answer no. Then nothing is booked, and the policyholder gets the open times and picks one.
+A model can list open times and book one of them in the same turn. That's right when the policyholder wrote "Can you move it to Tuesday at 9am?", and wrong when they wrote "Can we move the inspection?" Code can't tell what a sentence means, so `src/requested-time.ts` checks something narrower. The message must have a clock time and a day, both must match the slot, and the rest must be one of a few plain ways to ask, such as "can you move it to" or "how about". Any other wording makes the answer no, and so does a question such as "Do I need to be there Tuesday at 9am?" Then nothing is booked, and the policyholder gets the open times and picks one.
+
+A message can also name the inspection they have now, as in "Can you move my inspection on Tuesday at 9am?" That isn't one of the ways to ask, because after "move" the time must follow "to". A weekday and a clock time that are also the booked inspection's get the list, unless the message gives the date.
 
 The alternative was to accept any message that contains the day and the time. We didn't choose it because "Tuesday at 9am doesn't work for me" contains both. The tradeoff is that some plain requests cost one more message, such as "My sister can be there Tuesday at 9am", "next Tuesday at 9am", or a time in another language.
 
 This is what stays possible:
 
-- The model chooses among the times the policyholder was shown. If they write "2" and it picks the first, the first is booked. Code doesn't read the choice.
-- A message can name a time in listed words and mean something else, such as "Our visit, Tuesday at 9am". If that time is open, and the model lists it and picks it, it's booked.
-- A model that calls no tool writes its own reply, and could claim a booking in it. Code can't judge the words, so it ends that reply with "Nothing has changed: your inspection is still" and the time that's booked.
+- The model chooses among the times the policyholder was shown, and code stops only the choices it can be sure are wrong. When the whole message is a no it knows, such as "None of those work for me" or "Never mind", nothing is booked. When a message has such a no and something else, or plainly names another number, day, or time, the policyholder gets the list and is asked again. If that happens twice in a row, the reply asks for only the number and says who to contact, so the same sentence never gets the same reply for ever. In any other message the model's choice stands. If they write "I'd rather not do the first" and it picks the first, it's booked. So is a pick after a "no" in words the list doesn't have, or in another language.
+- A message can be one of the plain ways to ask and mean something else, such as "Tuesday at 9am", about the inspection they think they have. If that time is open, and the model lists it and picks it, it's booked.
+- A model that calls no tool writes its own reply, and could claim a booking in it. Code can't judge the words, so it ends that reply with "Right now, your inspection is" and the time that's booked.
+- The turn doesn't know when a text was written. If "1" and "2" arrive before the reply to "1", and that reply has a new list, "2" is read on the new list, which the policyholder hadn't seen. If your channel knows when each text was written, pass no `offeredSlots` for one that was written before the last list was sent.
 - Guidance is read again before every list. A ruling published after that read isn't in the list, but the pick is refused, by the tool or the database.
 - The rule-based stand-in model reads one message at a time, so it doesn't know what "Yes, please" answers. The reply that code writes for a number with no list behind it no longer asks a yes-or-no question. The stand-in's own question still does.
 
