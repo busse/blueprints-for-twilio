@@ -277,7 +277,7 @@ describe("the rescheduling turn's readers", () => {
       expect((await play(["Can we move it?", "The first", message])).did).toEqual([]);
     });
 
-    it.each(["Yes, I need to push it back", "Yes, I'd like to postpone", "Yes, that's too early", "Yes, I'm busy then", "Yes, I don't need it anymore", "Thursday works better", "Good question", "I'm good, thanks", "Yes, how much is it?", "yeah i cant", "Okay", "Don't change it"])(
+    it.each(["Yes, I need to push it back", "Yes, I'd like to postpone", "Yes, that's too early", "Yes, I'm busy then", "Yes, I don't need it anymore", "Thursday works better", "Good question", "I'm good, thanks", "Yes, how much is it?", "yeah i cant", "Okay", "Don't change it", "Yeah, go ahead", "Okay, is that right"])(
       "%j doesn't confirm the visit",
       async (message) => expect((await play([message])).did).toEqual([]),
     );
@@ -309,6 +309,14 @@ describe("the rescheduling turn's readers", () => {
       expect((await play(["Can we move it?", "The first", "Hold on", "Okay", "Yes"])).did).toEqual([offered[0]]);
     });
 
+    it("doesn't take a yes after a pause as the answer to an earlier question", async () => {
+      expect((await play(["Hold on", "Yes"])).did).toEqual([]);
+      expect((await play(["Hold on", "Yes", "Yes"])).did).toEqual(["confirmed"]);
+      const one = offered.slice(0, 1);
+      expect((await play(["Can we move it?", "Hold on, honey, is that okay?", "Yes"], one)).did).toEqual([]);
+      expect(await play(["Can we move it?", "Don't book it"], one)).toMatchObject({ ends: "caller_done", did: [] });
+    });
+
     it("reads back the time in a correction", async () => {
       const turn = await play(["Can we move it?", "The first", "No, the third one"]);
       expect(turn).toMatchObject({ reply: "That's Tuesday, December 15 at 9:00am. Should I book it?", did: [] });
@@ -318,7 +326,7 @@ describe("the rescheduling turn's readers", () => {
       expect((await play(["Can we move it?", "The first", message])).did).toEqual([offered[0]]);
     });
 
-    it.each(["is that right", "is that the right time"])("%j is a question about a time read back", async (message) => {
+    it.each(["is that right", "is that the right time", "Okay, is that right", "So is that the right time", "Yes, is that okay", "I can't", "Don't book it", "Okay, no"])("%j is a question about a time read back", async (message) => {
       expect((await play(["Can we move it?", "The first", message])).did).toEqual([]);
     });
 

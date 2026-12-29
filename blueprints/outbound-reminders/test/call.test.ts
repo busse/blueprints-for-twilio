@@ -190,6 +190,10 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     expect(again.reply).toMatch(/^I'm calling to remind you about your annual boiler service on \w+, \w+ \d+ at \d+:\d\d(am|pm) with Rick Dawson\. Does that time still work for you\?$/);
     expect((await records()).modelCalls).toBe(before);
 
+    // No interrupt arrives here, and nobody could have heard the time so soon.
+    expect(await relay.say("I'll be there.")).toMatchObject({ reply: again.reply, ended: false });
+    expect((await records()).modelCalls).toBe(before);
+
     const offered = await relay.say("No, could we move it to another day?");
     expect((await records()).modelCalls).toBe(before + 1);
     expect(offered.reply).toMatch(/^Rick Dawson has three open times\. The first option is .+\. The second option is .+\. The third option is .+\. Which one works for you\?$/);
