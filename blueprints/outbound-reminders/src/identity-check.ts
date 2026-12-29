@@ -108,7 +108,7 @@ export const openingMoment = (businessName: string, customerName: string, elapse
 /** The answer to "Are you a real person?". */
 export const NOT_A_PERSON = "I'm an automated assistant, not a person.";
 const ASKS_IF_HUMAN =
-  /\b(?:are you|you're|is this|is that|this is|am i (?:talking|speaking) (?:to|with)|do i have)(?: (?:a|an|just|really|like|some|one of those|actually))*(?: (?:real|live|actual|human|automated|recorded))*(?: (?:person|human|human being|robot|bot|robocall|machine|computer|recording|recorded message|ai|artificial|automated|real|chatbot))\b/;
+  /\b(?:are you|(?:you're|you are)(?: not)?|is this|is that|this is|am i (?:talking|speaking) (?:to|with)|do i have)(?: (?:a|an|just|really|like|some|one of those|actually))*(?: (?:real|live|actual|human|automated|recorded))*(?: (?:person|human|human being|robot|bot|robocall|machine|computer|recording|recorded message|ai|artificial|automated|real|chatbot))\b/;
 
 /** Whether someone asks if they're talking to a person. "Can I talk to a real person" is a request for one. */
 export const asksIfHuman = (text: string): boolean => ASKS_IF_HUMAN.test(wordsOf(text).join(" "));
@@ -160,8 +160,11 @@ const NO_TIME = new RegExp(
   "g",
 );
 
-/** What may follow a name when speech recognition leaves out the comma: "this is Becky I'm out". Not "this is Becky Smith". */
-const NEW_SENTENCE = /^(?:(?:but|and|so) )?(?:i|i'm|im|i've|i'll|i'd|what|what's|why|how|can|could|is|it's|sorry|hold|hang|we|we're|you|please|go|now|don't|speaking|my)\b/;
+/** What may follow "this is Becky", besides that they're busy. After anything else the call asks again, because a wrong guess reads the visit to a stranger. */
+const AFTER_OWN_NAME = /\b(?:speaking|this is (?:she|her|he|him)|what's up|what is it|what's (?:this|it) (?:about|regarding)|what is (?:this|it) (?:about|regarding)|who's (?:this|calling|that)|who is (?:this|calling|that)|(?:how )?can i help(?: you)?|what (?:do you (?:want|need)|can i do for you)|go ahead|how are you|yes|yeah|yep|hi|hello|hey|here|thanks|thank you|please|sorry|and|but|so)\b/g;
+
+/** After "Yes, this is Becky", more may follow, but nothing that says it's another person: "not", "a different Becky", "you want". */
+const ANOTHER_PERSON = /\b(?:not|never|different|another|other|wrong|message|carer|you (?:want|need)|you're (?:after|looking)|looking for)\b|n't\b/;
 
 /** Words people say when they pick up, and words that ask who is calling. */
 const GREETINGS = new Set(["hello", "hi", "hey", "hiya", "howdy", "morning", "afternoon", "evening"]);
@@ -188,24 +191,34 @@ export const isPickupGreeting = (text: string): boolean => {
   return words.every((word) => GREETINGS.has(word) || WHO_WORDS.has(word) || PICKUP_FILLER.has(word));
 };
 
+/** The first name, alone or with the rest. "Turner" alone may be someone in the family. */
+const ownName = (customerName: string): string => `${wordsOf(customerName)[0]}(?: (?:${wordsOf(customerName).join("|")}))*`;
+
 /** Whether a message gives the customer's name as the speaker's own: "This is Becky", "I'm Becky". */
 export const givesOwnName = (text: string, customerName: string): boolean => {
-  const names = `(?:${wordsOf(customerName).join("|")})`;
-  const own = new RegExp(`\\b(?:this is|i'm|im|i am|it's|its|it's me|my name is|my name's)(?: ${names})+(?![\\w'])`);
+  const own = new RegExp(`\\b(?:this is|i'm|im|i am|it's|its|it's me|my name is|my name's) ${ownName(customerName)}(?![\\w'])`);
   return own.test(wordsOf(text).join(" "));
 };
 
-/** "This is Becky, I'm out at the moment": they say who they are, and nothing after it points at someone else. */
+/** "This is Becky, I'm out at the moment": they say who they are, and nothing around it leaves a doubt. */
 const isTheCustomer = (text: string, customerName: string): boolean => {
   const names = `(?:${wordsOf(customerName).join("|")})`;
   const said = text.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z' .,;:!?-]+/g, " ").replace(/ +/g, " ");
-  const match = new RegExp(`\\b(?:this is|i'm|im|i am|it's|its|it's me,?|my name is|my name's)(?: ${names})+(?![\\w'])`).exec(said);
+  const match = new RegExp(`\\b(?:this is|i'm|im|i am|it's|its|it's me,?|my name is|my name's) ${ownName(customerName)}(?![\\w'])`).exec(said);
   if (!match) return false;
   const [before, after] = [said.slice(0, match.index), said.slice(match.index + match[0].length)];
   const rest = wordsOf(after).join(" ");
   // "My husband is out" is about their own husband.
   const isElse = SOMEONE_ELSE.test(wordsOf(before).join(" ")) || SOMEONE_ELSE.test(rest.replace(/\bmy \w+/g, " "));
-  return !isElse && (rest === "" || /^ ?[.,;:!-]/.test(after) || NEW_SENTENCE.test(rest));
+  if (isElse) return false;
+  // "Yes, this is Becky, Karen speaking". The day names and "I" have a capital too.
+  const later = text.replace(new RegExp(`^.*?\\b${ownName(customerName)}\\b`, "is"), "");
+  const hasOtherName = new RegExp(`\\b${names}\\b`).test(rest) || /(?<![.!?] *)\b(?!I\b|\w+day\b)[A-Z][a-z]+/.test(later);
+  const isRestShort = rest.replace(NO_TIME, " ").replace(AFTER_OWN_NAME, " ").trim() === "";
+  if (isRestShort) return true;
+  const opensWithYes = wordsOf(before).some((word) => AFFIRMATIVES.has(word) && word !== "speaking");
+  const startsAnew = /^ ?[.,;:!-]/.test(after) || /^(?:(?:but|and|so) )?(?:i|i'm|im|i've|i'll|i'd|my|we|we're)\b/.test(rest);
+  return opensWithYes && startsAnew && !hasOtherName && !ANOTHER_PERSON.test(rest.replace(NO_TIME, " "));
 };
 
 /** Whether a sentence says, plainly, that the customer isn't the one speaking: "No", "She's not here", "I'm not Becky". */
@@ -266,7 +279,9 @@ export const classifyIdentityAnswer = (text: string, customerName: string): Iden
   if (/\bis this\b(?! is\b)/.test(words.join(" "))) return "unclear";
   const nameWords = new Set(wordsOf(customerName));
   if (!words.every((word) => AFFIRMATIVES.has(word) || YES_FILLER.has(word) || nameWords.has(word))) return "unclear";
-  const affirmed = words.some((word) => AFFIRMATIVES.has(word));
+  // "Turner speaking" may be someone in the family.
+  const isLastNameOnly = !words.includes(wordsOf(customerName)[0] ?? "") && words.some((word) => nameWords.has(word));
+  const affirmed = words.some((word) => AFFIRMATIVES.has(word) && !(word === "speaking" && isLastNameOnly));
   const itsMe = words.includes("me") && words.some((word) => ["it's", "its", "that's", "thats"].includes(word));
   return affirmed || itsMe ? "yes" : "unclear";
 };

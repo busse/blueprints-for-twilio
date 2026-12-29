@@ -24,4 +24,9 @@ begin
 end $$;
 
 -- One already waiting for another try after such a call isn't tried either.
-update public.reminders set status = 'skipped', updated_at = now() where status = 'pending' and reason = 'wrong_person';
+-- The outcome of its last try says so. The reminder's own reason can have
+-- changed since, for example to quiet_hours.
+update public.reminders waiting set status = 'skipped', reason = 'wrong_person', updated_at = now()
+where waiting.status = 'pending' and (
+  select outcome from public.reminder_attempts where reminder_id = waiting.id order by attempt desc limit 1
+) = 'wrong_person';

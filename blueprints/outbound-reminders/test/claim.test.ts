@@ -243,6 +243,12 @@ describe("claim: no reminder is released without consent, after an opt-out, in q
       await runVoiceJob();
       const id = await finishCall("wrong_person");
       expect(await statusOf(id)).toMatchObject({ status: "pending", reason: "wrong_person", attempts: 1 });
+      // The evening's quiet hours write their own reason over that one.
+      await makeDue(id);
+      await setBusiness({ quiet_hours_start: "00:00", quiet_hours_end: "23:59" });
+      expect((await runVoiceJob()).calls).toEqual([]);
+      await setBusiness({ quiet_hours_start: "03:00", quiet_hours_end: "03:01" });
+      expect(await statusOf(id)).toMatchObject({ status: "pending", reason: "quiet_hours", attempts: 1 });
       const tara = (await reminderFor(CUSTOMERS.tara.phone))!;
       await table(stack).update(`reminders?id=eq.${tara.id}`, { status: "pending", reason: "no_answer", due_at: new Date().toISOString() });
       await connection.query(latest);

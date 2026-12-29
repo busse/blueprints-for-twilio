@@ -36,7 +36,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 [docs/architecture.md](docs/architecture.md) draws the call and marks where each rule is enforced.
 
-## The pattern in 740 lines
+## The pattern in 751 lines
 
 Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
 
@@ -45,14 +45,14 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
 | 3 | `src/call-session.ts` | 252–498 | What the call does with a request to stop, with news that the customer has died, with silence, and with one answer, in that order: a stop counts until the line closes, silence is asked about twice, and an answer goes to the identity check, then the visit question until the time is heard, then rescheduling |
-| 4 | `src/opt-out.ts` | 31–91 | The spoken phrases that opt a number out with no model |
-| 5 | `src/identity-check.ts` | 243–331 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code, drop a "Hello?" said over the opening, and take no answer before the name |
+| 4 | `src/opt-out.ts` | 31–100 | The spoken phrases that opt a number out with no model |
+| 5 | `src/identity-check.ts` | 256–346 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code, drop a "Hello?" said over the opening, and take no answer before the name |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
 | 7 | `src/heard.ts` | 52–82 | `whatWasHeard` and `hasHeard`, which work out how much of a line the customer had heard when they answered |
 | 8 | `src/rescheduling.ts` | 463–603 | `meantTime`, `answerToOffer`, and `rescheduleTurn`, one turn after the visit question: a choice read in code and booked only if they heard that time, a time read back when the answer is unsure, and tools bound to that visit |
 | 9 | `src/bereavement.ts` | 13–41 | `saysCustomerDied`, which hears that the customer has died with no model |
 
-That's 740 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+That's 751 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
 ## Design decisions
 
@@ -82,7 +82,7 @@ With the lock taken out, the claim test's six runs collide on the attempt's uniq
 
 ### The identity check is code, and the visit stays out of reach until it passes
 
-The greeting asks for the customer by name and names no visit, date, or engineer. `src/identity-check.ts` reads each answer with a short word list: a yes holds an affirmative and nothing but filler, the customer's own name, and that they're busy. Someone who says "This is Becky, I'm out at the moment" is Becky. Only a plain "no", "she's not here", or "wrong number" is someone else. A yes next to words that point at another person ("Yes, my husband handles that"), and anything else, is asked once more, then ends the call as unconfirmed. "One second" gets time to fetch someone, and isn't counted.
+The greeting asks for the customer by name and names no visit, date, or engineer. `src/identity-check.ts` reads each answer with a short word list: a yes holds an affirmative and nothing but filler, the customer's own name, and that they're busy. Someone who says "This is Becky, I'm out at the moment" is Becky. After "This is Becky" only a few things may follow, because "but not Becky Turner" and "sorry I missed you" can follow too, and a wrong guess reads the visit to a stranger. The call asks once more instead. Only a plain "no", "she's not here", or "wrong number" is someone else. A yes next to words that point at another person ("Yes, my husband handles that"), and anything else, is asked once more, then ends the call as unconfirmed. "One second" gets time to fetch someone, and isn't counted.
 
 Most people say "Hello?" as they pick up, which is while the opening plays. By default, any speech stops a Conversation Relay greeting. So this one can't be interrupted, and a "Hello?" over it is dropped. Twilio also drops what's said over such a line unless it's told not to, so the call asks for it (`reportInputDuringAgentSpeech`), because it may be "stop calling me". Nothing said before the opening asks for the customer counts as an answer, even "Hi, this is Becky", because Twilio can take a voicemail greeting for a person. A greeting that asks for a message gets the voicemail line, with no name in it. The tradeoff is that someone who says "wrong number" in the first seconds has to say it again.
 

@@ -4,7 +4,7 @@ This file lists the versions of this blueprint, newest first, and what each one 
 
 ## 0.4.0, December 29, 2026
 
-**What to do:** apply `supabase/migrations/20261229230001_wrong_number_is_final.sql`, which stops the tries after a wrong number, also for one that already waits for another try. Then apply `20261229230002_customer_died.sql`, and have someone look for reminders with the reason `customer_died`. If you copied the code, take `src/heard.ts` too, pass `rescheduleTurn` its new last argument, and take the four new settings in `handleAnsweredCall`.
+**What to do:** apply `supabase/migrations/20261229230001_wrong_number_is_final.sql`, which stops the tries after a wrong number, also for one that already waits for another try. The old version stored "she's not here" the same way, so a reminder that waits after that is skipped too. Then apply `20261229230002_customer_died.sql`, and have someone look for reminders with the reason `customer_died`. If you copied the code, take `src/heard.ts` too, pass `rescheduleTurn` its new last argument, and take the four new settings in `handleAnsweredCall`.
 
 - The call books a time at once only if the customer had heard it. "The second one", said over the start of the list, used to book a time they never heard. The call now reads that time back and asks.
 - When a time has been taken, a number said over the apology means the list the customer heard. It used to pick from the new list. If their time is the one that's gone, the call offers the new list again.
@@ -17,6 +17,7 @@ This file lists the versions of this blueprint, newest first, and what each one 
 - After "wrong number", the reminder isn't tried again. It used to be, up to twice. "No" or "she's not here" still leaves a try.
 - When someone says that the customer has died, such as "She passed away", the call says it's sorry and ends, and no more reminders go out for that visit. It used to ask "Is this Becky Turner?" again and call back later. The customer's other visits still need a person.
 - "Yes, but I'm busy right now" and "This is Becky, I'm out at the moment" are the customer. Words such as "busy" and "out" used to make them someone else.
+- "This is Becky" is a yes when little or nothing follows it. After anything else, such as "but not Becky Turner", "sorry I missed you" or "my husband is out", the call asks once more. The last name alone, as in "I'm Turner", isn't enough.
 - "Are you a real person?" gets a plain answer that it's an automated assistant, and the open question again. It used to end the call.
 - Someone who answers over the goodbye to a silent line brings the call back, once.
 - "What?" and "I can't hear you" get the question again. They used to end the call as if someone else had answered.
@@ -26,7 +27,7 @@ This file lists the versions of this blueprint, newest first, and what each one 
 - "One second" to "Is this...?" gets time to answer. "Sorry, hi, yes this is Becky" is now a yes.
 - Only a whole phrase that says yes books a time. "Okay so" and "that's okay, thanks" used to, because the call ignored small words. "Yes ma'am", "uh huh", "that's the one", and "yes, Thursday" now count. After an unclear answer, the call asks for a yes or no.
 - An answer that opens with a clear yes confirms the visit, as "Yes, we'll be home" does. It asks instead when the answer has a question, a no, a contrast, a change, or another day or time.
-- "You didn't call me last time" and "You can end the call now" no longer opt anyone out.
+- "You didn't call me last time" and "You can end the call now" no longer opt anyone out. After a yes, neither does "don't call me before nine", but "Yes, don't call me at all" does.
 - "Hold on", said many times, doesn't end the call.
 - "No, that doesn't work", said over the end of the visit question, counts once they've heard the time.
 - A goodbye can't be interrupted, except the first one to a silent line, and the call closes the line after it has been said.
