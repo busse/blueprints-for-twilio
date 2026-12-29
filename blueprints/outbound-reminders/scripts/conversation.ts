@@ -97,7 +97,7 @@ if (greeting) {
     for (let waited = 0; waited < 10_000 && !received.slice(from).some((message) => message.type === "text" && message.last); waited += 50) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     const since = received.slice(from);
     lastReply = since.filter((message) => message.type === "text").map((message) => message.token ?? "").join("").trim();
     console.log(`Assistant: ${lastReply}`);

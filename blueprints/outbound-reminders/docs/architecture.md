@@ -61,7 +61,8 @@ sequenceDiagram
 | Each reminder once | `for update skip locked` and the move to `sending` in `reminders_release`, and a unique attempt number | `test/claim.test.ts` |
 | Calls off until turned on | `voicePortOf`, `OUTBOUND_CALLS_ENABLED`, and `CALL_BACK_NUMBER` | `test/units.test.ts` |
 | Identity before any detail | The greeting from `outboundOpening`, `identityStep` in code, and `reminder_visit` refusing before the yes is recorded | `test/call.test.ts`, `test/units.test.ts` |
-| Stop with no model | `isSpokenOptOut`, before anything else reads the message. `handleTextOptOut` does the same for a text, once you add an inbound text route that calls it. | `test/call.test.ts`, `test/claim.test.ts`, `test/units.test.ts` |
+| Stop with no model | `isSpokenOptOut`, read from the socket before anything else reads the message, until the line closes. If the database is down, the call's object keeps the number and tries every minute. `handleTextOptOut` does the same for a text, once you add an inbound text route that calls it. | `test/call.test.ts`, `test/claim.test.ts`, `test/session.test.ts`, `test/units.test.ts` |
+| No line ends in silence | The timer in `src/call-session.ts`, which asks twice and then says goodbye | `test/session.test.ts` |
 | Rebook only to an open time | `appointment_reschedule` checking `open_times` | `test/call.test.ts` |
 | Book at once only a time the customer heard | `whatWasHeard`, and `meantTime` in `src/rescheduling.ts` | `test/call.test.ts`, `test/units.test.ts` |
 | Only this business's call | The signature over the URL and query, the call's fields, and the CallSid the database holds | `test/call.test.ts` |

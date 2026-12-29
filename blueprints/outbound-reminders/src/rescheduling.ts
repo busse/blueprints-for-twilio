@@ -27,6 +27,8 @@
 
 import { spokenNumber } from "./call-back";
 import { hasHeard, lettersOf, lettersUpTo, type HeardLine } from "./heard";
+import { YES_OR_NO } from "./heard";
+import { TAKE_YOUR_TIME } from "./identity-check";
 import { formatWhen, localDateTime, WEEKDAY_NAMES } from "./local-time";
 
 export type Intent = "confirm" | "move" | "cancel" | "done" | "unclear";
@@ -67,7 +69,7 @@ export type ConversationState = {
 };
 
 /** How the call ends after this reply, or null when it goes on. */
-export type Ending = "confirmed" | "rebooked" | "no_open_times" | "cancel_requested" | "person_requested" | "not_understood" | "caller_done";
+export type Ending = "confirmed" | "rebooked" | "no_open_times" | "cancel_requested" | "person_requested" | "not_understood" | "no_answer" | "caller_done";
 
 export type TurnResult = { reply: string; state: ConversationState; ends: Ending | null };
 
@@ -144,7 +146,7 @@ const asksAboutATime = (text: string, message: string): boolean =>
 const CHOICE_FILLER = /^(the|a|one|please|ok|okay|yes|yeah|sure|that|works|i'll|i'd|like|take|let's|lets|go|with|on|at|in|i|um|uh|time|option|number|is|fine|good|great|for|me|thanks|thank|you)$/;
 
 /** Words that turn a named time down, or ask for something else. The model reads these messages. */
-const NOT_A_CHOICE = /\b(?:no|not|none|neither|never|cannot|without|except|but|cancel\w*|move|change|reschedul\w*|another|different|or|bad|wrong|busy|booked|\w+n't)\b/;
+const NOT_A_CHOICE = /\b(?:no|not|none|neither|never|cannot|without|except|skip|but|cancel\w*|move|change|reschedul\w*|another|different|or|bad|wrong|busy|booked|\w+n't)\b/;
 
 /** "One second, please" asks for a moment. "The second one" doesn't. */
 const PAUSE = /\b(?:(?:one|two|a|a few|just|another) (?:seconds?|secs?|moments?|minutes?)|hold on|hang on)\b(?! (?:one|option|time)\b)/g;
@@ -190,7 +192,7 @@ const readChoice = (message: string, offered: readonly string[], timeZone: strin
       };
       const isLabeled = before === "option" || before === "number" || after === "one" || after === "option" || after === "time";
       if (word === "last") return named(index === offered.length - 1, isLabeled && after !== "time");
-      if (word === "middle") return named(offered.length === 3 && index === 1, false);
+      if (word === "middle" && after !== "of") return named(offered.length === 3 && index === 1, false);
       if (word === "one" && (before === "option" || before === "number" || chosen.length === 1)) return named(index === 0, chosen.length > 1);
       // "At 1" is a time of day. "1" alone may be the first time offered, or 1pm.
       if (word in POSITIONS && !(before === "at" && /^\d$/.test(word))) {
@@ -231,35 +233,58 @@ export const possibleChoice = (message: string, offered: readonly string[], time
   return reading === null || reading.matching.length > 1 || reading.isPlain ? null : (reading.matching[0] ?? null);
 };
 
-const YES_WORDS = new Set(["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "correct", "right", "works", "good", "great", "fine", "perfect", "take", "book", "yessir", "absolutely", "definitely", "certainly", "alright"]);
-const YES_FILLER = new Set(["that", "that's", "it", "it's", "is", "one", "the", "a", "time", "please", "i", "i'll", "i'd", "like", "would", "for", "me", "do", "sounds", "thanks", "thank", "you", "oh", "um", "uh", "and", "so", "well", "very", "to", "much"]);
-/** Phrases that mean yes, as answers to "Should I book it?". */
-const YES_PHRASES = /\b(?:go ahead|do it|of course|all right|that'll work|that will work)\b/g;
+/** Sounds before an answer, and thanks around it. They answer nothing themselves. */
+const HESITATION = "(?:um|uh|oh|well|so|hmm)";
+const POLITE = "(?:please|thanks(?: a lot)?|thank you(?: (?:very|so) much)?|sir|ma'am|bye|goodbye)";
+const FINE = "(?:fine|good|great|perfect|right|correct)";
+const YES = `(?:yes|yeah|yep|yup|yessir|sure(?: thing)?|ok|okay|alright|all right|absolutely|definitely|certainly|of course|uh huh|m+ hm+|mhm+|go ahead|please do|${FINE})`;
+const THAT = "(?:(?:that|this)(?: (?:one|time|option|day))?|it)";
+/** Whole phrases that say yes to a time. Each is matched from its first word to its last. */
+const YES_PHRASE = [
+  `${THAT}(?: still)? (?:works|does|sounds ${FINE}|is ${FINE})`,
+  `(?:that's|it's) (?:${FINE}|the one)`,
+  `(?:that'll|it'll|that will|it will) (?:work|do|be ${FINE})`,
+  `sounds ${FINE}`,
+  "works",
+  `(?:let's|lets|i'll|we'll|i'd like to|you can)(?: (?:do|take|book)) ${THAT}`,
+  `(?:book|take|do) ${THAT}`,
+  `i'd like ${THAT}`,
+  "(?:yes|yeah|yep|yup) (?:that's|it's) (?:ok|okay)",
+].join("|");
+const SAYS_YES = `(?:${YES}|(?:${YES_PHRASE})(?: (?:fine|great|well|perfectly))?(?: for me)?)`;
+const PLAIN_YES = new RegExp(`^(?:(?:${HESITATION}|${POLITE}) )*${SAYS_YES}(?: (?:and )?(?:${SAYS_YES}|${POLITE}))*$`);
 
-/** "Okay, is that right" asks, though speech recognition may leave out the "?". */
-const ASKS_BACK = /\b(?:is (?:that|it|this)|do (?:i|you)|would (?:i|you|that|it))\b|^is\b/;
+/**
+ * A yes and nothing else. The whole answer has to be made of phrases that say
+ * yes, so a word outside them means the call asks. A list of small words to
+ * ignore isn't enough: "okay so" and "that's okay, thanks" aren't a yes.
+ */
+export const isPlainYes = (message: string): boolean => !message.trimEnd().endsWith("?") && PLAIN_YES.test(answerWords(message).join(" "));
 
-/** A yes and nothing else. "Yes?" and "Yes, but" aren't. */
-export const isPlainYes = (message: string): boolean => {
-  const words = answerWords(answerWords(message).join(" ").replace(YES_PHRASES, "yes"));
-  return words.length <= 10 && !ASKS_BACK.test(words.join(" ")) && !message.trimEnd().endsWith("?") && words.some((word) => YES_WORDS.has(word)) && words.every((word) => YES_WORDS.has(word) || YES_FILLER.has(word));
-};
-
-const POINTS = /^(?:that|this)$|\b(?:that|this) (?:one|time|option)\b|\b(?:take|do|book) (?:that|this|it)\b/;
+/** "That one", with nothing around it but a yes: "Yes, I'll take that one, please". */
+const POINTS = new RegExp(`^(?:(?:${HESITATION}|${POLITE}|${YES}) )*(?:(?:i'll|let's|lets|i'd like to|can i) )?(?:(?:take|do|book|have|i'd like) )?(?:(?:that|this)(?: (?:one|time|option))?|(?<=(?:take|do|book|have) )it)(?: (?:works|is ${FINE})(?: for me)?)?(?: (?:${POLITE}|${YES}))*$`);
 /** "That one", said as the time is read out. It names no time, so it needs the place where the line stopped. */
 const pointsAtATime = (message: string): boolean => {
-  const words = answerWords(message);
-  const text = words.join(" ");
-  const isOnlyThat = words.every((word) => word === "this" || CHOICE_FILLER.test(word) || YES_WORDS.has(word) || YES_FILLER.has(word));
-  return POINTS.test(text) && isOnlyThat && !asksAboutATime(text, message);
+  const text = answerWords(message).join(" ");
+  return POINTS.test(text) && !asksAboutATime(text, message);
+};
+
+/** "Yes, Thursday", about a Thursday that was read back. It names a day or an hour, and no number on the list. */
+const agreesByName = (message: string, asked: string, timeZone: string): boolean => {
+  const text = answerWords(message).join(" ");
+  const reading = readChoice(message, [asked], timeZone);
+  return /^(?:um |uh |oh )?(?:yes|yeah|yep|yup|sure|correct|right)\b/.test(text) && !/\b(?:one|two|three|first|second|third|last|[123]|option|number)\b/.test(text) && reading !== null && reading.isPlain;
 };
 
 const PLAIN_NO = /^(?:um |uh |oh )?(?:(?:no|nope|nah)(?: (?:thanks|thank you|sorry|it isn't|it's not|it doesn't|that's wrong|that's not right))?|it doesn't|that doesn't|that's wrong|wrong)$/;
 
 /** Ways to say the visit stays, besides a plain yes. "No problem" and "No, that's fine" are two of them. */
-const KEEPS_TIME = /^(?:(?:yes|yeah|yep|sure|ok|okay|um|uh|oh) )*(?:i'll be there|i will be there|keep it|it does|that does|no problem|(?:no )?(?:that's|that is|it's) (?:fine|good|great|perfect|okay|ok)|no that works|see you then)(?: (?:thanks|thank you|bye|goodbye))*$/;
-/** "Okay" and "yeah, go ahead" can mean "I'm listening". */
-const ONLY_LISTENING = /^(?:(?:um|uh|oh|ok|okay|right|good|great) ?)+$|\bgo ahead\b/;
+const KEEPS_TIME = /^(?:(?:yes|yeah|yep|sure|ok|okay|um|uh|oh) )*(?:i'll be there|i will be there|keep it|it does|that does|no problem|(?:no )?(?:that's|that is|it's) (?:fine|good|great|perfect)|no that works|see you then)(?: (?:thanks|thank you|bye|goodbye))*$/;
+/** Sounds people make to show they're listening to a list. */
+export const isListeningNoise = (message: string): boolean => /^(?:(?:um|hmm|uh huh|oh|ok|okay|m+ hm+|mhm+) ?)+$/.test(answerWords(message).join(" "));
+
+/** "Okay", "uh huh" and "yeah, go ahead" can mean "I'm listening". */
+const ONLY_LISTENING = /^(?:(?:um|uh huh|uh|oh|ok|okay|right|good|great|m+ hm+|mhm+) ?)+$|\bgo ahead\b/;
 export const plainlyConfirms = (message: string): boolean => {
   const text = answerWords(message).join(" ");
   return !message.trimEnd().endsWith("?") && (KEEPS_TIME.test(text) || (isPlainYes(message) && !ONLY_LISTENING.test(text)));
@@ -277,8 +302,10 @@ const WANTS_REPEAT = /\b(?:repeat|say (?:that|it|them|those) again|one more time
 /** How many answers in a row the call can't read before it stops asking. */
 const MAX_MISSES = 3;
 
-/** How many times in a row a line is said again, or a time read back, because the customer answered before they heard it. */
+/** How many times in a row a line is said again, or a time read back, because the customer answered before they heard it. Then the call asks for a yes or no. */
 export const MAX_CUT_SHORT = 2;
+/** How many early answers in a row end the call. The last ones answered a plain yes or no question. */
+export const MAX_TOO_EARLY = 5;
 
 const ordinals = ["first", "second", "third"];
 
@@ -314,7 +341,7 @@ const noteHeard = (state: ConversationState, heard: HeardLine): ConversationStat
 
 /** Reads a time back. Only a plain yes books it. */
 const readBack = (startsAt: string, state: ConversationState): TurnResult => ({
-  reply: `That's ${formatWhen(startsAt, state.visit.timeZone)}. ${BOOK_IT}`,
+  reply: bookQuestion(startsAt, state.visit),
   state: { ...state, asked: startsAt, paused: null, misses: 0 },
   ends: null,
 });
@@ -344,18 +371,36 @@ const book = async (startsAt: string, state: ConversationState, tools: VisitTool
 /** Ends a call that can't tell what the customer wants. The visit stays as booked. */
 export const giveUp = (state: ConversationState): TurnResult => ({ reply: `Sorry, I'm having trouble understanding. ${staysAsBooked(state, "To change your visit")}`, state, ends: "not_understood" });
 
+/** Ends a call where nobody has spoken for a while. The visit stays as booked. */
+export const nobodySpoke = (state: ConversationState): TurnResult => ({ reply: `I can't hear you, so I'll let you go. ${staysAsBooked(state, "To change your visit")}`, state, ends: "no_answer" });
+
+/** Waits for the answer again after a pause, once the question has been said again. */
+export const resumed = (state: ConversationState): ConversationState => (state.paused ? { ...state, asked: state.offered.length > 0 ? state.paused : (state.asked ?? null), paused: null } : state);
+
 /** Asks again after an answer the call couldn't read, and gives up after MAX_MISSES of them. */
 const askAgain = (state: ConversationState, question: string): TurnResult => {
   const misses = (state.misses ?? 0) + 1;
   if (misses >= MAX_MISSES) return giveUp(state);
-  const wayOut = misses > 1 && state.offered.length > 0 ? "To leave your visit as it is, say keep it. " : "";
+  const wayOut = misses < 2 ? "" : state.asked || state.isChecking ? `${YES_OR_NO} ` : state.offered.length > 0 ? "To leave your visit as it is, say keep it. " : "";
   return { reply: `Sorry, I didn't catch that. ${wayOut}${question}`, state: { ...state, misses, isChecking: false }, ends: null };
 };
 
-/** Answers a customer who spoke before they heard the time, and gives up when it keeps happening. */
+const bookQuestion = (startsAt: string, { timeZone }: Visit): string => `That's ${formatWhen(startsAt, timeZone)}. ${BOOK_IT}`;
+
+/** A short question about the visit as it stands, for a customer whose yes came too early. */
+export const keepVisitYesOrNo = (state: ConversationState): TurnResult => ({
+  reply: `${YES_OR_NO} Should I keep your visit on ${formatWhen(state.visit.startsAt, state.visit.timeZone)} as it is?`,
+  state: { ...state, offered: [], asked: null, paused: null, isChecking: true, heardTimes: [], earlier: null },
+  ends: null,
+});
+
+/** Answers a customer who spoke before they heard the time. After a few times it asks for a yes or no, and it gives up only when that doesn't help. */
 const heardTooLittle = (turn: TurnResult): TurnResult => {
   const cutShort = turn.state.cutShort ?? 0;
-  return cutShort >= MAX_CUT_SHORT ? giveUp(turn.state) : { ...turn, state: { ...turn.state, cutShort: cutShort + 1 } };
+  const { asked, visit } = turn.state;
+  if (cutShort >= MAX_TOO_EARLY) return giveUp(turn.state);
+  const next = cutShort < MAX_CUT_SHORT ? turn : asked ? { ...turn, reply: `${YES_OR_NO} ${bookQuestion(asked, visit)}` } : keepVisitYesOrNo(turn.state);
+  return { ...next, state: { ...next.state, cutShort: cutShort + 1 } };
 };
 
 /** The time an answer means, and whether it's certain: the customer had heard it, under the number they used. */
@@ -409,10 +454,12 @@ const answerToOffer = async (message: string, state: ConversationState, tools: V
   if (offered.length === 0) return null;
   const understood = { ...state, misses: 0 };
   const hasHeardAll = state.heardTimes?.length === offered.length;
-  const isYes = isPlainYes(message);
+  const isYes = isPlainYes(message) || (Boolean(asked) && agreesByName(message, asked ?? "", visit.timeZone));
   const points = pointsAtATime(message);
   if (asked && (isYes || points)) {
-    return hasHeard(heard, formatWhen(asked, visit.timeZone)) ? book(asked, understood, tools) : heardTooLittle({ reply: heard.line, state: understood, ends: null });
+    if (hasHeard(heard, formatWhen(asked, visit.timeZone))) return book(asked, understood, tools);
+    // With no report that they cut the line off, the voice may only be a fast one.
+    return heardTooLittle({ reply: heard.isReported ? heard.line : `${YES_OR_NO} ${bookQuestion(asked, visit)}`, state: understood, ends: null });
   }
   if ((isYes || points) && !state.paused) {
     const cut = timeAtTheCut(state, heard);
@@ -434,7 +481,9 @@ const answerToOffer = async (message: string, state: ConversationState, tools: V
     // "Tuesday is fine" may mean the Tuesday the visit is already on.
     const isVisitDay = localDateTime(new Date(startsAt), visit.timeZone).isoWeekday === localDateTime(new Date(visit.startsAt), visit.timeZone).isoWeekday;
     const namesDay = WEEKDAY_NAMES.some((name) => answerWords(message).join(" ").includes(name.toLowerCase()));
-    return !isPlain || (isVisitDay && namesDay && startsAt !== asked) ? readBack(startsAt, understood) : book(startsAt, understood, tools);
+    // "Yes, Friday" to a Thursday says two things.
+    const isMixed = Boolean(asked) && startsAt !== asked && /^(?:yes|yeah|yep|yup)\b/.test(answerWords(message).join(" "));
+    return !isPlain || isMixed || (isVisitDay && namesDay && startsAt !== asked) ? readBack(startsAt, understood) : book(startsAt, understood, tools);
   }
   // "No, the second one" about the second one means another list, so they hear the times again.
   if (correction !== null && correction !== "ambiguous" && correction.startsAt !== asked) return correction.isHeard ? readBack(correction.startsAt, understood) : heardTooLittle(readBack(correction.startsAt, understood));
@@ -467,7 +516,7 @@ const takeTurn = async (message: string, state: ConversationState, tools: VisitT
     return { reply: `Thank you. Your ${visit.service} on ${formatWhen(visit.startsAt, visit.timeZone)} is confirmed. Goodbye.`, state, ends: "confirmed" };
   };
   const checkVisit = (): TurnResult => {
-    const again = askAgain(state, `Should I keep your visit on ${formatWhen(visit.startsAt, visit.timeZone)} as it is?`);
+    const again = askAgain({ ...state, isChecking: true }, `Should I keep your visit on ${formatWhen(visit.startsAt, visit.timeZone)} as it is?`);
     return again.ends ? again : { ...again, reply: again.reply.replace("Sorry, I didn't catch that.", "Just to check."), state: { ...again.state, isChecking: true, paused: null } };
   };
   if (offered.length === 0) {
@@ -478,11 +527,21 @@ const takeTurn = async (message: string, state: ConversationState, tools: VisitT
   const intent = await model(message);
   if (intent === "cancel") return { reply: `I can't cancel a visit on this call. ${staysAsBooked(state, "To cancel it")}`, state, ends: "cancel_requested" };
   if (WANTS_PERSON.test(text)) return { reply: `I can't connect you to a person on this call. ${staysAsBooked(state, "To talk to one")}`, state, ends: "person_requested" };
-  if (text.replace(PAUSE, "") !== text && (intent !== "move" || offered.length > 0)) return { reply: "Of course. Take your time.", state: { ...state, asked: null, paused: offered.length === 0 ? visit.startsAt : (state.asked ?? state.paused ?? null), isChecking: false }, ends: null };
+  if (text.replace(PAUSE, "") !== text && (intent !== "move" || offered.length > 0)) return { reply: TAKE_YOUR_TIME, state: { ...state, asked: null, paused: offered.length === 0 ? visit.startsAt : (state.asked ?? state.paused ?? null), isChecking: false }, ends: null };
+  // "No." and then "That doesn't work": the rest of the last answer, said over the start of the list.
+  if (intent === "move" && !state.heardTimes?.length && offered.length > 0) return heardTooLittle({ reply: offer(visit, offered), state: offering(state, offered), ends: null });
+  if (intent === "move" && state.asked && offered.length > 1) return { reply: `All right. ${offer(visit, offered)}`, state: offering({ ...state, misses: 0 }, offered), ends: null };
   if (intent === "move" && offered.length === 0) return offerOpenTimes({ ...state, misses: 0 }, tools);
   // The model heard a yes, and the words hold more than one. The call checks.
   if (intent === "confirm" && offered.length === 0) return checkVisit();
   if (intent === "done") return { reply: "Thank you. Your visit stays as it is. Goodbye.", state, ends: "caller_done" };
+  // A time read back is asked about again, so a yes to it still books it.
+  if (state.asked && offered.length > 1) {
+    const line = bookQuestion(state.asked, visit);
+    return WANTS_REPEAT.test(text) ? { reply: line, state, ends: null } : askAgain(state, line);
+  }
+  // "Okay" may mean "I'm listening", and a second unclear answer needs a simpler question.
+  if (offered.length === 0 && !WANTS_REPEAT.test(text) && (ONLY_LISTENING.test(text) || KEEPS_VISIT.test(text) || (state.misses ?? 0) > 0)) return checkVisit();
   const question = offered.length > 0 ? offer(visit, offered) : `I can confirm your visit on ${formatWhen(visit.startsAt, visit.timeZone)} or move it to another open time. Which would you like?`;
   if (WANTS_REPEAT.test(text)) return { reply: question, state: offering(state, offered), ends: null };
   return askAgain(offering(state, offered), question);

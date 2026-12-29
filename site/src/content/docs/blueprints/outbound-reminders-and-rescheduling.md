@@ -13,9 +13,12 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Know before you use it
 
-- It only places calls and can't answer one. Eight of its messages ask for a call: to a customer who wants to cancel, to one who asks for a person, to one who turns down every time, to one who finds no open time, after three answers it can't read, when a turn fails, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
+- It only places calls and can't answer one. Twelve of its messages ask for a call: to a customer who wants to cancel, to one who asks for a person, to one who turns down every time, to one who finds no open time, after three answers it can't read, when a turn fails, when a request to stop can't be saved, to someone else who picks up, when it can't tell who picked up, to voicemail, and in two goodbyes to a silent line. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - Rules in code decide which spoken answers are clear enough to act on. They were tried with made-up answers, in English, and not yet with a real caller. Listen to your first calls.
-- A time is booked only when the customer had heard it. When they talk over the list, the call goes by the words Twilio reports they heard. If no report comes, it judges by the time that passed, so with a slow voice it can count a time as heard too early. After "Done", nothing the customer says changes the booking, and if they talk over that line they may not hear which time it was.
+- A time is booked only when the customer had heard it. When they talk over the list, the call goes by the words Twilio reports they heard. If no report comes, it judges by the time that passed, so with a slow voice it can count a time as heard too early. After "Done", nothing the customer says changes the booking.
+- The call judges silence and the end of a goodbye by the length of each line, at a slow speaking rate. Twilio Conversation Relay can send events about who is speaking, but its documentation doesn't show what they hold, so the call doesn't use them. After a question, an ordinary voice is followed by about five seconds of quiet before the call speaks again. After the longest line that can be 2 seconds with a slow voice and 15 with a very fast one. A voice slower than 90 milliseconds a character could have its goodbye cut off.
+- "Stop calling me" is recorded until the line closes. If someone starts to say it in the last half second, they may not hear the answer. If the database is down, the call says so, and the Worker tries again every minute until it's saved.
+- A wrong number ends the tries for that visit only. Nothing marks the number as wrong, so the customer's next visit is called about too, until you correct it.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Scenario
@@ -43,7 +46,8 @@ The sequence shows the order that matters: the visit is read only after the iden
 | The release | A Postgres function checks consent, opt-outs, the contact hours, and the visit, and releases each reminder once under a row lock |
 | The reminders job | A cron places what the release returns, through Twilio's Call resource, and decides nothing |
 | The identity check | Code reads each answer to "Is this...?" before any model runs or any visit detail is read |
-| Opt-outs | "Stop calling me" on a call is recorded in code at once. A handler for a text that's only STOP is written and tested, but the blueprint has no inbound text route to call it. |
+| Opt-outs | "Stop calling me" on a call is recorded in code at once, over the opening and any goodbye, until the line closes. A handler for a text that's only STOP is written and tested, but the blueprint has no inbound text route to call it. |
+| Silence | When nobody speaks, the call asks again twice, then says goodbye. The visit stays as booked. |
 | Rescheduling | Offers open times from the database, which refuses a move to any other time. A time the customer hadn't heard yet is read back before it's booked. |
 
 ## Set it up

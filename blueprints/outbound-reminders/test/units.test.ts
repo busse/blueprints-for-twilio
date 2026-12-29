@@ -76,8 +76,9 @@ describe("the identity check", () => {
   it("asks once more on an unclear answer, then ends as unconfirmed", () => {
     const first = identityStep(initialIdentityGate, "Hmm?", CONTEXT);
     expect(first).toMatchObject({ kind: "reply", outcome: null });
-    const second = identityStep(first.kind === "reply" ? first.gate : initialIdentityGate, "What?", CONTEXT);
-    expect(second).toMatchObject({ kind: "reply", outcome: "unconfirmed" });
+    const second = identityStep(first.kind === "reply" ? first.gate : initialIdentityGate, "Hmm.", CONTEXT);
+    // It may be the customer, so the goodbye doesn't take them for someone else.
+    expect(second).toMatchObject({ kind: "reply", outcome: "unconfirmed", reply: expect.stringMatching(/^Sorry, I couldn't tell who I'm speaking with\. If this is Becky Turner, please call .+ Goodbye\.$/) });
   });
 
   it("opens in one breath, and asks again with no apology and no second introduction", () => {
@@ -100,8 +101,9 @@ describe("the identity check", () => {
       outcome: null,
     });
     const opening = outboundOpening(CONTEXT.businessName, CONTEXT.customerName);
-    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, 1_000)).toBe("playing");
-    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, [...opening].length * 55)).toBe("finished");
+    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, 1_000)).toBe("before_question");
+    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, [...opening].length * 80)).toBe("playing");
+    expect(openingMoment(CONTEXT.businessName, CONTEXT.customerName, [...opening].length * 90)).toBe("finished");
   });
 
   it.each(["Yes?", "Yes, hello?", "Um, yeah?"])("doesn't take %j as proof of who answered, until it answers the question asked again", (text) => {
@@ -117,11 +119,21 @@ describe("the identity check", () => {
 });
 
 describe("opt-outs read in code", () => {
-  it.each(["Stop calling me", "please don't call me again", "No more calls.", "take my number off your list", "put me on the do not call list", "opt out"])(
+  it.each([
+    "Stop calling me", "please don't call me again", "No more calls.", "take my number off your list", "put me on the do not call list", "opt out",
+    "Please don't call anymore", "I don't want these calls", "I don't want any more reminders", "I do not want to be called", "Don’t call", "do not call this number", "never call here again",
+    "You need to stop calling", "stop all these calls", "Stop with the calls", "quit bugging me", "stop contacting me", "I didn't ask for these calls", "I'd rather you didn't ring again",
+    "Take me off", "remove me from this", "Don't ever call me again", "Take us off your list", "Stop these calls", "lose my number", "leave me alone", "I want to opt out", "stop", "Please stop.", "No, stop it", "dont call me no more", "Can you not call me?", "Cancel these calls", "Take me off your calling list",
+    "Stop calling me and take me off the schedule",
+  ])(
     "hears an opt-out in: %s",
     (text) => expect(isSpokenOptOut(text)).toBe(true),
   );
-  it.each(["Can you stop by on Tuesday?", "No", "Don't call the engineer late", "stop"])("doesn't hear one in: %s", (text) => expect(isSpokenOptOut(text)).toBe(false));
+  it.each([
+    "Can you stop by on Tuesday?", "No", "Don't call the engineer late", "Cancel my visit", "I need to cancel", "No, I don't want to cancel", "Don't call it off", "I don't want that time",
+    "Take me off Wednesday", "take me off the schedule for tomorrow", "Take me off the 16th", "Take me off Dec 16", "Cancel my appointment", "Can you move it?", "I can't talk, call me later", "Can someone call me back?", "I'll call you", "No more visits, please",
+    "I don't need the visit anymore", "Stop by any time", "None of those times work", "Thanks for the call", "Thanks for the reminder", "No, the third one",
+  ])("doesn't hear one in: %s", (text) => expect(isSpokenOptOut(text)).toBe(false));
   it("treats a text that is only one of Twilio's keywords as an opt-out", () => {
     expect(["STOP", "stop.", " Unsubscribe ", "CANCEL", "optout"].every(isTextOptOut)).toBe(true);
     expect(["cancel my visit", "stop by tomorrow", "yes"].some(isTextOptOut)).toBe(false);
@@ -495,9 +507,15 @@ describe("the rescheduling turn's readers", () => {
       });
     });
 
-    it("stops after three answers in a row that came before the time, whatever they were", async () => {
-      expect(await play([[intro, "The second one."], ["That's", "Yes"], ["That's", "The second one."]])).toMatchObject({ ends: "not_understood", booked: [] });
-      expect(await play([[intro, "Yes"], [intro, "The second one."], ["That's", "Yes"]])).toMatchObject({ ends: "not_understood", booked: [] });
+    it("asks for a yes or no after two answers that came before the time, and gives up only after that didn't help", async () => {
+      const early: Step[] = [[intro, "The second one."], ["That's", "Yes"], ["That's", "The second one."]];
+      expect(await play(early)).toMatchObject({ ends: null, booked: [], reply: `Please say yes or no. ${readBackOf[mondayAfternoon]}` });
+      expect((await play([...early, [null, "Yes"]])).booked).toEqual([mondayAfternoon]);
+      const lists: Step[] = [[intro, "Yes"], [intro, "Yes"], [intro, "Yes"]];
+      expect((await play(lists)).reply).toMatch(/^Please say yes or no\. Should I keep your visit on .+ as it is\?$/);
+      const again: Step = ["Please say", "Yes"];
+      expect(await play([...early, again, again])).toMatchObject({ ends: null, booked: [] });
+      expect(await play([...early, again, again, again])).toMatchObject({ ends: "not_understood", booked: [] });
       // An answer to something they heard starts the count again.
       expect((await play([[intro, "The second one."], ["That's", "Yes"], [null, "No"], [intro, "The third one."], [null, "Yes"]])).booked).toEqual([tuesdayMorning]);
     });

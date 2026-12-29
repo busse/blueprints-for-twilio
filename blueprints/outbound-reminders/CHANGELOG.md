@@ -4,18 +4,38 @@ This file lists the versions of this blueprint, newest first, and what each one 
 
 ## 0.4.0, December 29, 2026
 
-**What to do:** if you copied the code, take `src/heard.ts` too and pass `rescheduleTurn` its new last argument. Otherwise, nothing.
+**What to do:** apply `supabase/migrations/20261229230001_wrong_number_is_final.sql`, which stops the tries after a wrong number. If you copied the code, take `src/heard.ts` too, pass `rescheduleTurn` its new last argument, and take the four new settings in `handleAnsweredCall`.
 
 - The call books a time at once only if the customer had heard it. "The second one", said over the start of the list, used to book a time they never heard. The call now reads that time back and asks.
 - When a time has been taken, a number said over the apology means the list the customer heard. It used to pick from the new list. If their time is the one that's gone, the call offers the new list again.
 - "That one", said as a time is read out, books that time.
 - The call waits a quarter of a second when Twilio's report of the words heard may arrive after the answer. A late report also used to silence the reply, even after a booking.
-- After three answers in a row that came before the time was heard, the call gives your number and ends, with the visit unchanged.
+- "Hello?" over the opening no longer stops it and leaves the line silent. The opening can't be interrupted, and what people say over it still reaches the call.
+- When nobody speaks, the call asks again twice and then says goodbye. It used to wait up to ten minutes.
+- "Stop calling me" counts until the line closes, including over the opening and a goodbye. Many more ways to say it count, such as "please don't call anymore", "I don't want these calls" and a plain "stop". If it can't be saved, the call says so, and the call's object tries every minute until it is.
+- Nothing said before the opening asks for the customer counts as an answer. "Yeah" used to, and so did "Hi, this is Becky" from a voicemail greeting. A greeting that asks for a message now gets the voicemail line.
+- When someone else answers, the reminder isn't tried again. It used to be, up to twice.
+- "What?" and "I can't hear you" get the question again. They used to end the call as if someone else had answered.
+- A yes that seems too early, as with a fast voice, gets "Please say yes or no", and a yes to that counts at any speaking rate.
+- "Mm-hmm" over the open times no longer stops them, and to "Is this...?" it's a yes.
+- "Hello?" while the database is slow gets "One moment, please".
+- "One second" to "Is this...?" gets time to answer. "Sorry, hi, yes this is Becky" is now a yes.
+- Only a whole phrase that says yes books or confirms. "Okay so" and "that's okay, thanks" used to, because the call ignored small words. "Yes ma'am", "uh huh", "that's the one", and "yes, Thursday" now count. After an unclear answer to a time read back, the call asks about that time again, and the second time it asks for a yes or no.
+- "Hold on", said many times, doesn't end the call.
+- "No, that doesn't work", said over the end of the visit question, counts once they've heard the time.
+- A goodbye can't be interrupted, and the call closes the line after it has been said.
+- After three answers in a row that came before the time was heard, the call asks for a yes or no. Only if that doesn't help does it give your number and end, with the visit unchanged.
 - `make conversation SCENARIO=confirm` confirms the visit again. The script now answers after each line was heard.
 
 If you copied the code, these also changed:
 
 - `rescheduleTurn` needs a fifth argument, how much of the last reply was heard. For text messages, pass `heardInFull(reply)` from `src/heard.ts`.
+- `openingMoment` can also return `"before_question"`, and counts from when the call's socket opened.
+- `src/call-session.ts` sends each line and the `end` message on the socket itself, in place of the SDK's `sendStreamingResponse`.
+- `IdentityGate` has two new optional fields, `repeats` and `earlyYeses`, and the identity check can end a call as `voicemail`.
+- The Durable Object class has an `alarm` method, which saves a request to stop that the database couldn't take. `createCallSession` takes a `keepOptOut` option for it.
+- `TurnResult` can end with a new reason, `no_answer`.
+- `axios`, which the Agent Connect SDK already installs, is a development dependency for the new tests.
 - `ConversationState` has three new optional fields: `heardTimes`, `earlier`, and `cutShort`.
 
 ## 0.3.0, December 29, 2026

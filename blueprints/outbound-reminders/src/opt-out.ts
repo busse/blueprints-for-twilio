@@ -9,6 +9,7 @@
 // only when they are the whole message, so "cancel my visit" is still a
 // request the assistant handles.
 
+import { spokenNumber } from "./call-back";
 import type { Database } from "./database";
 
 export const TEXT_OPT_OUT_KEYWORDS: readonly string[] = ["stop", "stopall", "unsubscribe", "cancel", "end", "quit", "revoke", "optout"];
@@ -27,18 +28,29 @@ export const isTextOptOut = (text: string): boolean => {
   return words.length === 1 && TEXT_OPT_OUT_KEYWORDS.includes(words[0] ?? "");
 };
 
+/** What a caller wants stopped. */
+const CALLS = "(?:(?:phone |robo ?|reminder |automated )?calls?|calling|reminders?|phoning|ringing|contact|contacting|bothering|bugging|harassing)";
+const CALL_ME = "(?:call|phone|ring|contact|bother|bug|dial)";
+
 /**
- * Spoken phrases that ask for no more calls. Each needs the caller's own
- * words about calling or contact, so "stop" in "can you stop by Tuesday"
- * doesn't count, and neither does a plain "no".
+ * Spoken phrases that ask for no more calls. A missed one means calling
+ * someone who asked us not to, and a false one costs a reminder, so these are
+ * generous. Each still needs words about calls or contact, or is nothing but
+ * "stop", so a request to cancel or move a visit doesn't count.
  */
 const SPOKEN_OPT_OUT_PATTERNS: readonly RegExp[] = [
-  /\b(stop|quit|cease) (calling|phoning|ringing|contacting|bothering)\b/,
-  /\b(don't|do not|dont|never) (call|phone|ring|contact) (me|us|this number|here)\b/,
-  /\bno (more|further) (calls|phone calls|reminders)\b/,
-  /\b(take|remove|delete|drop) (me|my number|this number) (off|from)\b/,
-  /\bdo not call list\b/,
-  /\b(unsubscribe|opt me out|opt out)\b/,
+  new RegExp(`\\b(?:stop|quit|cease|cancel|end|no more|no further)(?: (?:with|all|of|the|these|those|this|your|any|making|sending|getting|me))* ${CALLS}\\b`),
+  new RegExp(`\\b(?:don't|do not|dont|never|not to|not|didn't|didnt|wouldn't|wouldnt|quit|stop)(?: (?:ever|you|please|even))* ${CALL_ME}(?:$| (?:me|us|here|again|anymore|any more|back|this (?:number|phone|house)|my (?:number|phone|house|home|cell))\\b)`),
+  new RegExp(`\\b(?:don't|do not|dont|didn't|didnt|never) (?:\\w+ )?(?:want|need|like|ask for|asked for|sign up for|agree to)(?: (?:to|get|getting|receive|any|more|the|these|those|this|your|you|such|automated))* (?:${CALLS}|${CALL_ME} (?:me|us|here))\\b(?! (?:the|my|your) (?:visit|appointment))`),
+  /\b(?:take|remove|delete|drop|get) (?:my (?:name|number|phone)|this number|our number) (?:off|from|out of)\b/,
+  // "Take me off Wednesday" moves one visit, so this one needs a list, or no more words.
+  /\b(?:take|remove|delete|drop|get) (?:me|us) (?:off|from|out of)(?:(?: (?:of|this|it|here|please|now|everything))*$|(?: \w+){0,4} (?:lists?|system|database|calls?|calling|records?|files?|reminders?)\b)/,
+  /\b(?:lose|forget|delete|remove) (?:my|this|our) number\b/,
+  /\bdo not call (?:list|registry)\b/,
+  /\b(?:unsubscribe|opt(?:ing|ed)? (?:me |us )?out)\b/,
+  /\b(?:don't|do not|dont|never) (?:want|like|need) (?:to be|being|getting) (?:called|phoned|contacted|bothered|rung)\b/,
+  /\bleave (?:me|us) alone\b/,
+  /^(?:(?:no|please|just|okay|ok|hey|oh) )*(?:stop|stop it|stop this|stop that)(?: (?:please|now|stop|it))*$/,
 ];
 
 /** Whether a caller's words ask for no more calls. */
@@ -46,6 +58,10 @@ export const isSpokenOptOut = (text: string): boolean => {
   const normalized = wordsOf(text).join(" ");
   return SPOKEN_OPT_OUT_PATTERNS.some((pattern) => pattern.test(normalized));
 };
+
+/** Said when the opt-out can't be saved, so nobody is told it was. */
+export const optOutFailedReply = (callBackNumber: string): string =>
+  `I'm sorry, your request to stop these calls hasn't been saved yet. I'll keep trying. You can also call us at ${spokenNumber(callBackNumber)} and ask for the calls to stop. Goodbye.`;
 
 /** What the caller hears after an opt-out. The call then ends. */
 export const spokenOptOutReply = (businessName: string): string =>

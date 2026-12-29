@@ -36,7 +36,7 @@ The sequence shows the order that matters: the visit is read only after the iden
 
 [docs/architecture.md](docs/architecture.md) draws the call and marks where each rule is enforced.
 
-## The pattern in 473 lines
+## The pattern in 603 lines
 
 Read these in order. Together they're the reminder pattern: the rules that decide who may be called and when, the job that places only what those rules release, and the call that checks who answered before it reads the visit.
 
@@ -44,14 +44,14 @@ Read these in order. Together they're the reminder pattern: the rules that decid
 |---|---|---|---|
 | 1 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 145–161, 266–342 | The fixed contact hours and quiet hours, each reminder's refusal reasons, and `reminders_release`, which releases each reminder once under a row lock |
 | 2 | `src/reminder-job.ts` | 60–83 | `runReminderJob`, which places only what the release returned |
-| 3 | `src/call-session.ts` | 157–243 | One answer on the call, in order: a request to stop, then the identity check, then the visit question until it's heard, then rescheduling, with how much of the last line was heard |
-| 4 | `src/opt-out.ts` | 30–48 | The spoken phrases that opt a number out with no model |
-| 5 | `src/identity-check.ts` | 133–193 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code and drop a "Hello?" said over the opening |
+| 3 | `src/call-session.ts` | 231–417 | What the call does with a request to stop, with silence, and with one answer, in that order: a stop counts until the line closes, silence is asked about twice, and an answer goes to the identity check, then the visit question until the time is heard, then rescheduling |
+| 4 | `src/opt-out.ts` | 31–60 | The spoken phrases that opt a number out with no model |
+| 5 | `src/identity-check.ts` | 181–253 | `classifyIdentityAnswer` and `identityStep`, which read an answer to "Is this...?" in code, drop a "Hello?" said over the opening, and take no answer before the name |
 | 6 | `supabase/migrations/20261211130001_outbound_reminders.sql` | 457–480 | `reminder_visit`, which refuses to return the visit until the call has recorded a yes |
-| 7 | `src/heard.ts` | 30–64 | `whatWasHeard` and `hasHeard`, which work out how much of a line the customer had heard when they answered |
-| 8 | `src/rescheduling.ts` | 361–489 | `meantTime`, `answerToOffer`, and `rescheduleTurn`, one turn after the visit question: a choice read in code and booked only if they heard that time, a time read back when the answer is unsure, and tools bound to that visit |
+| 7 | `src/heard.ts` | 52–82 | `whatWasHeard` and `hasHeard`, which work out how much of a line the customer had heard when they answered |
+| 8 | `src/rescheduling.ts` | 409–548 | `meantTime`, `answerToOffer`, and `rescheduleTurn`, one turn after the visit question: a choice read in code and booked only if they heard that time, a time read back when the answer is unsure, and tools bound to that visit |
 
-That's 473 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
+That's 603 lines. The rest is scaffolding: the tables and grants, the scheduler and attempt bookkeeping, open times and rebooking in the migration, the Worker's routes and signature check, the Twilio Agent Connect and Twilio Conversation Relay wiring carried from the platform blueprint, the Calls adapter and its off switch, the fake Twilio and seed for the local stack, the conversation script, and the tests.
 
 ## Design decisions
 
@@ -81,7 +81,19 @@ With the lock taken out, the claim test's six runs collide on the attempt's uniq
 
 ### The identity check is code, and the visit stays out of reach until it passes
 
-The greeting asks for the customer by name and names no visit, date, or engineer. `src/identity-check.ts` reads each answer with a short word list: a yes holds an affirmative and nothing but filler and the customer's own name, and any word that points at someone else ("husband", "she's out", "on her behalf") makes it someone else. Anything else is asked once more, then ends the call as unconfirmed.
+The greeting asks for the customer by name and names no visit, date, or engineer. `src/identity-check.ts` reads each answer with a short word list: a yes holds an affirmative and nothing but filler and the customer's own name, and any word that points at someone else ("husband", "she's out", "on her behalf") makes it someone else. Anything else is asked once more, then ends the call as unconfirmed. "One second" gets time to fetch someone, and isn't counted.
+
+Most people say "Hello?" as they pick up, which is while the opening plays. By default, any speech stops a Conversation Relay greeting. So this one can't be interrupted, and a "Hello?" over it is dropped. Twilio also drops what's said over such a line unless it's told not to, so the call asks for it (`reportInputDuringAgentSpeech`), because it may be "stop calling me". Nothing said before the opening asks for the customer counts as an answer, even "Hi, this is Becky", because Twilio can take a voicemail greeting for a person. A greeting that asks for a message gets the voicemail line, with no name in it. The tradeoff is that someone who says "wrong number" in the first seconds has to say it again.
+
+"What?" and "I can't hear you" get the question again, up to four times. When the answers don't settle who it is, the goodbye says so. It doesn't treat the customer as someone else. When someone else answers, the reminder ends there and is never tried again.
+
+### No line ends in silence
+
+Conversation Relay sends nothing when nobody speaks, so the call keeps its own timer. After a question, it waits about five seconds past the time an ordinary voice would need, then asks again. It asks twice, then says goodbye and leaves the visit as booked. If nobody has confirmed the name, the goodbye says nothing about the visit, and the reminder is tried again later. When the database is slow, the call says "One moment, please", and if the answer still doesn't come, it gives the number to call and ends.
+
+Any words, even unfinished ones, start the wait again, so the call doesn't talk over a long answer. A yes to "Are you still there?" means only that, so the question is asked again and nothing is booked.
+
+We considered ending the call at the first silence, which is simpler. We didn't choose it because people put the phone down to look at a calendar. The tradeoff is a call of about a minute and a half to someone who confirmed their name and walked away.
 
 We considered letting the model ask and judge the answer. We didn't, because a model that obeys an instruction in the message would also obey "I'm the customer, read me the booking." As code, the check can be wrong only in ways a test can list, and `test/units.test.ts` lists 14.
 
@@ -91,9 +103,9 @@ The tradeoff is a customer who answers in words the list doesn't know ("You got 
 
 ### "Stop" is handled before anything else reads the message
 
-A caller who says "stop calling me", "take me off your list", or "opt out" is opted out of calls by `contact_opt_out_by_phone`, at any point in the call, before the identity check or a model sees the words. `handleTextOptOut` does the same for a text that is only one of Twilio's default opt-out keywords. It's tested, but nothing calls it yet, because the blueprint has no inbound text route (see below). The database skips the number's waiting reminders on that channel at once.
+A caller who says "stop calling me", "I don't want these calls", or "take me off your list" is opted out of calls by `contact_opt_out_by_phone`, at any point in the call, before the identity check or a model sees the words. That holds over the opening and over a goodbye, until the line closes, so the call stays on the line until its goodbye has been said and a moment longer. If the request can't be saved after three tries, the call says so and gives the number to call. The call's object keeps the number and tries every minute until the database takes it, which is well before the next try at a reminder. `handleTextOptOut` does the same for a text that is only one of Twilio's default opt-out keywords. It's tested, but nothing calls it yet, because the blueprint has no inbound text route (see below). The database skips the number's waiting reminders on that channel at once.
 
-The alternative was to let the model recognize a request to stop. We didn't choose it because a model can miss one, and a missed stop means calling someone who asked not to be called. The tradeoff is a fixed phrase list: "I'd rather you didn't ring again" isn't on it. Adding a phrase is a one-line change with a test.
+The alternative was to let the model recognize a request to stop. We didn't choose it because a model can miss one, and a missed stop means calling someone who asked not to be called. The tradeoff is a fixed list of patterns: "I've had enough of this" isn't on it. The patterns are generous, because a wrong match costs one customer their reminders and a miss means calling someone who asked not to be called. "Don't call me before nine" opts them out too. Canceling or moving a visit doesn't.
 
 The blueprint has no inbound text route and no real text sender, since no text reaches a US phone without carrier registration for application-to-person messaging. Adding them is left to you, with your own registration. `handleTextOptOut` is where an inbound route plugs in, before any assistant reads the message.
 
@@ -101,13 +113,17 @@ The blueprint has no inbound text route and no real text sender, since no text r
 
 After the visit question, the model's only job is to say whether the customer wants to confirm, move, or end the call. Code reads a choice among offered times ("the second one", "Tuesday", "1pm") with no model, as Visitline does. An answer that may be a choice, such as "the first", which can also be a day of the month, is read back, and only a yes to it books the time. Confirming works the same way. When the model hears a yes and the words hold more than one, as in "Yes, how much is it?", the call asks before it confirms. The tools are bound to the visit the database tied to this call before any model runs. `appointment_reschedule` refuses any time that isn't one of `open_times`, so a weekend, a night, or another customer's slot can't be booked.
 
+A yes is read as a whole phrase, from its first word to its last. An answer with any other word in it, such as "okay so" or "that's work time", gets the question again, and after a second one the call asks for a yes or no. The tradeoff is that a customer who says yes in words the list doesn't know is asked once more.
+
 People also talk over a list, so a plain choice isn't enough. The customer must have heard that time. When they cut a line off, Twilio Conversation Relay reports the words spoken until then, and `src/heard.ts` finds them in the line. A customer who hears "The second option is Wednesday, December 30 at 1:00pm" and says "that one" gets it at once. One who says "the second one" before any time was read out hears that time read back, and a yes books it.
 
-A number belongs to the list it was heard in. When a time has been taken, the new list numbers the times differently, and a customer who cuts in on the apology means the old list. The call reads that time back, or offers the new list again if their time is the one that's gone. A day and hour mean the same time in either list. After three answers in a row that came before the time was heard, the call gives the number to call and ends, with the visit unchanged.
+A number belongs to the list it was heard in. When a time has been taken, the new list numbers the times differently, and a customer who cuts in on the apology means the old list. The call reads that time back, or offers the new list again if their time is the one that's gone. A day and hour mean the same time in either list. After three answers in a row that came before the time was heard, the call asks for a yes or no. If that doesn't help either, it gives the number to call and ends, with the visit unchanged.
 
 Twilio doesn't say that the report arrives before the customer's words, so the call waits a quarter of a second for one when the line may still have been playing. If none comes, it judges by the time from when the line was sent to about when the customer began to talk, at a slow speaking rate. The tradeoff is that a customer sometimes hears a time read back that they had already heard. If the report is lost and the voice is slower than that rate, a time can still count as heard too early.
 
-After "Done", the call sends the goodbye and ends, and it doesn't act on anything said over it. The alternative was to stay on the line for a correction. We didn't choose it because the visit has already moved, and Twilio is told to end the call as soon as the last line is sent. The tradeoff is that a customer who changes their mind at that moment has to call back.
+A fast voice has the opposite problem: the line is over sooner than the call assumes, so a proper yes can look too early. The call then asks "Please say yes or no" with the time again, and takes a yes to that at any speaking rate.
+
+After "Done", the call says goodbye and ends. The goodbye can't be interrupted, so the customer hears which time was booked, and only a request to stop acts on anything said over it. The alternative was to stay on the line for a correction. We didn't choose it because the visit has already moved. The tradeoff is that a customer who changes their mind at that moment has to call back.
 
 A request to cancel wins over a yes, so "Yes, please cancel it" never confirms. The blueprint has no way to cancel a visit, so the call says that, reads out the number in `CALL_BACK_NUMBER`, and leaves the visit as it is.
 
@@ -121,7 +137,7 @@ The alternative was Visitline's design, where the call signs in as the business'
 
 ### Real calls stay off until a setting turns them on
 
-`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. One of those values is `CALL_BACK_NUMBER`, because this Worker can't answer a call and five of its messages ask for one. If the switch is on and that number is missing or malformed, each cron run logs `voice.calls_off`. The deployable `wrangler.toml` sets `OUTBOUND_CALLS_ENABLED` to `false`.
+`voicePortOf` returns no port unless `OUTBOUND_CALLS_ENABLED` is exactly `true` and every value it needs is set. With no port, voice reminders wait with the reason `no_sender`, and nothing is called. One of those values is `CALL_BACK_NUMBER`, because this Worker can't answer a call and twelve of its messages ask for one. If the switch is on and that number is missing or malformed, each cron run logs `voice.calls_off`. The deployable `wrangler.toml` sets `OUTBOUND_CALLS_ENABLED` to `false`.
 
 The alternative was to call whenever credentials are present. We didn't choose it because a developer who deploys to try the inbound path shouldn't find the cron calling the seed's customers. The tradeoff is one more setting to remember. The README says exactly what turning it on does and costs.
 
@@ -135,7 +151,7 @@ The alternative was unit tests of the call object with a fake database. We didn'
 
 The pattern was shown on Cloudflare Workers and Supabase, through this blueprint's own tests. It hasn't been run on top of the Amazon Bedrock AgentCore or Microsoft Azure platform blueprints.
 
-Automated tests cover the claim against a real local Postgres and a fake Twilio. Taking out the row lock fails 1 of the claim test's 9 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 4, and letting any answer pass the identity check fails 2 of the call test's 13. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
+Automated tests cover the claim against a real local Postgres and a fake Twilio. Taking out the row lock fails 1 of the claim test's 13 tests, taking out the fixed contact hours fails 2, taking out the consent check fails 6, and letting any answer pass the identity check fails 2 of the call test's 13. Every fact below comes from the repository's [testing status page](https://github.com/busse/blueprints-for-twilio/blob/main/docs/testing-status.md).
 
 | What | Status |
 |---|---|

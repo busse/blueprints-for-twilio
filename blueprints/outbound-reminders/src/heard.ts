@@ -16,7 +16,25 @@ export type SaidLine = { text: string; saidAtMilliseconds: number; reported: str
 export type HeardLine = { line: string; letters: number; isReported: boolean };
 
 /** The slowest rate a line is likely to be spoken. A line that may have been slower isn't taken as heard. */
-const SLOWEST_MS_PER_CHARACTER = 90;
+export const SLOWEST_MS_PER_CHARACTER = 90;
+
+/** No voice says a line faster than this. After "Please say yes or no", a yes later than this counts. */
+export const ANY_SPEED_MS_PER_CHARACTER = 35;
+
+/** How much longer than its length a phone number takes, since each digit is a word of its own. */
+const EXTRA_MS_PER_SPOKEN_DIGIT = 350;
+
+/** An ordinary rate, for how long to wait before the call speaks again. */
+const USUAL_MS_PER_CHARACTER = 75;
+
+const timeAt = (line: string, millisecondsPerCharacter: number): number => [...line].length * millisecondsPerCharacter + (line.match(/(?<![\w:])\d(?![\w:])/g) ?? []).length * EXTRA_MS_PER_SPOKEN_DIGIT;
+
+/** The longest a line is likely to take to say. */
+export const timeToSay = (line: string): number => timeAt(line, SLOWEST_MS_PER_CHARACTER);
+export const usualTimeToSay = (line: string): number => timeAt(line, USUAL_MS_PER_CHARACTER);
+
+/** Starts a short question that a plain yes or no answers, once an ordinary yes came too early. */
+export const YES_OR_NO = "Please say yes or no.";
 
 /** Letters and digits only, since a report can space or punctuate a line in its own way. */
 export const lettersOf = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -32,19 +50,19 @@ const ANSWER_MS_PER_CHARACTER = 90;
 const RECOGNITION_MILLISECONDS = 700;
 
 /** About when the customer began an answer that has just arrived. What was heard counts up to then, not to when their words arrived. */
-const startedAnswering = (message: string, nowMilliseconds: number): number => nowMilliseconds - [...message].length * ANSWER_MS_PER_CHARACTER - RECOGNITION_MILLISECONDS;
+export const startedAnswering = (message: string, nowMilliseconds: number): number => nowMilliseconds - [...message].length * ANSWER_MS_PER_CHARACTER - RECOGNITION_MILLISECONDS;
 
 /** Whether an answer may have cut the line off, so that a report about it may still come. */
 export const mayHaveCutOff = (said: SaidLine, message: string, nowMilliseconds: number): boolean =>
   said.reported === null && startedAnswering(message, nowMilliseconds) - said.saidAtMilliseconds < [...said.text].length * SLOWEST_MS_PER_CHARACTER;
 
-/** What was heard of a line when an answer to it arrived. */
-export const whatWasHeard = (said: SaidLine, message: string, nowMilliseconds: number): HeardLine => {
+/** What was heard of a line when an answer to it arrived. A faster rate counts more of an unreported line as heard. */
+export const whatWasHeard = (said: SaidLine, message: string, nowMilliseconds: number, millisecondsPerCharacter = said.text.includes("say yes or no") ? ANY_SPEED_MS_PER_CHARACTER : SLOWEST_MS_PER_CHARACTER): HeardLine => {
   if (said.reported !== null) {
     const reported = lettersOf(said.reported);
     return { line: said.text, letters: Math.max(0, lettersOf(said.text).indexOf(reported)) + reported.length, isReported: true };
   }
-  const characters = Math.max(0, Math.floor((startedAnswering(message, nowMilliseconds) - said.saidAtMilliseconds) / SLOWEST_MS_PER_CHARACTER));
+  const characters = Math.max(0, Math.floor((startedAnswering(message, nowMilliseconds) - said.saidAtMilliseconds) / millisecondsPerCharacter));
   return { line: said.text, letters: lettersOf([...said.text].slice(0, characters).join("")).length, isReported: false };
 };
 
