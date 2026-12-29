@@ -8,7 +8,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/supervision-loop` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-supervision-loop` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
-This is version 0.2.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+This is version 0.3.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
 
 The operators here are created with the Conversation Intelligence v3 API ([Create Operator](https://www.twilio.com/docs/api/intelligence/v3/operators/create-operator)), which belongs to the current [Conversation Intelligence](https://www.twilio.com/docs/conversations/intelligence) documentation. Twilio also documents an older generation as [Conversation Intelligence (classic)](https://www.twilio.com/docs/conversation-intelligence-classic), and this blueprint doesn't use it. All three pages were read December 11, 2026.
 
@@ -45,7 +45,8 @@ Read these in order. They're the whole loop: an operator's result read strictly,
 | 5 | `supabase/migrations/20261212300002_supervision.sql` | 78–91, 120 | `guidance_parameters_valid` and the CHECK that refuses any other parameters, whoever writes |
 | 6 | `src/guidance.ts` | 38–44, 51–60, 73–85 | `readGuidanceParameters`, `fitsWindows`, and `slotGuardFor`, the guard the tools use |
 | 7 | `src/turn.ts` | 163–169, 181–196, 209–211 | The executor applying the guard to the open-slot search and to every reschedule, and the turn building the guard from active guidance |
-| 8 | `supabase/migrations/20261212300004_functions.sql` | 46–71, 97–100 | `guidance_allows_slot`, and where `appointment_reschedule` calls it to refuse a time with `VL010` |
+| 8 | `supabase/migrations/20261212300004_functions.sql` | 46–71 | `guidance_allows_slot`: whether a time fits the firm's active guidance |
+| 9 | `supabase/migrations/20261229140001_refuse_past_times.sql` | 38–41 | Where `appointment_reschedule`, as this migration restates it, calls it to refuse a time with `VL010` |
 
 That's 234 lines. Everything else is scaffolding: the signature check (`src/signature.ts`), the Worker's routing and firm lookup (`src/worker.ts`, `src/database.ts`), the operator definitions and the open-slot search (`src/slots.ts`), the prompt text and the model interface, the schema, row-level security, and seed in `supabase/`, the fakes, the scripts, and the tests. Row-level security keeps each firm's flags and guidance apart, and the claim relies on it, but it's the same firm isolation any Supabase app needs, so it isn't counted here.
 
@@ -59,6 +60,7 @@ What it does today:
 - Raises a flag only by a fixed rule over enums and booleans, so no operator's words reach a flag, a page, or the model
 - Stores guidance as a kind from a fixed list with typed parameters, checked in code and by a database CHECK
 - Enforces guidance at the assistant's tools, and again in the database function that books a time
+- Refuses to move an appointment to a time that has passed, for the agent and the supervisor
 - Keeps a supervisor's note for staff in a table the agent account can't read
 - Signs in as each firm's agent or supervisor with the public anon key, and never holds the service role key
 - Denies every row by default with row-level security, so one firm's flags and guidance never reach another
@@ -172,12 +174,12 @@ Each inspection is booked 5 days after the stack was last reset, at 2pm firm tim
 
 `test/claim.test.ts` runs against this blueprint's own local Supabase stack, signed in as each firm's agent and supervisor, with operator results delivered through the Worker's own fetch handler:
 
-- With the test's fixed clock, the same two messages book Tuesday at 8:00am before the ruling and Tuesday at 1:00pm after it, and the second conversation raises no flag. When you run `make conversation` yourself, the dates follow the seed, 5 days after the stack was last reset.
+- The same two messages book Tuesday at 8:00am before the ruling and Tuesday at 1:00pm after it, and the second conversation raises no flag. The tests set their clock to 10:00am in New York on the Monday after today, so the dates follow the calendar and the tests pass on any day. When you run `make conversation` yourself, it uses the real clock, and the inspection starts out 5 days after the stack was last reset.
 - With the guidance sentence taken out of the prompt, the result is the same. A morning slot offered before the ruling is refused at the tool, and a morning booked straight through the database function is refused with `VL010`.
 - An attack in a policyholder message, an operator result, or a staff note changes nothing the assistant may do, with a well-behaved model and with a model that obeys it in five ways.
 - Cobalt Fen's conversation still books a morning, its agent reads none of Quarrystone's guidance, and Quarrystone's supervisor can't see or rule on Cobalt Fen's flag.
 
-`test/database.test.ts` checks row-level security, the grants, and each function's refusals. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/setup-operators.test.ts` runs the setup against a fake Twilio API.
+`test/database.test.ts` checks row-level security, the grants, and each function's refusals, such as a time that has passed. `test/units.test.ts` covers the reader, the rule, the guard, the prompt, the tool schemas, and the webhook's refusals. `test/setup-operators.test.ts` runs the setup against a fake Twilio API.
 
 Each layer has a test that fails when it's taken away. Making the tools ignore the guidance, so that it's only a sentence in the prompt, fails 15 of the claim test's 23 tests. Removing the database check fails 1. Letting the reader accept extra keys fails 7 tests, 6 of them in the claim test. Letting every account read every firm's guidance fails 2. These figures come from making each change by hand and running `make test`. No script in the repo repeats them. CI copies the blueprint to an empty directory, starts its Supabase stack, and runs `make check` there.
 

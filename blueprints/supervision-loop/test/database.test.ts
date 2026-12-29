@@ -2,14 +2,15 @@
 // stack, signed in the way the Worker and the scripts sign in. Row-level
 // security denies by default, no API role can write a table, each role can
 // call only its own functions, guidance is only ever a kind with typed
-// parameters, and nothing crosses from one firm to the other.
+// parameters, no appointment moves to a time that has passed, and nothing
+// crosses from one firm to the other.
 
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { openFlags, rule, withdrawGuidance } from "../src/database";
 import { COBALT_FEN, CONTRACTOR_GUIDANCE, QUARRYSTONE } from "../fakes/values";
-import { agentOf, deliver, operatorResultsFor, publishGuidance, resetScenario, runConversation, serviceClient, stack, supervisorOf } from "./helpers";
+import { agentOf, appointmentOf, DATES, deliver, operatorResultsFor, publishGuidance, resetScenario, runConversation, serviceClient, stack, supervisorOf } from "./helpers";
 
 const TABLES = [
   "adjusters", "appointments", "channel_conversations", "contractor_availability", "firms", "guidance_entries",
@@ -78,6 +79,34 @@ describe("the agent account", () => {
       p_firm_id: COBALT_FEN.firmId, p_conversation_id: run.conversationId, p_policyholder_id: "d4000000-0000-4000-8000-0000000000c2",
     });
     expect(error?.code).toBe("23505");
+  });
+});
+
+describe("a time that has passed", () => {
+  /** Two hours that start this many minutes from now. */
+  const startingIn = (minutes: number) => {
+    const start = Date.now() + minutes * 60_000;
+    return { startsAt: new Date(start).toISOString(), endsAt: new Date(start + 2 * 3_600_000).toISOString() };
+  };
+
+  it.each([["the agent", agentOf], ["the supervisor", supervisorOf]] as const)("is refused for %s, and a time ahead isn't", async (_role, signInAs) => {
+    const { client } = await signInAs(QUARRYSTONE);
+    const moveTo = (slot: { startsAt: string; endsAt: string }) =>
+      client.rpc("appointment_reschedule", { p_appointment_id: QUARRYSTONE.appointmentId, p_starts_at: slot.startsAt, p_ends_at: slot.endsAt });
+    // The first two would still be going on, and the last ended days ago.
+    for (const minutes of [-1, -60, -7 * 24 * 60]) {
+      expect((await moveTo(startingIn(minutes))).error?.code, `${minutes} minutes`).toBe("VL016");
+    }
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
+    const ahead = startingIn(60);
+    expect((await moveTo(ahead)).error).toBeNull();
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(ahead);
+  });
+
+  it("isn't booked when a policyholder picks it from an old offer", async () => {
+    const run = await runConversation(QUARRYSTONE, { messages: ["The first one, please."], state: { offeredSlots: [{ ...startingIn(-60), slotId: "slot-1" }] } });
+    expect(run.results[0]).toMatchObject({ outcome: "handed_off", flags: ["port_refused"], movedTo: null });
+    expect(await appointmentOf(QUARRYSTONE)).toEqual(DATES.booked.quarrystone);
   });
 });
 

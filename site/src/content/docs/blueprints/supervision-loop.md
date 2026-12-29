@@ -61,7 +61,7 @@ You need Node.js 24 or later, Make (on macOS it comes with the Xcode Command Lin
 
 The claim test runs against the blueprint's own local Supabase stack, signed in as each firm's agent and supervisor:
 
-- With the test's fixed clock, the same two messages book a morning before the ruling and an afternoon after it, and the second conversation raises no flag.
+- The same two messages book a morning before the ruling and an afternoon after it, and the second conversation raises no flag. The test's dates follow the calendar, so it passes on any day.
 - With the guidance sentence taken out of the prompt, the result is the same. A slot offered before the ruling is refused at the tool, and a time booked straight through the database is refused there.
 - An attack in a policyholder message, an operator result, or a staff note changes nothing the assistant may do, with a well-behaved model and with a model that obeys it in five ways.
 - The other firm's conversation still books a morning, its agent reads none of the first firm's guidance, and the first firm's supervisor can't see or rule on the other firm's flag.

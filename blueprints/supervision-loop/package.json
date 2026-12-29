@@ -1,7 +1,7 @@
 {
   "name": "supervision-loop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "Twilio Conversation Intelligence results become flags, a supervisor's ruling becomes typed guidance, and the assistant's tools and database enforce it in later conversations",
   "type": "module",
