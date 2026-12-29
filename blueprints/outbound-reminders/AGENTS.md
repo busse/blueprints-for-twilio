@@ -12,7 +12,7 @@ This repo calls the customers of a fictional business, Ottersby Boiler Service, 
 
 Tell the developer these before you plan to use the blueprint in their project.
 
-- It only places calls and can't answer one. Three of its messages still ask for a call back at the same number: to a customer who wants to cancel, to someone else who picks up, and to voicemail. Point the number at a line that answers before you turn calls on.
+- It only places calls and can't answer one. Three of its messages ask for a call back: to a customer who wants to cancel, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Project structure
@@ -23,7 +23,7 @@ Tell the developer these before you plan to use the blueprint in their project.
 | `src/reminder-job.ts`, `src/ports.ts` | The reminders job, the Twilio Calls adapter, and its off switch | Yes |
 | `src/call-session.ts` | The call's Durable Object | Yes |
 | `src/identity-check.ts`, `src/opt-out.ts`, `src/rescheduling.ts` | The conversation's rules | Yes |
-| `src/database.ts`, `src/local-time.ts` | Calls to Postgres functions, and dates as the customer hears them | Yes |
+| `src/database.ts`, `src/local-time.ts`, `src/call-back.ts` | Calls to Postgres functions, and dates and phone numbers as the customer hears them | Yes |
 | `src/agent-connect.ts`, `src/signature.ts`, `src/call-token.ts`, `src/node-style-socket.ts`, `src/ws-module-replacement.ts` | Carried from the platform blueprint | Yes |
 | `fakes/` | The fake-backed Worker, the fake Twilio, and the fictional values | Yes |
 | `supabase/` | Stack config, the migration, and the local seed | Yes |

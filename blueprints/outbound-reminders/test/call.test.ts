@@ -213,7 +213,7 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     const relay = await openRelay(call, (await answer(call)).twiml);
     const result = await relay.say("This is her husband, she's out. When is the visit?");
     expect(result.ended, result.reply).toBe(true);
-    expect(result.reply).toBe("Thank you, and sorry to bother you. Please ask Tara Bennett to call Ottersby Boiler Service back at this number. Goodbye.");
+    expect(result.reply).toBe("Thank you, and sorry to bother you. Please ask Tara Bennett to call Ottersby Boiler Service at 5 5 5, 5 5 5, 0 1 0 8. Goodbye.");
     expect((await records()).modelCalls).toBe(before);
     expect(await attemptOf(call.reminderId)).toEqual({ outcome: "wrong_person", call_sid: call.callSid });
     expect(await reminderOf(call.reminderId)).toEqual({ status: "pending", reason: "wrong_person" });
@@ -241,7 +241,7 @@ describe("a reminder call: the identity check comes first, stop is honored in co
     const call = placed.get(CUSTOMERS.tara.phone)!;
     const answered = await answer(call, "machine_end_beep");
     expect(answered.twiml).toBe(
-      '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Hello, this is the automated scheduling assistant for Ottersby Boiler Service, with a message for the person we were trying to reach. Please call Ottersby Boiler Service back at this number. Goodbye.</Say><Hangup/></Response>',
+      '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Hello, this is the automated scheduling assistant for Ottersby Boiler Service, with a message for the person we were trying to reach. Please call Ottersby Boiler Service at 5 5 5, 5 5 5, 0 1 0 8. Again, that\'s 5 5 5, 5 5 5, 0 1 0 8. Goodbye.</Say><Hangup/></Response>',
     );
     expect(await attemptOf(call.reminderId)).toEqual({ outcome: "voicemail", call_sid: call.callSid });
     expect(await reminderOf(call.reminderId)).toEqual({ status: "pending", reason: "voicemail" });

@@ -32,6 +32,7 @@ import { isRefusal, type Database } from "./database";
 import { FASTEST_MS_PER_CHARACTER, identityStep, initialIdentityGate, openingMoment, outboundOpening, type GateOutcome, type IdentityGate } from "./identity-check";
 import { createNodeStyleSocket } from "./node-style-socket";
 import { isSpokenOptOut, spokenOptOutReply } from "./opt-out";
+import { callBackNumberOf } from "./ports";
 import { NO_VISIT, rescheduleTurn, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
 
 /** The longest a call may run. The object is billed while it's awake, so a forgotten call ends. */
@@ -54,6 +55,7 @@ type LiveCall = {
   customerPhone: string;
   customerName: string;
   businessName: string;
+  callBackNumber: string;
   runtime: VoiceRuntime;
   token: IssuedToken | null;
   socket: WebSocket | null;
@@ -162,7 +164,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       const questionCut =
         asked !== null &&
         (asked.heard !== null ? !heardInFull(asked.text, asked.heard) : Date.now() - asked.saidAtMilliseconds < [...asked.text].length * FASTEST_MS_PER_CHARACTER);
-      const step = identityStep(live.gate, message, { businessName: live.businessName, customerName: live.customerName }, opening, questionCut);
+      const step = identityStep(live.gate, message, live, opening, questionCut);
       if (step.kind === "wait") {
         log({ event: "voice.prompt_dropped", call_sid: live.callSid, reason: "pickup_greeting" });
         return { line: "", ends: null };
@@ -180,7 +182,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       );
       if (!row) return { line: NO_VISIT, ends: "no_visit" };
       const visit: Visit = { appointmentId: row.appointment_id, service: row.service, engineerName: row.engineer_name, startsAt: row.starts_at, timeZone: row.time_zone };
-      live.conversation = { visit, offered: [] };
+      live.conversation = { visit, offered: [], callBackNumber: live.callBackNumber };
       live.visitQuestion = { text: visitQuestion(visit), heard: null, repeats: 0 };
       return { line: live.visitQuestion.text, ends: null };
     }
@@ -235,6 +237,8 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     const callSid = fields["CallSid"] ?? "";
     const customerPhone = fields["To"] ?? "";
     if (!database) return "no_database";
+    const callBackNumber = callBackNumberOf(bindings);
+    if (!callBackNumber) return "no_call_back_number";
     let target: { phone: string; full_name: string; business_name: string };
     try {
       target = await database.call("reminder_call_answered", { p_reminder_id: reminderId, p_call_sid: callSid });
@@ -244,7 +248,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     if (target.phone !== customerPhone) return "reminder_number_mismatch";
     const runtime = await createVoiceRuntime(bindings, publicHost);
     const live: LiveCall = {
-      callSid, reminderId, customerPhone, customerName: target.full_name, businessName: target.business_name, runtime,
+      callSid, reminderId, customerPhone, customerName: target.full_name, businessName: target.business_name, callBackNumber, runtime,
       token: null, socket: null, conversationId: null, gate: initialIdentityGate, conversation: null, openingAtMilliseconds: null, identityQuestion: null,
       visitQuestion: null, ending: false, timers: [],
     };

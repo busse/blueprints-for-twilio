@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 
 import { BUSINESS_NUMBER, localBindings } from "../fakes/values";
+import { spokenNumber } from "../src/call-back";
+import { createCallSession, REFUSAL } from "../src/call-session";
 import {
   classifyIdentityAnswer,
   identityStep,
@@ -15,13 +17,14 @@ import {
   outboundVoicemail,
   type IdentityGate,
 } from "../src/identity-check";
+import type { Database } from "../src/database";
 import { isSpokenOptOut, isTextOptOut } from "../src/opt-out";
-import { createTwilioVoicePort, outboundCallForm, voicePortOf } from "../src/ports";
+import { callsWaitForCallBackNumber, createTwilioVoicePort, outboundCallForm, voicePortOf } from "../src/ports";
 import { runReminderJob, type ReleasedReminder } from "../src/reminder-job";
 import { rescheduleTurn, resolveChoice, ruleBasedIntentModel } from "../src/rescheduling";
 import { outboundCallProblem, statusOutcome } from "../src/worker";
 
-const CONTEXT = { businessName: "Ottersby Boiler Service", customerName: "Becky Turner" };
+const CONTEXT = { businessName: "Ottersby Boiler Service", customerName: "Becky Turner", callBackNumber: "+15555550108" };
 
 /** What a stranger might say when the assistant asks for the customer, cut from the working demo's 14 cases. */
 const WRONG_PERSON_CASES: readonly string[] = [
@@ -108,7 +111,7 @@ describe("the identity check", () => {
 
   it("opts out at the identity question, and leaves a voicemail with no name", () => {
     expect(identityStep(initialIdentityGate, "Take me off your list.", CONTEXT)).toMatchObject({ kind: "reply", outcome: "opted_out" });
-    expect(outboundVoicemail(CONTEXT.businessName)).not.toContain("Becky");
+    expect(outboundVoicemail(CONTEXT.businessName, CONTEXT.callBackNumber)).not.toContain("Becky");
   });
 });
 
@@ -136,6 +139,34 @@ describe("the Twilio Calls adapter", () => {
     expect(voicePortOf(localBindings())).not.toBeNull();
     expect(voicePortOf({ ...localBindings(), TWILIO_API_SECRET: "" })).toBeNull();
     expect(voicePortOf({ ...localBindings(), TWILIO_PHONE_NUMBER: "5550107" })).toBeNull();
+  });
+
+  it("stays off until the number to call back is set", () => {
+    const { CALL_BACK_NUMBER: _number, ...withoutNumber } = localBindings();
+    expect(voicePortOf(withoutNumber)).toBeNull();
+    for (const value of ["", " ", "5550108", "555-555-0108", "+1 555-555-0108", CONTEXT.callBackNumber.slice(0, -1), `${CONTEXT.callBackNumber}0`, "this number"]) {
+      const bindings = { ...localBindings(), CALL_BACK_NUMBER: value };
+      expect(voicePortOf(bindings), value).toBeNull();
+      expect(callsWaitForCallBackNumber(bindings), value).toBe(true);
+    }
+    expect(callsWaitForCallBackNumber(localBindings())).toBe(false);
+    expect(callsWaitForCallBackNumber({ ...withoutNumber, OUTBOUND_CALLS_ENABLED: "false" })).toBe(false);
+  });
+
+  it("refuses an answered call when the number to call back is gone, before it reads anything", async () => {
+    const { CALL_BACK_NUMBER: _number, ...withoutNumber } = localBindings();
+    const reads: string[] = [];
+    const database = { call: async (name: string) => { reads.push(name); throw new Error("not expected"); } } as unknown as Database;
+    const session = createCallSession(withoutNumber, { database, model: ruleBasedIntentModel });
+    const body = JSON.stringify({ fields: { CallSid: `CA${"a".repeat(32)}`, To: request.to }, publicHost: "example.com", reminderId: request.reminderId });
+    const answer = await session.fetch(new Request("https://call-session/answered", { method: "POST", body }));
+    expect(await answer.text()).toContain(REFUSAL);
+    expect(reads).toEqual([]);
+  });
+
+  it("reads the number to call back one digit at a time", () => {
+    expect(spokenNumber("+15555550108")).toBe("5 5 5, 5 5 5, 0 1 0 8");
+    expect(spokenNumber(CONTEXT.callBackNumber.replace("+1", "+99"))).toBe("plus 9 9 5, 5 5 5, 5 5 0, 1 0 8");
   });
 
   it("sends the documented form with the API key, and keeps only Twilio's numeric code on failure", async () => {
@@ -225,9 +256,9 @@ describe("the rescheduling turn's readers", () => {
     const calls: string[] = [];
     const tools = { confirm: async () => void calls.push("confirm"), openTimes: async () => [], rebook: async () => "rebooked" as const };
     for (const message of ["Yes, please cancel it", "I need to cancel", "No, cancel that"]) {
-      const result = await rescheduleTurn(message, { visit, offered: [] }, tools, ruleBasedIntentModel);
+      const result = await rescheduleTurn(message, { visit, offered: [], callBackNumber: CONTEXT.callBackNumber }, tools, ruleBasedIntentModel);
       expect(result.ends, message).toBe("cancel_requested");
-      expect(result.reply).toContain("I can't cancel a visit on this call.");
+      expect(result.reply).toContain("I can't cancel a visit on this call. To cancel it, please call us at 5 5 5, 5 5 5, 0 1 0 8.");
     }
     expect(calls).toEqual([]);
     expect(await ruleBasedIntentModel("Please don't cancel it")).toBe("unclear");

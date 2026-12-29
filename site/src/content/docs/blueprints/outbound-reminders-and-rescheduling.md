@@ -13,7 +13,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## Know before you use it
 
-- It only places calls and can't answer one. Three of its messages still ask for a call back at the same number: to a customer who wants to cancel, to someone else who picks up, and to voicemail. Point the number at a line that answers before you turn calls on.
+- It only places calls and can't answer one. Three of its messages ask for a call back: to a customer who wants to cancel, to someone else who picks up, and to voicemail. They read out the number in `CALL_BACK_NUMBER`, and calls stay off until you set it. The blueprint can't check that the number answers, so call it yourself before you turn calls on.
 - If the Worker stops after a reminder is released and before the call is placed, that reminder stays in `sending` and isn't tried again. Add a job that finds these before you use it in production.
 
 ## Scenario
@@ -57,7 +57,7 @@ You need Node.js 24 or later, Make (on macOS, it comes with the Xcode Command Li
 
 ## Turning on real calls
 
-Real calls stay off until `OUTBOUND_CALLS_ENABLED` is exactly `true` in the Worker's `wrangler.toml`. The blueprint's write-up lists the deploy steps. With it on, the cron places one real call per released reminder. At the list prices on Twilio's US voice pricing page, read December 11, 2026, an outbound call costs $0.0140 a minute, Answering Machine Detection $0.0075 a call, and Twilio Conversation Relay $0.07 a minute, so a two minute answered call comes to about $0.18 before Twilio Conversation Orchestrator and any model provider. Text reminders are built and tested against a fake sender, and have no real sender wired, so turning on calls sends no text.
+Real calls stay off until `OUTBOUND_CALLS_ENABLED` is exactly `true` in the Worker's `wrangler.toml` and `CALL_BACK_NUMBER` holds a number in E.164 form, such as `+15555550108`. The blueprint's write-up lists the deploy steps. With it on, the cron places one real call per released reminder. At the list prices on Twilio's US voice pricing page, read December 11, 2026, an outbound call costs $0.0140 a minute, Answering Machine Detection $0.0075 a call, and Twilio Conversation Relay $0.07 a minute, so a two minute answered call comes to about $0.18 before Twilio Conversation Orchestrator and any model provider. Text reminders are built and tested against a fake sender, and have no real sender wired, so turning on calls sends no text.
 
 ## What its test proves
 

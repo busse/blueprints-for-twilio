@@ -12,6 +12,7 @@
 // The blueprint ships a rule-based model and no model key. A real model
 // goes behind the same IntentModel type.
 
+import { spokenNumber } from "./call-back";
 import { formatWhen, localDateTime, WEEKDAY_NAMES } from "./local-time";
 
 export type Intent = "confirm" | "move" | "cancel" | "done" | "unclear";
@@ -30,7 +31,8 @@ export type VisitTools = {
   rebook: (startsAt: string) => Promise<"rebooked" | "taken">;
 };
 
-export type ConversationState = { visit: Visit; offered: readonly string[] };
+/** The call's visit, the times on offer, and the number the call may ask the customer to call. */
+export type ConversationState = { visit: Visit; offered: readonly string[]; callBackNumber: string };
 
 /** How the call ends after this reply, or null when it goes on. */
 export type Ending = "confirmed" | "rebooked" | "no_open_times" | "cancel_requested" | "caller_done";
@@ -148,14 +150,14 @@ export const rescheduleTurn = async (message: string, state: ConversationState, 
     if ((await tools.rebook(choice)) === "taken") return offerOpenTimes(state, tools, "Sorry, that time was just taken. I can offer");
     return {
       reply: `Done. Your ${visit.service} is now on ${formatWhen(choice, visit.timeZone)} with ${visit.engineerName}. Thank you, goodbye.`,
-      state: { visit: { ...visit, startsAt: choice }, offered: [] },
+      state: { ...state, visit: { ...visit, startsAt: choice }, offered: [] },
       ends: "rebooked",
     };
   }
   const intent = await model(message);
   if (intent === "cancel") {
     return {
-      reply: `I can't cancel a visit on this call. Please call us back at this number to cancel it. Until then, your ${visit.service} stays on ${formatWhen(visit.startsAt, visit.timeZone)}. Goodbye.`,
+      reply: `I can't cancel a visit on this call. To cancel it, please call us at ${spokenNumber(state.callBackNumber)}. Until then, your ${visit.service} stays on ${formatWhen(visit.startsAt, visit.timeZone)}. Goodbye.`,
       state,
       ends: "cancel_requested",
     };

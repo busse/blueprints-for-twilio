@@ -25,7 +25,7 @@ import { createCallSession, REFUSAL, type AnsweredEnvelope } from "./call-sessio
 import { databaseFrom, type Database } from "./database";
 import { outboundVoicemail } from "./identity-check";
 import { VOICE_ACTION_PATH, VOICE_SOCKET_PATH } from "./agent-connect";
-import { E164, REMINDER_PARAMETER, textPortOf, voicePortOf, VOICE_OUTBOUND_ANSWER_PATH, VOICE_OUTBOUND_STATUS_PATH } from "./ports";
+import { callBackNumberOf, callsWaitForCallBackNumber, E164, REMINDER_PARAMETER, textPortOf, voicePortOf, VOICE_OUTBOUND_ANSWER_PATH, VOICE_OUTBOUND_STATUS_PATH } from "./ports";
 import { runReminderJob } from "./reminder-job";
 import { ruleBasedIntentModel, type IntentModel } from "./rescheduling";
 import { logSignature, signatureHeadersOf, signingConfigurationFrom, verifyTwilioSignature, type SignatureCandidate } from "./signature";
@@ -104,7 +104,8 @@ const handleOutbound = async (request: Request, path: string, bindings: WorkerBi
   if (answeredBy.startsWith("machine_") || answeredBy === "fax") {
     await record("voicemail");
     const businessName = await database!.call<string>("business_name").catch(() => null);
-    return twiml(businessName ? `<Say>${outboundVoicemail(businessName)}</Say><Hangup/>` : "<Hangup/>");
+    const callBackNumber = callBackNumberOf(bindings);
+    return twiml(businessName && callBackNumber ? `<Say>${outboundVoicemail(businessName, callBackNumber)}</Say><Hangup/>` : "<Hangup/>");
   }
   return toObject(bindings.CALL_SESSIONS, callSid, "/answered", { fields: read.fields, publicHost: read.publicHost, reminderId } satisfies AnsweredEnvelope);
 };
@@ -170,6 +171,7 @@ export const createWorker = (options: { model?: IntentModel } = {}) => {
     scheduled: async (_controller: ScheduledController, bindings: WorkerBindings): Promise<void> => {
       const database = databaseFrom(bindings);
       if (!database) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for the reminders job");
+      if (callsWaitForCallBackNumber(bindings)) log({ event: "voice.calls_off", reason: "call_back_number_missing_or_malformed" });
       await runReminderJob({ database, voice: voicePortOf(bindings), text: textPortOf(bindings), log: console.log });
     },
   } satisfies ExportedHandler<WorkerBindings>;

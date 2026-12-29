@@ -21,7 +21,7 @@
 // were read on December 11, 2026.
 //
 // No real call has been placed with this adapter. Outbound calling is off
-// unless OUTBOUND_CALLS_ENABLED is exactly "true".
+// unless OUTBOUND_CALLS_ENABLED is exactly "true" and CALL_BACK_NUMBER is set.
 
 export const VOICE_OUTBOUND_ANSWER_PATH = "/twiml/outbound";
 export const VOICE_OUTBOUND_STATUS_PATH = "/twilio/call-events/outbound-status";
@@ -46,6 +46,7 @@ export const MACHINE_DETECTION_SECONDS = 30;
 
 const CALL_SID = /^CA[0-9a-f]{32}$/;
 export const E164 = /^\+[1-9][0-9]{7,14}$/;
+const NORTH_AMERICAN = /^\+1[2-9][0-9]{9}$/;
 const HOST = /^[a-z0-9.-]+(:[0-9]+)?$/i;
 
 /** The form body the adapter sends. Exported so the tests can check it. */
@@ -90,9 +91,25 @@ const text = (bindings: Readonly<Record<string, unknown>>, key: string): string 
 };
 
 /**
+ * The number the calls ask people to call back: CALL_BACK_NUMBER in E.164
+ * form, or null when it's missing or isn't a phone number. A +1 number needs
+ * its ten digits, so one with a digit or its country code missing is refused.
+ */
+export const callBackNumberOf = (bindings: Readonly<Record<string, unknown>>): string | null => {
+  const number = text(bindings, "CALL_BACK_NUMBER");
+  const wellFormed = number.startsWith("+1") ? NORTH_AMERICAN.test(number) : E164.test(number);
+  return wellFormed ? number : null;
+};
+
+/** Whether calls are switched on and still held back because there's no number to call back. */
+export const callsWaitForCallBackNumber = (bindings: Readonly<Record<string, unknown>>): boolean =>
+  text(bindings, "OUTBOUND_CALLS_ENABLED") === "true" && callBackNumberOf(bindings) === null;
+
+/**
  * The Worker's voice port, or null. Outbound calling is off unless
  * OUTBOUND_CALLS_ENABLED is exactly "true", and it also needs the account,
- * the API key, the business's number, and the public host.
+ * the API key, the business's number, the public host, and the number that
+ * the calls ask people to call back.
  */
 export const voicePortOf = (bindings: Readonly<Record<string, unknown>>, fetcher?: typeof fetch): VoicePort | null => {
   if (text(bindings, "OUTBOUND_CALLS_ENABLED") !== "true") return null;
@@ -104,6 +121,7 @@ export const voicePortOf = (bindings: Readonly<Record<string, unknown>>, fetcher
     publicHost: text(bindings, "TWILIO_VOICE_PUBLIC_DOMAIN"),
   };
   if (!options.accountSid || !options.apiKey || !options.apiSecret || !E164.test(options.from) || !HOST.test(options.publicHost)) return null;
+  if (callBackNumberOf(bindings) === null) return null;
   // The global fetch is read at call time, so a test's fake installed later still answers.
   return createTwilioVoicePort({ ...options, fetch: (input, init) => (fetcher ?? fetch)(input, init) });
 };
