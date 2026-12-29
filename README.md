@@ -314,6 +314,21 @@ A seventh, a bounded learning loop, is planned and has no directory yet. Its fir
 
 CI copies the template and each blueprint to an empty directory and runs its `make` targets there. The multi-tenant, outbound reminders, supervision loop, and human approval jobs each start that blueprint's own Supabase stack first, on its own ports. `test/blueprint-template.test.ts` checks that the template keeps its required files, sections, and notice.
 
+### Versions
+
+Each blueprint has its own version, in its `package.json`. Its `CHANGELOG.md` says what changed and what you need to do, and each version has a tag, such as `outbound-reminders-v0.2.0`.
+
+| Blueprint | Version |
+|---|---|
+| [outbound-reminders](blueprints/outbound-reminders/CHANGELOG.md) | 0.2.0 |
+| [per-conversation-receipts](blueprints/per-conversation-receipts/CHANGELOG.md) | 0.2.0 |
+| [human-approval-over-a2h](blueprints/human-approval-over-a2h/CHANGELOG.md) | 0.1.1 |
+| [multi-tenant-agent-connect](blueprints/multi-tenant-agent-connect/CHANGELOG.md) | 0.1.1 |
+| [supervision-loop](blueprints/supervision-loop/CHANGELOG.md) | 0.1.1 |
+| [agent-connect-on-workers](blueprints/agent-connect-on-workers/CHANGELOG.md) | 0.1.0 |
+
+[Versions and updates](https://blueprints.chrisbusse.com/versions/) says what the numbers mean and how to update a copy. [CONTRIBUTING.md](CONTRIBUTING.md) says how to release one.
+
 ## What isn't set up
 
 To try the assistant on a phone, follow the caller script in [docs/call-script.md](docs/call-script.md). The assistant is a demonstration that handles a set of scheduling requests, and callers should follow the script.
@@ -334,7 +349,7 @@ Cost estimates are at list prices and leave out what the channels can't measure 
 
 ## Contributing
 
-Report a problem or propose a change in the [issue tracker](https://github.com/busse/blueprints-for-twilio/issues). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), the Contributor Covenant 2.1, and conduct problems are reported in the issue tracker too. Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Each blueprint's `CONTRIBUTING.md` says how to propose a change to that blueprint, and `npm run check:prose` reports wording to look at again in any change that adds prose.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how a change is made, checked, and released. Report a problem or propose a change in the [issue tracker](https://github.com/busse/blueprints-for-twilio/issues). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), the Contributor Covenant 2.1, and conduct problems are reported in the issue tracker too. Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Each blueprint's `CONTRIBUTING.md` says how to propose a change to that blueprint, and `npm run check:prose` reports wording to look at again in any change that adds prose.
 
 ## License
 

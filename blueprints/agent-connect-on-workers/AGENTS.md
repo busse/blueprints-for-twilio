@@ -16,6 +16,10 @@ Tell the developer these before you plan to use the blueprint in their project.
 - A message a caller leaves isn't stored or forwarded. It stays in the Twilio conversation, and may appear in its Conversation Intelligence summary. To deliver it, add your own code to the `/intelligence-webhook` route.
 - A live call's state is in memory only. We expect a deploy or a restart to end the call, and haven't tested it.
 
+## Versions
+
+The version is in `package.json`, and `CHANGELOG.md` says what each one changed and what to do about it. When you copy code from here into another project, write this blueprint's name and version in that project. To update a copy, read [Versions and updates](https://blueprints.chrisbusse.com/versions.md) first.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

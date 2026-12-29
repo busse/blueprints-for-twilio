@@ -8,6 +8,8 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/supervision-loop` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-supervision-loop` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
+This is version 0.1.1. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+
 The operators here are created with the Conversation Intelligence v3 API ([Create Operator](https://www.twilio.com/docs/api/intelligence/v3/operators/create-operator)), which belongs to the current [Conversation Intelligence](https://www.twilio.com/docs/conversations/intelligence) documentation. Twilio also documents an older generation as [Conversation Intelligence (classic)](https://www.twilio.com/docs/conversation-intelligence-classic), and this blueprint doesn't use it. All three pages were read December 11, 2026.
 
 Quarrystone Adjusting and Cobalt Fen Claims are fictional insurance claims firms. Fernwhistle Roofing and Heronsgate Roofing are fictional contractors. All data in this repo is synthetic.

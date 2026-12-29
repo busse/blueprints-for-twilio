@@ -1,7 +1,7 @@
 {
   "name": "outbound-reminders",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "description": "Outbound reminder calls with Twilio Agent Connect that respect consent and quiet hours, check identity in code, and rebook to open times",
   "type": "module",

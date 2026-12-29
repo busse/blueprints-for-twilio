@@ -10,7 +10,7 @@ Changes to Blueprints for Twilio are welcome. The source is on GitHub at [busse/
 Open an issue in the repository's [issue tracker](https://github.com/busse/blueprints-for-twilio/issues) and include:
 
 - The steps that reproduce the problem
-- The commit you tested
+- The version of the blueprint, or the commit you tested
 - What you expected and what happened
 - Your operating system and Node.js version
 
@@ -25,6 +25,8 @@ Report security problems privately, and leave them out of public issues. Use the
 5. Open a pull request that says what changed and why.
 
 CI runs the type check, the unit tests, the stack suites, a Worker bundle check, the blueprint template's own targets, each blueprint's own targets, and this site's build. A pull request needs a green run before review.
+
+A change to a blueprint's code also gets a new version. [CONTRIBUTING.md](https://github.com/busse/blueprints-for-twilio/blob/main/CONTRIBUTING.md) says which number to raise and how a version is released.
 
 ## Rules every change follows
 

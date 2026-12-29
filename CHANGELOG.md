@@ -2,6 +2,10 @@
 
 This file lists what each change added to Blueprints for Twilio and Visitline, newest first. Dates are when each change merged, in Coordinated Universal Time.
 
+## December 29, 2026
+
+- Give each blueprint its own version number, changelog, and tag. Outbound reminders and per-conversation receipts are 0.2.0, because each needs something from you when you update.
+
 ## December 28, 2026
 
 - Stop a reminder call from acting on an answer the customer didn't mean as a choice. "One second, please" used to book the second open time, and "That's not a good time" confirmed the visit. The call now acts at once only on a plain answer. It reads any other choice back, and books or confirms only after a yes. It also understands more answers, such as "1:00 PM" and "number two", lets the customer keep the visit, and stops after three answers it can't read.

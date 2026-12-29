@@ -1,0 +1,19 @@
+# Changelog
+
+This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
+
+## 0.2.0, December 29, 2026
+
+**What to do:** set `CALL_BACK_NUMBER` as a Worker secret, in a form such as `+15555550108`. Calls stay off until you do. Pick a number that a person or an answering service picks up.
+
+- Messages that ask for a call read out `CALL_BACK_NUMBER`. They used to say "this number", which the blueprint can't answer.
+- The call books or confirms at once only on a plain answer. "One second, please" used to book the second open time, and "That's not a good time" confirmed the visit. The call now reads any other choice back, and asks before it confirms.
+- Open times are read as options, such as "The first option is Wednesday, December 30 at 9:00am".
+- The call understands more answers, such as "1:00 PM" and "number two". The customer can keep the visit or ask for a person, and the call stops after three answers in a row that it can't read.
+- No message promises that a person will call.
+- If your code uses `ConversationState`, it has four new optional fields: `asked`, `paused`, `isChecking`, and `misses`. `Ending` has two new values, `person_requested` and `not_understood`.
+- The sample people have names that are easier to say aloud. The local sign-in addresses and passwords that use a person's name changed with them.
+
+## 0.1.0, December 28, 2026
+
+The first public version.

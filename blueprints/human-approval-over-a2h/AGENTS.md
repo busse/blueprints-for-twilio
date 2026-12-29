@@ -15,6 +15,10 @@ Tell the developer these before you plan to use the blueprint in their project.
 - It doesn't include the Agent Connect SDK, and it calls no Twilio service. You call it from your own agent.
 - The database can't check a passkey's signature itself. The Worker checks it and vouches for it under a key the two share, so protect that key.
 
+## Versions
+
+The version is in `package.json`, and `CHANGELOG.md` says what each one changed and what to do about it. When you copy code from here into another project, write this blueprint's name and version in that project. To update a copy, read [Versions and updates](https://blueprints.chrisbusse.com/versions.md) first.
+
 ## Project structure
 
 | Path | Contents | Tracked in Git |

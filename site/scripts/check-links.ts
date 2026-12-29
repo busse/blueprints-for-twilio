@@ -29,7 +29,7 @@ import {
  * The project's public repository on GitHub. Until it's published, a request
  * to it would fail, and this check makes no network calls in any case. Its
  * main branch holds the same files as this working tree, so each link into
- * it is checked here: it must be the repository itself, its issues, or a
+ * it is checked here: it must be the repository itself, its issues, its releases, or a
  * /tree/main/ or /blob/main/ path that names a directory or a file in this
  * tree. Any other link into the repository is reported as broken.
  */
@@ -41,7 +41,7 @@ export const workingTreeDirectory = join(siteDirectory, "..");
 /** Why a link into the public repository is broken, or null when it isn't. */
 export const repositoryLinkProblem = (target: string, treeDirectory: string): string | null => {
   const rest = target.slice(publicRepositoryUrl.length).split("#", 1)[0] ?? "";
-  if (rest === "" || rest === "/" || rest === "/issues") return null;
+  if (rest === "" || rest === "/" || rest === "/issues" || rest === "/releases") return null;
   const match = /^\/(tree|blob)\/main\/(.+?)\/?$/.exec(rest);
   if (!match) return "not a /tree/main/ or /blob/main/ path in the public repository";
   const [, kind, path = ""] = match;

@@ -52,3 +52,5 @@ Read that directory's `AGENTS.md` next, and run its `make` commands from there. 
 - Write TypeScript in strict mode, with functions, named exports, and full words in names.
 - Write every document in short, plain sentences. `npm run check:prose` reports wording to look at again.
 - Use conventional commit messages in the imperative mood.
+- When you change a blueprint's code, raise its version in `package.json`, `package-lock.json`, `README.md`, and the table in the root `README.md`, and add the change to its `CHANGELOG.md`. `CONTRIBUTING.md` says which number to raise and how a version is released.
+- Ask a maintainer before you merge, push a tag, or publish a release.

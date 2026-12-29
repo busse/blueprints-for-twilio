@@ -30,6 +30,8 @@ After you've run a blueprint and read its write-up, open your own project in you
 I want people to approve some of my agent's requests before they take effect. Read https://blueprints.chrisbusse.com/blueprints/human-approval.md and the files its write-up names. Compare them with how my project works now, and show me a plan: what you'd copy, what you'd change, and which tests you'd bring along. Don't change any files until I agree to the plan.
 ```
 
+When a newer version comes out, [Versions and updates](/versions/) has a prompt for comparing it with your copy.
+
 ## What your tool can read
 
 | Address | What it holds |
