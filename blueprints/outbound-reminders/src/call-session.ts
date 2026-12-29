@@ -16,7 +16,8 @@
 //    that outcome is on record. The visit question is the first line that
 //    names it. It must be heard before anything else happens: an answer
 //    that cut it off (a second "yes", say) is dropped, and the question is
-//    asked again, at most twice.
+//    asked again, at most twice. After that, a yes still counts only when it
+//    came after the time it answers was read out.
 // 4. Conversation: each answer is a turn of rescheduling.ts, with its tools
 //    bound to that visit.
 //
@@ -27,23 +28,25 @@
 import { twiMLRequestFromForm, type ConversationId, type ConversationSession, type PendingHandoffData } from "twilio-agent-connect";
 
 import { createVoiceRuntime, VOICE_ACTION_PATH, VOICE_SOCKET_PATH, type VoiceRuntime } from "./agent-connect";
+import { spokenNumber } from "./call-back";
 import { checkCallToken, createCallToken, digestOf, TOKEN_LIFETIME_MILLISECONDS, type IssuedToken } from "./call-token";
 import { isRefusal, type Database } from "./database";
 import { FASTEST_MS_PER_CHARACTER, identityStep, initialIdentityGate, openingMoment, outboundOpening, type GateOutcome, type IdentityGate } from "./identity-check";
 import { createNodeStyleSocket } from "./node-style-socket";
 import { isSpokenOptOut, spokenOptOutReply } from "./opt-out";
 import { callBackNumberOf } from "./ports";
-import { NO_VISIT, rescheduleTurn, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
+import { giveUp, isPlainYes, NO_VISIT, plainlyConfirms, rescheduleTurn, visitQuestion, visitQuestionAgain, type ConversationState, type IntentModel, type Visit, type VisitTools } from "./rescheduling";
 
 /** The longest a call may run. The object is billed while it's awake, so a forgotten call ends. */
 export const MAX_CALL_MILLISECONDS = 10 * 60_000;
 const CLOSE_GRACE_MILLISECONDS = 10_000;
 const MAX_FAILED_TOKEN_CHECKS = 5;
-/** How many times the visit question is asked again when it's cut off. */
-const MAX_VISIT_QUESTION_REPEATS = 2;
+/** How many times a line that names a time is said again when it's cut off. */
+const MAX_QUESTION_REPEATS = 2;
 
 export const REFUSAL = "Sorry, this call cannot continue right now. Goodbye.";
-const FAILURE = "Sorry, I cannot finish that right now. A person will call you back. Goodbye.";
+/** Said when a turn fails. Nothing tells a person to call the customer, so it doesn't say that one will. The turn may have failed after a change was saved, so it doesn't say where the visit stands. */
+const failureLine = (callBackNumber: string): string => `Sorry, I cannot finish that right now. Please call us at ${spokenNumber(callBackNumber)} to check your visit. Goodbye.`;
 const TIME_LIMIT_LINE = "This call has reached its time limit. Goodbye.";
 
 /** What the Worker sends when Twilio asks for the answered call's TwiML. */
@@ -67,8 +70,8 @@ type LiveCall = {
   openingAtMilliseconds: number | null;
   /** The last line that asked who is speaking, when it was said, and the words heard of it when an interrupt cut it off. */
   identityQuestion: { text: string; heard: string | null; saidAtMilliseconds: number } | null;
-  /** The visit question until it's heard, with the words heard of it when an interrupt cut it off. */
-  visitQuestion: { text: string; heard: string | null; repeats: number } | null;
+  /** The last line that named a time and waits for an answer, with the words heard of it when an interrupt cut it off. */
+  timeQuestion: { text: string; heard: string | null; saidAtMilliseconds: number; repeats: number; isVisitQuestion: boolean } | null;
   ending: boolean;
   timers: ReturnType<typeof setTimeout>[];
 };
@@ -90,6 +93,24 @@ const heardInFull = (said: string, heard: string): boolean => {
   const saidWords = wordsOf(said);
   const heardWords = wordsOf(heard);
   return heardWords.length >= saidWords.length - 1 && heardWords.every((word, index) => (saidWords[index] ?? "").startsWith(word));
+};
+
+/** A line up to the end of the last time it names, or null when it names none. */
+const upToTheTime = (line: string): string | null => /^.*\d:\d\d[ap]m/s.exec(line)?.[0] ?? null;
+
+const lettersOf = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** An interrupt can cut "1:00pm" down to "1". */
+const LOST_LETTERS = "00pm".length;
+
+/**
+ * Whether an answer came before the customer could have heard the time in the
+ * line it answers. An interrupt says what was heard. Without that, it came too
+ * early when nobody could have spoken the words so fast.
+ */
+const cameBeforeTheTime = (asked: { text: string; heard: string | null; saidAtMilliseconds: number }): boolean => {
+  const needed = upToTheTime(asked.text) ?? "";
+  if (asked.heard !== null) return lettersOf(asked.heard).length < lettersOf(needed).length - LOST_LETTERS;
+  return Date.now() - asked.saidAtMilliseconds < [...needed].length * FASTEST_MS_PER_CHARACTER;
 };
 
 /** Each word is its own text token, so an interrupt can stop a reply partway. */
@@ -183,22 +204,29 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
       if (!row) return { line: NO_VISIT, ends: "no_visit" };
       const visit: Visit = { appointmentId: row.appointment_id, service: row.service, engineerName: row.engineer_name, startsAt: row.starts_at, timeZone: row.time_zone };
       live.conversation = { visit, offered: [], callBackNumber: live.callBackNumber };
-      live.visitQuestion = { text: visitQuestion(visit), heard: null, repeats: 0 };
-      return { line: live.visitQuestion.text, ends: null };
+      live.timeQuestion = { text: visitQuestion(visit), heard: null, saidAtMilliseconds: Date.now(), repeats: 0, isVisitQuestion: true };
+      return { line: live.timeQuestion.text, ends: null };
     }
-    const asked = live.visitQuestion;
+    const asked = live.timeQuestion;
     if (asked) {
-      // The answer cut the visit question off before it was heard: it isn't
-      // an answer to it. The question is asked again, and the answer is dropped.
-      if (asked.heard !== null && !heardInFull(asked.text, asked.heard) && asked.repeats < MAX_VISIT_QUESTION_REPEATS) {
-        live.visitQuestion = { text: visitQuestionAgain(live.conversation.visit), heard: null, repeats: asked.repeats + 1 };
-        log({ event: "voice.asked_again", call_sid: live.callSid, question: "visit", repeats: asked.repeats + 1 });
-        return { line: live.visitQuestion.text, ends: null };
+      // A yes said before the time was read out agrees to nothing. Any answer
+      // that cuts off the visit question is dropped too. The line is said again.
+      const isEarlyYes = (isPlainYes(message) || plainlyConfirms(message)) && cameBeforeTheTime(asked);
+      const cutsOffVisit = asked.isVisitQuestion && asked.heard !== null && !heardInFull(asked.text, asked.heard);
+      if (isEarlyYes && asked.repeats >= MAX_QUESTION_REPEATS) {
+        const stopped = giveUp(live.conversation);
+        return { line: stopped.reply, ends: stopped.ends };
       }
-      live.visitQuestion = null;
+      if (isEarlyYes || (cutsOffVisit && asked.repeats < MAX_QUESTION_REPEATS)) {
+        const text = asked.isVisitQuestion ? visitQuestionAgain(live.conversation.visit) : asked.text;
+        live.timeQuestion = { ...asked, text, heard: null, saidAtMilliseconds: Date.now(), repeats: asked.repeats + 1 };
+        log({ event: "voice.asked_again", call_sid: live.callSid, question: asked.isVisitQuestion ? "visit" : "time", repeats: asked.repeats + 1 });
+        return { line: text, ends: null };
+      }
     }
     const turn = await rescheduleTurn(message, live.conversation, toolsFor(database!, live.conversation.visit), model);
     live.conversation = turn.state;
+    if (upToTheTime(turn.reply)) live.timeQuestion = { text: turn.reply, heard: null, saidAtMilliseconds: Date.now(), repeats: 0, isVisitQuestion: false };
     return { line: turn.reply, ends: turn.ends };
   };
 
@@ -211,7 +239,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
         result = await answer(live, message);
       } catch (error) {
         log({ event: "voice.turn_failed", call_sid: live.callSid, error: errorCode(error) });
-        result = { line: FAILURE, ends: "failed" };
+        result = { line: failureLine(live.callBackNumber), ends: "failed" };
       }
       if (result.ends) await endCall(live, session, result.line, result.ends, abortSignal);
       else if (result.line.length > 0) await say(live, conversationId, result.line, abortSignal);
@@ -221,7 +249,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     live.runtime.tac.onInterrupt(({ utteranceUntilInterrupt }) => {
       // What the customer heard of the question they talked over.
       if (live.identityQuestion && live.identityQuestion.heard === null) live.identityQuestion.heard = typeof utteranceUntilInterrupt === "string" ? utteranceUntilInterrupt : "";
-      if (live.visitQuestion && live.visitQuestion.heard === null) live.visitQuestion.heard = typeof utteranceUntilInterrupt === "string" ? utteranceUntilInterrupt : "";
+      if (live.timeQuestion && live.timeQuestion.heard === null) live.timeQuestion.heard = typeof utteranceUntilInterrupt === "string" ? utteranceUntilInterrupt : null;
       log({ event: "voice.interrupted", call_sid: live.callSid });
     });
     live.runtime.voiceChannel.on("setup", ({ callSid }: { callSid: string }) => {
@@ -250,7 +278,7 @@ export const createCallSession = (bindings: Readonly<Record<string, unknown>>, o
     const live: LiveCall = {
       callSid, reminderId, customerPhone, customerName: target.full_name, businessName: target.business_name, callBackNumber, runtime,
       token: null, socket: null, conversationId: null, gate: initialIdentityGate, conversation: null, openingAtMilliseconds: null, identityQuestion: null,
-      visitQuestion: null, ending: false, timers: [],
+      timeQuestion: null, ending: false, timers: [],
     };
     registerHandlers(live);
     live.timers.push(
