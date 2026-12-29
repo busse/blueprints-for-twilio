@@ -21,6 +21,7 @@ import { handleVoiceWebhook, type VoiceWebhookDependencies } from "../../../src/
 import { signingConfigurationFrom } from "../../../src/channels/webhook-signature";
 import { spokenOptOutReply } from "../../../src/reminders/opt-out";
 import { outboundAskAgain, outboundOpening, outboundVoicemail } from "../../../src/reminders/outbound-conversation";
+import { initialConversationState } from "../../../src/agent/turn";
 import { NOW, OWN, otherFirm, ownFirm } from "../../agent/fixtures";
 import { BINDINGS, FAKE_ACCOUNT_SID, FIRM_A, FIRM_B } from "../../sms/firms";
 import { signForm } from "./fake-conversation-relay";
@@ -299,6 +300,17 @@ describe("a reminder call in the call session", () => {
     expect(lastReply(runtime!)).toBe(SPOKEN.unavailable);
     expect(session.snapshot().ending).toBe("failure");
     expect(setup.world.writes).toEqual([]);
+  });
+
+  it("reads back a time from an earlier text's list before it books it", async () => {
+    const setup = createWorld({ model: createRuleBasedModel() });
+    const offeredSlots = ["2026-12-17T14:00:00.000Z", "2026-12-18T14:00:00.000Z"].map((startsAt, index) => ({ slotId: `slot-${index + 1}`, startsAt, endsAt: new Date(Date.parse(startsAt) + 7_200_000).toISOString() }));
+    await setup.records.records.saveState(OWN.phone, { ...initialConversationState, turns: 1, appointmentId: OWN.appointmentId, offeredSlots });
+    const { runtime } = await answerCall(setup);
+    await say(runtime!, "Yes, this is Avery.");
+    await say(runtime!, "The second one.");
+    expect(setup.world.writes).toEqual([]);
+    expect(runtime!.sent.join("")).toContain("That's Friday, December 18th at 9 AM. Should I book it?");
   });
 
   it("asks again after an instruction instead of an answer, and ends unconfirmed after a second one", async () => {

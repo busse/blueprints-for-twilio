@@ -301,7 +301,9 @@ export const spokenReplyFor = (input: {
   const adjuster = context.appointment.adjusterName;
   // The time the caller picked can't be booked: they hear that first, then the open times.
   const pickRefused = result.flags.includes("pick_refused");
-  const lead = pickRefused ? `${SPOKEN.timeNotOpen} ` : "";
+  // They asked when the visit is while open times were waiting: they hear that first, then the times again.
+  const bookedNow = MESSAGES.bookedNow(formatWhen(context.appointment.startsAt, zone), adjuster);
+  const lead = pickRefused ? `${SPOKEN.timeNotOpen} ` : result.reply.startsWith(bookedNow) ? `${speechText(bookedNow)} ` : "";
   for (const action of result.actions) {
     switch (action.kind) {
       case "confirmed":

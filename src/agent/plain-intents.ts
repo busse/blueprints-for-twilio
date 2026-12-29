@@ -90,12 +90,39 @@ export const withoutPause = (message: string): string => (message.search(PAUSE) 
 export const asksToWait = (message: string): boolean =>
   withoutPause(message) !== message && wordsOf(withoutPause(message)).every((word) => AROUND_A_PAUSE.has(word));
 
-/** A yes to "Should I book it?". The verbs of the question count as one. */
-export const saysBookIt = (message: string): boolean =>
-  isPlainAffirmation(message.replace(/\b(?:book|do|take) (?:it|that|that one)\b/gi, " yes ").replace(/\b(?:that|this) one\b/gi, " that ").replace(/\bthat['\u2019]?d\b/gi, "that would"));
+// The answers to "Should I book it?". Each is a list of whole phrases. A
+// message is a yes or a no only when these phrases, and nothing else, make up
+// all of it, so any word nobody listed means the question is asked again.
+const YES_PHRASES = [
+  "yes", "yeah", "yea", "yep", "yup", "ya", "y", "ok", "okay", "k", "sure", "sure thing", "absolutely", "definitely", "of course", "correct", "exactly", "right",
+  "that's right", "that's correct", "perfect", "great", "fine", "alright", "all right", "sounds good", "sounds great", "uh huh", "mm hmm", "mhm", "please do",
+  "go ahead", "go for it", "do it", "do that", "do that one", "let's do it", "let's do that", "let's do that one", "book it", "book that", "book that one", "i'll take it", "i'll take that one",
+  "that one", "that's the one", "that works", "that works for me", "works for me", "that's fine", "that's good", "that's great", "that's perfect", "that'd be great", "that would be great",
+];
+const NO_PHRASES = [
+  "no", "nope", "nah", "not that one", "not that day", "not that time", "don't", "please don't", "don't book it", "that's wrong", "never mind", "nevermind",
+  "i can't", "i can't do that", "i can't make it", "i can't make that", "that doesn't work", "that doesn't work for me", "that won't work", "that won't work for me", "it doesn't work", "it doesn't work for me",
+];
+const POLITE = "(?:please|sorry|thanks|thank you|ma'am|sir)";
+const wholePhrases = (phrases: readonly string[]): RegExp => {
+  // The longest first, so "that works for me" isn't read as "that works" and two words left over.
+  const phrase = `(?:${[...phrases].sort((left, right) => right.length - left.length).join("|")})`;
+  return new RegExp(`^(?:(?:um|uh|oh|well) )*${phrase}(?: ${POLITE}| (?:and )?${phrase})*$`);
+};
+const YES = wholePhrases(YES_PHRASES);
+const NO = wholePhrases(NO_PHRASES);
 
-/** A no to it, and nothing else. */
-export const saysDoNotBook = (message: string): boolean => /^(?:(?:um|uh|oh) )?(?:no|nope|nah|not that one)(?: (?:thanks|thank you|sorry|not that one|don't|that's wrong))?$/.test(wordsOf(message).join(" "));
+/** The words of an answer, with a thumbs up as a yes. */
+const answerWords = (message: string): string => wordsOf(message.replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, " yes ")).map((word) => (word === "thats" ? "that's" : word === "lets" ? "let's" : word)).join(" ");
+
+/** Whether the whole message is a yes to "Should I book it?". */
+export const saysBookIt = (message: string): boolean => !message.includes("?") && YES.test(answerWords(message));
+
+/** What follows a yes that opens the message: "Thursday" in "Yes, Thursday". Null when it doesn't open with one, or nothing follows. */
+export const afterYes = (message: string): string | null => /^\s*(?:yes|yeah|yea|yep|yup|ok|okay|sure|right|correct)\b[\s,.]*(\S.*)$/is.exec(message)?.[1] ?? null;
+
+/** Whether the whole message is a no to it. */
+export const saysDoNotBook = (message: string): boolean => !message.includes("?") && NO.test(answerWords(message));
 
 const MONTH_WORDS = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const WEEKDAY_WORDS = new RegExp(`\\b(${WEEKDAY_NAMES.join("|")}|today|tomorrow|tonight)\\b`, "i");
@@ -155,6 +182,9 @@ export const asksAboutOwnTime = (message: string): boolean => {
   const words = wordsOf(trimmed).join(" ").replace(OPENING_FILLER, "").replace(/( (please|again|though))+$/, "");
   return OWN_TIME_QUESTIONS.some((question) => question.test(words));
 };
+
+/** Whether such a question says "that" or "it" and not whose visit, as in "Is that okay?". After another time was read back, it's about that time. */
+export const pointsAtTime = (message: string): boolean => !/\b(?:inspection|appointment|visit|my|our|am i|are we|we|i)\b/i.test(message);
 
 const QUESTION_OPENERS = new Set(["does", "do", "is", "are", "am", "will", "when", "what", "what's", "whats", "when's", "whens", "which", "where", "who", "how", "why"]);
 /** Words that agree, or ask for the confirmation, so a message that holds one says more than a question. */

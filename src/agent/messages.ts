@@ -50,6 +50,12 @@ export const MESSAGES = {
   timeNotOpen: "That time is no longer open.",
   /** Asked before a time is booked, when the choice wasn't plain. A plain yes books it. */
   readBack: (when: string) => `That's ${when}. Should I book it?`,
+  /** The same question after two answers that were neither a yes nor a no. */
+  readBackPlainly: (when: string) => `Please say yes or no. Should I book ${when}?`,
+  /** What's booked now, said ahead of a question that's still open. */
+  bookedNow: (when: string, adjuster: string) => `Your inspection is on ${when} with ${adjuster}.`,
+  /** The question about a read-back time, after bookedNow. */
+  moveItTo: (when: string) => `Should I move it to ${when}?`,
   /** The reply to "one second". What was on offer stays on offer. */
   takeYourTime: "Of course. Take your time.",
   /** The reply when the picked time is outside policy and the model filed no proposal. */

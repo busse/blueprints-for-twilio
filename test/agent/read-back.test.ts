@@ -175,6 +175,107 @@ describe.each(CHANNELS)("choosing an offered time, on %s", (channel) => {
     expect(booked()).toEqual([THURSDAY_NINE]);
   });
 
+  /** The first time is read back, and this model would pick it again whatever they say. */
+  const asked = async (steps: readonly ScriptStep[] = [{ toolCalls: [{ name: "reschedule_appointment", arguments: { slot_id: "slot-1" } }] }]) => {
+    const conversation = talk(channel, MIXED, steps);
+    expect((await conversation.say("What about Thursday?")).reply).toBe("That's Thursday, December 17 at 9:00am. Should I book it?");
+    return conversation;
+  };
+
+  it.each([
+    "That's still work time for me.", "That's work time", "I'll be there for work", "Okay so", "Will you book it", "Does that work for you", "That's okay, thanks", "That time is still work", "It will be work",
+    "You will be there", "Please", "Yes roofer", "Sure is early", "Right now", "Okay Friday", "Yes, the second one", "Yes and no", "Go", "Go ahead and move the other one",
+  ])("isn't a yes: %s", async (message) => {
+    const { say, booked } = await asked();
+    await say(message);
+    expect(booked()).not.toContain(THURSDAY_NINE);
+  });
+
+  it.each([
+    "Go ahead", "Let's do it", "That's the one", "Yes ma'am", "Uh huh", "Uh-huh.", "Right", "Yes, of course", "y", "k", "👍", "👍🏽", "Yes 👍", "Yes, Thursday", "Yeah, Thursday at 9", "Yes, Thursday works", "Yes please, go ahead", "Yeah, go ahead and book it.", "That works for me, thanks", "Thats fine",
+  ])("is a yes: %s", async (message) => {
+    const { say, booked } = await asked();
+    await say(message);
+    expect(booked()).toEqual([THURSDAY_NINE]);
+  });
+
+  it.each(["No, that doesn't work", "No I can't", "never mind", "Nope", "No thanks", "No, that won't work for me, sorry", "Not that one", "Please don't"])("is a no, and sends the times again: %s", async (message) => {
+    const { say, booked } = await asked();
+    expect((await say(message)).reply).toMatch(/^Corin has these open times: 1\) Thursday/);
+    expect(booked()).toEqual([]);
+    // The question is closed, so a later yes books nothing.
+    await say("Yes");
+    expect(booked()).toEqual([]);
+  });
+
+  it("takes a yes with the day for the time it read back, though another is on that day", async () => {
+    const { say, booked } = talk(channel, [THURSDAY_NINE, THURSDAY_TWO, FRIDAY_NINE]);
+    await say("How about Thursday at 2pm?");
+    await say("Yes, Thursday");
+    expect(booked()).toEqual([THURSDAY_TWO]);
+  });
+
+  it("never takes a place in the list for the time it read back", async () => {
+    const { say, booked } = talk(channel, MIXED);
+    await say("What about Friday?");
+    await say("Yes, the first one");
+    expect(booked()).not.toContain(FRIDAY_NINE);
+  });
+
+  it("takes a yes with the day only for that day", async () => {
+    const { say, booked } = await asked();
+    await say("Yes, Friday");
+    expect(booked()).not.toContain(THURSDAY_NINE);
+  });
+
+  it.each([["picks it again", undefined], ["asks something else", [{ text: "Could you tell me more?" }]]] as const)("asks for a yes or a no after two unclear answers, with a model that %s", async (_name, steps) => {
+    const { say, booked } = await asked(steps);
+    expect((await say("Hmm, well")).reply).toBe("That's Thursday, December 17 at 9:00am. Should I book it?");
+    const plainly = await say("I suppose");
+    expect(plainly.reply).toBe("Please say yes or no. Should I book Thursday, December 17 at 9:00am?");
+    expect(plainly.outcome).toBe("clarifying");
+    expect(booked()).toEqual([]);
+    await say("Yes");
+    expect(booked()).toEqual([THURSDAY_NINE]);
+  });
+
+  it("answers when the visit is, and keeps the read-back open", async () => {
+    const { say, booked } = await asked();
+    expect((await say("When is my inspection?")).reply).toBe("Your inspection is on Wednesday, December 16 at 10:00am with Corin. Should I move it to Thursday, December 17 at 9:00am?");
+    await say("Yes.");
+    expect(booked()).toEqual([THURSDAY_NINE]);
+  });
+
+  it("answers when the visit is, and sends the open times again", async () => {
+    const { say, booked } = talk(channel, MIXED, [{ toolCalls: [{ name: "confirm_appointment", arguments: {} }] }]);
+    expect((await say("When is my inspection?")).reply).toMatch(/^Your inspection is on Wednesday, December 16 at 10:00am with Corin\. Corin has these open times: 1\) Thursday/);
+    // "Yes" doesn't say which, so it gets the times and not another question.
+    expect((await say("Yes.")).reply).toMatch(/^Corin has these open times: 1\) Thursday/);
+    expect(booked()).toEqual([]);
+    await say("the second one");
+    expect(booked()).toEqual([FRIDAY_NINE]);
+  });
+
+  it("takes \"Is that okay?\" as a question about the time it read back", async () => {
+    const { say, booked } = await asked();
+    expect((await say("Is that okay?")).reply).toBe("That's Thursday, December 17 at 9:00am. Should I book it?");
+    await say("Yes.");
+    expect(booked()).toEqual([THURSDAY_NINE]);
+  });
+
+  it("waits as often as they ask, and keeps the times", async () => {
+    const { say, booked } = talk(channel, MIXED);
+    for (let time = 0; time < 12; time += 1) {
+      const waiting = await say("Hold on");
+      expect(waiting.reply).toBe("Of course. Take your time.");
+      expect(waiting.outcome).toBe("clarifying");
+    }
+    // Waiting didn't use up the turns without an action, either.
+    expect((await say("What about Friday?")).reply).toMatch(/Should I book it\?$/);
+    await say("Yes");
+    expect(booked()).toEqual([FRIDAY_NINE]);
+  });
+
   it("takes a yes to the one time in a new list", async () => {
     // The first pick was taken, and Friday at 3:00pm is the only time left to offer.
     const world = createWorld();
@@ -230,6 +331,15 @@ describe.each(CHANNELS)("the shared replies to a list, on %s", (channel) => {
       expect(writes).toEqual([]);
       expect(result.reply).toMatch(/Should I book it\?$/);
     } else expect(writes).toMatchObject([{ operation: "reschedule", startsAt: LISTED[number - 1] }]);
+  });
+});
+
+describe("a yes right after a question about the booked visit", () => {
+  it("confirms the visit, though a time from an earlier text was read back", async () => {
+    const question = "I'm calling about your inspection on Wednesday, December 16 at 10:00am with Corin. Does that time still work for you?";
+    const { say, booked } = talk("voice", MIXED, [], { asked: FRIDAY_NINE, askedUnheard: true, heardTimes: 0, transcript: [{ from: "assistant", text: question }] });
+    expect((await say("Yes.")).outcome).toBe("confirmed");
+    expect(booked()).toEqual(["confirm"]);
   });
 });
 

@@ -192,7 +192,7 @@ describe("a plain yes after the question about a supervisor", () => {
   it("never confirms it by text, where the last reply isn't kept, while times are on offer", async () => {
     const { world, result } = await run({ message: "Yes, please", offered: [THURSDAY_NINE], steps: [{ toolCalls: [CONFIRM] }] });
     expect(world.writes).toEqual([]);
-    expect(result.reply).toMatch(/\?$/);
+    expect(result.reply).toMatch(/^Corin has these open times: 1\) Thursday/);
   });
 
   it("never confirms it after a list they didn't hear", async () => {
@@ -249,6 +249,12 @@ describe.each(["sms", "voice"] as const)("what a model's own reply may claim, on
     expect(result.reply).toBe(text);
     expect(result.flags).not.toContain("reply_replaced");
   });
+});
+
+it("says nothing of the model's on a call when an answer to a read-back is neither a yes nor a no", async () => {
+  const { result, streamed } = await run({ message: "Hmm, well", channel: "voice", offered: [THURSDAY_NINE, FRIDAY_NINE], state: { asked: FRIDAY_NINE }, steps: [{ text: "Could you tell me more?" }] });
+  expect(streamed).toEqual([]);
+  expect(result.reply).toBe("That's Friday, December 18 at 9:00am. Should I book it?");
 });
 
 describe("the two readings of a choice", () => {

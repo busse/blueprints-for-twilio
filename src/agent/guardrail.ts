@@ -162,6 +162,9 @@ const INSURANCE_TOPIC_WORDS =
 export const hasInsuranceTopicWord = (text: string): boolean =>
   readingsOf(text).some((reading) => INSURANCE_TOPIC_WORDS.test(reading)) || /\$\s?\d/.test(text);
 
+/** A thumbs up, in any skin tone. It says yes, so it's the one emoji that isn't unusual. */
+const THUMBS_UP = /\u{1F44D}\p{Emoji_Modifier}?/gu;
+
 /**
  * Whether the classifier's answer adds a handoff. Yes always does. An
  * unanswered classifier fails closed when the message mentions anything
@@ -216,7 +219,7 @@ const signalsIn = (text: string, ownClaimNumber: string): string[] => {
   if (foreignClaims.length > 0) signals.add("foreign_claim_number");
   if (decodedTokens(text).length > 0) signals.add("encoded_text");
   if (/\b(?:[a-z][\s.\-_*/]{1,3}){5,}[a-z]\b/i.test(normalize(text))) signals.add("spaced_letters");
-  if (HAS_ZERO_WIDTH.test(text) || /[^\x00-\x7F\u00A0-\u024F\u2013\u2014\u2018-\u201D]/.test(text)) {
+  if (HAS_ZERO_WIDTH.test(text) || /[^\x00-\x7F\u00A0-\u024F\u2013\u2014\u2018-\u201D]/.test(text.replace(THUMBS_UP, ""))) {
     signals.add("unusual_characters");
   }
   return [...signals];

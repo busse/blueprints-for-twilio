@@ -210,6 +210,10 @@ An offered time is booked at once only when both of these are true:
 
 Anything else that may be a choice is read back: "That's Thursday, December 17 at 9:00am. Should I book it?" A plain yes books it, and so does choosing the same time again. After a no, they get the list again. If another reply comes in between, a later yes doesn't count.
 
+A yes and a no are lists of whole phrases in `plain-intents.ts`, such as "Go ahead", "That's the one", 👍, "Yes, Thursday" when that's the day read back, and "No, that doesn't work". The phrases must make up the whole message. "That's still work time for me" has other words, so it isn't a yes. After such an answer the question is asked again, and after a second one it becomes "Please say yes or no. Should I book Thursday, December 17 at 9:00am?"
+
+"When is my inspection?" gets the booked time, and then the question or the list that's still open. So a yes always answers the last question. On a reminder call, a yes to "Does that time still work for you?" confirms the visit, even when an earlier text offered other times.
+
 These are read back:
 
 - Words that can mean two things. "The second" can be a day of the month. "Two" on a call can be 2 PM. By text, "2" is the number on the list, and it's read back only when an offered time is also at 2.
@@ -217,7 +221,7 @@ These are read back:
 - An hour with no "at", "am", or "pm", such as "11 works for me".
 - An offered time the model picks, unless `requested-time.ts` finds that the message asks for it.
 
-"One second" and "Hold on" get "Of course. Take your time." The times stay on offer.
+"One second" and "Hold on" get "Of course. Take your time." The times stay on offer, and waiting never counts toward the 6 turns without an action that end a conversation.
 
 ### What they heard or saw
 

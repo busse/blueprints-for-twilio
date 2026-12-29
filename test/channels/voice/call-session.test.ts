@@ -753,6 +753,42 @@ describe("a call on the public demo line", () => {
   });
 });
 
+describe("times that came by text", () => {
+  const texted = ["2026-12-17T14:00:00.000Z", "2026-12-18T14:00:00.000Z", "2026-12-21T16:00:00.000Z"].map((startsAt, index) => ({ slotId: `slot-${index + 1}`, startsAt, endsAt: new Date(Date.parse(startsAt) + 7_200_000).toISOString() }));
+  const spokenOf = (runtime: ReturnType<typeof createFakeRuntime>) => runtime.sent.map((sent) => sent.token).join("");
+
+  it.each([["a list", undefined, "The second one."], ["a question", texted[1]!.startsAt, "Yes."]] as const)("are read back on a new call before anything is booked: %s", async (_what, asked, words) => {
+    const setup = createWorld({ model: createScriptedModel([]).model });
+    await setup.records.records.saveState(OWN.phone, {
+      ...initialConversationState,
+      turns: 1,
+      appointmentId: OWN.appointmentId,
+      offeredSlots: texted,
+      ...(asked ? { asked, completedActions: [{ kind: "slots_listed", at: NOW.toISOString(), startsAts: [asked] }] } : {}),
+    });
+    await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    await say(runtime, words);
+    expect(setup.world.writes).toEqual([]);
+    expect(spokenOf(runtime)).toContain("That's Friday, December 18th at 9 AM. Should I book it?");
+    setup.fake.advance(20_000);
+    await say(runtime, "Yes.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: texted[1]!.startsAt }]);
+  });
+
+  it("are said again after the visit, when the caller asks when it is", async () => {
+    const setup = createWorld({ model: createScriptedModel([]).model });
+    await setup.records.records.saveState(OWN.phone, { ...initialConversationState, turns: 1, appointmentId: OWN.appointmentId, offeredSlots: texted });
+    await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    await say(runtime, "When is my inspection?");
+    expect(spokenOf(runtime)).toMatch(/Your inspection is on Wednesday, December 16th at 10 AM with Corin\. Corin is free .* Which would you like\?$/);
+    setup.fake.advance(60_000);
+    await say(runtime, "The second one.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule", startsAt: texted[1]!.startsAt }]);
+  });
+});
+
 describe("a time that was taken since it was offered", () => {
   it("tells the caller, offers new times on the same call, and books the one they pick next", async () => {
     // Given the chance, this model would say the visit moved.
