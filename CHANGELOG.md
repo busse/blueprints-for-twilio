@@ -6,7 +6,7 @@ This file lists what each change added to Blueprints for Twilio and Visitline, n
 
 - Open the home page with building with the AI tool you already use, and put the prompt above the blueprints. Show the platform blueprint, Cloudflare Workers, apart from the five patterns, on the home page, in the list, and in the menu. Tell what a real bill taught us about cost.
 - Add a page, From blueprint to production, that gathers what's left to do before customers use one, and an order to do it in.
-- Say how long one timed run with a coding tool took, and what it can't tell you.
+- Say how long two timed runs with a coding tool took, and what they can't tell you.
 - Say that the separate repositories for the first four blueprints are planned and don't exist yet.
 - Link the main pages from the header, label upcoming releases in the menu and at the top of their pages, and make wide pictures, tables, and code easier to read on a phone.
 - Give each blueprint its own version number, changelog, and tag. Outbound reminders and per-conversation receipts are 0.2.0, because each needs something from you when you update.
