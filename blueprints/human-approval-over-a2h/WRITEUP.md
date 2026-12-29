@@ -124,6 +124,12 @@ The tradeoff is a full page load per step. A single-page app could make sign-off
 
 Visitline keeps an older path that decides with the session alone, behind a per-business switch that's off by default, and prepares an approval text for each supervisor. This blueprint has neither. Without a session path, every decision needs a passkey. The approval text is built as the A2H request's body, but nothing here sends it. In Visitline, the text is built and tested automatically against a fake sender, and no real sender is wired. Connecting one, and registering with carriers for US application-to-person messaging, is left to you. The tradeoff is that a supervisor finds out about a proposal by opening the pages, until you connect a channel.
 
+### A failed request asks the customer to contact the business
+
+When the assistant finds no visit, or can't move one or file a request, code writes a reply that says so and asks the customer to contact the business. It promises no follow-up, because nothing here tells a person. If the database's answer is lost, the reply says the change couldn't be confirmed, since it may have gone through.
+
+The alternative was to record each failure for a person to see. The assistant can't write to any table, and the audit log accepts only the actions it lists, so that needs a migration, a new function, and a page to show the records. The tradeoff is that the customer has to make the next move, and the business doesn't learn that a request failed.
+
 ### We test against a full Supabase stack
 
 The claim rests on Supabase Auth: a person signs in, the token rides every call, and the functions read `auth.uid()` and the token's `amr` claim. A plain Postgres service would have neither. The blueprint's stack has its own project id and ports, 54490 to 54499. The tradeoff is weight: Docker, a first start that pulls several images, and about 20 seconds per later start.

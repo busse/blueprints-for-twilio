@@ -322,8 +322,8 @@ Each blueprint has its own version, in its `package.json`. Its `CHANGELOG.md` sa
 |---|---|
 | [outbound-reminders](blueprints/outbound-reminders/CHANGELOG.md) | 0.3.0 |
 | [per-conversation-receipts](blueprints/per-conversation-receipts/CHANGELOG.md) | 0.3.0 |
-| [human-approval-over-a2h](blueprints/human-approval-over-a2h/CHANGELOG.md) | 0.1.2 |
-| [multi-tenant-agent-connect](blueprints/multi-tenant-agent-connect/CHANGELOG.md) | 0.2.0 |
+| [human-approval-over-a2h](blueprints/human-approval-over-a2h/CHANGELOG.md) | 0.2.0 |
+| [multi-tenant-agent-connect](blueprints/multi-tenant-agent-connect/CHANGELOG.md) | 0.3.0 |
 | [supervision-loop](blueprints/supervision-loop/CHANGELOG.md) | 0.4.0 |
 | [agent-connect-on-workers](blueprints/agent-connect-on-workers/CHANGELOG.md) | 0.1.0 |
 

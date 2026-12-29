@@ -158,7 +158,7 @@ export const answerCustomer = async (
     .limit(1);
   if (error) throw new Error(`visits could not be read: ${error.message}`);
   const visit = (visits ?? [])[0] as unknown as VisitRow | undefined;
-  if (!visit) return "I couldn't find an upcoming visit for this number. A person from our team will follow up.";
+  if (!visit) return REPLIES.noVisit;
 
   // "a chimney inspection" in the row, "Your chimney inspection" in a reply.
   const yourVisit = `Your ${visit.service.replace(/^(?:an?|the) /i, "")}`;
@@ -189,7 +189,7 @@ export const answerCustomer = async (
 
   const moved = await database.rpc("visit_reschedule", { p_visit: visit.id, p_starts: slot.startsAt.toISOString(), p_ends: slot.endsAt.toISOString() });
   if (!moved.error) return `Done. ${yourVisit} is now ${spoken(slot.startsAt, input.timeZone)}.`;
-  if (moved.error.code !== "VL001") return "I couldn't move the visit. A person from our team will follow up.";
+  if (moved.error.code !== "VL001") return wasRefused(moved.error.code) ? REPLIES.notMoved : REPLIES.moveNotConfirmed;
 
   const filed = await database.rpc("proposal_create", {
     p_visit: visit.id,
@@ -198,8 +198,25 @@ export const answerCustomer = async (
     p_recommendation: "approve",
     p_evidence: { customer_words: customerWords(input.message), booked_for: spoken(visit.starts_at, input.timeZone), channel: "text message" },
   });
-  if (filed.error) return "I couldn't file that request. A person from our team will follow up.";
+  if (filed.error) return wasRefused(filed.error.code) ? REPLIES.notFiled : REPLIES.filingNotConfirmed;
   const { data: proposal } = await database.from("proposals").select("expires_at").eq("id", filed.data as string).single();
   const deadline = spoken((proposal as { expires_at: string }).expires_at, input.timeZone);
   return `${spoken(slot.startsAt, input.timeZone)} is outside our usual schedule, so I've asked a supervisor, who has until ${deadline} to decide. If nobody decides by then, your visit stays as booked. Ask me what happened any time.`;
 };
+
+// What the customer hears when a request fails. Nothing here tells a person
+// at the business, so no reply promises that one will follow up.
+export const REPLIES = {
+  noVisit: "I couldn't find an upcoming visit for this number, so nothing has changed. If you have a visit booked, please contact us, or text from the number you booked with.",
+  notMoved: "I couldn't move the visit, so nothing has changed. Please contact us if you still want to move it.",
+  moveNotConfirmed: "I couldn't confirm whether the visit moved. Please contact us to check when it is.",
+  notFiled: "I couldn't send that request to a supervisor, so nothing has changed. Please contact us if you still want to move the visit.",
+  filingNotConfirmed: "I couldn't confirm that your request reached a supervisor. Your visit hasn't moved. Please contact us to check on the request.",
+} as const;
+
+/**
+ * Whether the database itself refused the call, so it changed nothing. An
+ * error with no Postgres code, or one about the connection (class 08 or 57),
+ * may mean only that the answer was lost after the change.
+ */
+const wasRefused = (code: string | undefined): boolean => /^(?!08|57)[0-9A-Z]{5}$/.test(code ?? "");

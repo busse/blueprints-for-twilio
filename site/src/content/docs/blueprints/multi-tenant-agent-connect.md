@@ -14,6 +14,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 - Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. Twilio [recommends subaccounts](https://www.twilio.com/docs/conversations/memory/memory-stores) when a software vendor has to keep its customers' data apart. Use this blueprint if your businesses share one Twilio account, or if you run on Workers. [The write-up](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/multi-tenant-agent-connect/WRITEUP.md) compares them.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](/blueprints/agent-connect-on-cloudflare-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
+- Code doesn't check what a language model writes. It adds a line that says nothing was booked or changed, because both tools only read. If you add a tool that writes, change that line. [The write-up](https://github.com/busse/blueprints-for-twilio/blob/main/blueprints/multi-tenant-agent-connect/WRITEUP.md#code-adds-a-line-to-every-reply-the-model-writes) says what it can't catch.
 
 ## Scenario
 

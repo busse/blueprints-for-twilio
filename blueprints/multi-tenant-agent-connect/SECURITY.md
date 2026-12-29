@@ -16,6 +16,7 @@ Don't open a public issue for a security problem. Use the repository's private v
 | One firm reading another's rows | The Worker signs in as the firm's agent account, and Postgres row-level security returns only that firm's rows. Every table denies by default. | In place |
 | One firm reading another's Twilio Conversation Memory | Each firm has its own Twilio Agent Connect instance, built from its own Twilio Conversation Orchestrator configuration, which names its own store. | In place, tested against a fake |
 | A model talked into another firm's data | Tools are bound to the firm and the sender before the model runs, and the model's arguments are never read. | In place |
+| A model that claims a change it didn't make | Code adds a line to every reply the model writes, saying that nothing was booked or changed. It can't remove the claim, or catch a wrong fact. | Partial |
 | A direct write through the API | No API role holds a write grant on any table. | In place |
 | A row that points across firms | Composite foreign keys on `(id, firm_id)` refuse it, whoever writes it. | In place |
 | Forged webhooks | `src/signature.ts` checks every request with the shared signing key, or the auth token if you set one, in constant time, before the body is parsed. | In place |

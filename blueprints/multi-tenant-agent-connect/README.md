@@ -6,7 +6,7 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 The `blueprints/multi-tenant-agent-connect` folder of [busse/blueprints-for-twilio](https://github.com/busse/blueprints-for-twilio) is the source of this blueprint, and any standalone copy such as `busse/blueprint-multi-tenant-agent-connect` is generated from it, so send issues and pull requests to busse/blueprints-for-twilio.
 
-This is version 0.2.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
+This is version 0.3.0. [CHANGELOG.md](CHANGELOG.md) says what changed in each version and what to do about it.
 
 Juniper Row Dental and Ashgrove Animal Clinic are fictional businesses. All data in this repo is synthetic. The code was cut from Visitline, the working demo, which serves four fictional claims inspection firms from one deployment.
 
@@ -15,6 +15,7 @@ Juniper Row Dental and Ashgrove Animal Clinic are fictional businesses. All data
 - Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. [Twilio recommends subaccounts](https://www.twilio.com/docs/conversations/memory/memory-stores) when a software vendor has to keep customers' data apart. This blueprint is for businesses that share one Twilio account, with one memory store each, or for running on Workers. [The write-up](WRITEUP.md) compares them.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
+- Code doesn't check what a language model writes. It adds a line that says nothing was booked or changed, because both tools only read. If you add a tool that writes, change that line. [The write-up](WRITEUP.md#code-adds-a-line-to-every-reply-the-model-writes) says what it can't catch.
 
 ## Architecture
 

@@ -15,6 +15,7 @@ Tell the developer these before you plan to use the blueprint in their project.
 - Agent Connect 2.8.0 has its own multi-tenant server, `TACServer`. Start with it if each business has its own Twilio account or subaccount and you run Node.js. [Twilio recommends subaccounts](https://www.twilio.com/docs/conversations/memory/memory-stores) when a software vendor has to keep customers' data apart. This blueprint is for businesses that share one Twilio account, with one memory store each, or for running on Workers. [The write-up](WRITEUP.md) compares them.
 - It answers texts only. It has no route for calls, so a call to either number fails. For calls, see [Twilio Agent Connect on Cloudflare Workers](../agent-connect-on-workers/).
 - Each text is answered on its own, with no earlier texts passed to the model.
+- Code doesn't check what a language model writes. It adds a line that says nothing was booked or changed, because both tools only read. If you add a tool that writes, change that line. [The write-up](WRITEUP.md#code-adds-a-line-to-every-reply-the-model-writes) says what it can't catch.
 
 ## Versions
 
@@ -53,6 +54,7 @@ Don't run `make deploy` unless the person you're working with asks you to. Never
 - Never decide the firm from anything the sender wrote. Routing reads the called number and the configuration only.
 - Never give the Worker the service role key, and never add a write grant for an API role without a test that says why.
 - Keep tool arguments unread. A new tool is bound to the firm and the sender in `src/worker.ts`.
+- Keep `NOTHING_CHANGED` in `src/assistant.ts` true. It tells the client that nothing was booked or changed, so change it if you add a tool that writes.
 - Keep `TAC_ANALYTICS_DISABLED=true`.
 - Write TypeScript in strict mode, with functions, named exports, and full words in names.
 - Use conventional commit messages in the imperative mood.

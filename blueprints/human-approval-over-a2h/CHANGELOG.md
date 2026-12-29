@@ -2,6 +2,14 @@
 
 This file lists the versions of this blueprint, newest first, and what each one asks you to do. Dates are in Coordinated Universal Time.
 
+## 0.2.0, December 29, 2026
+
+**What to do:** nothing in your database or settings. If you copied `src/assistant.ts`, take the new replies. They ask the customer to contact the business, so put your phone number in them if you can.
+
+- When no visit is found, or a move or a request fails, the reply says what happened and asks the customer to contact the business. It used to promise that "a person from our team will follow up", but nothing told anyone.
+- When the database's answer is lost, the reply says it couldn't confirm the change. The move or the request may have gone through.
+- `REPLIES` in `src/assistant.ts` is a new export that holds these five replies.
+
 ## 0.1.2, December 29, 2026
 
 **What to do:** nothing, unless you copied `scripts/direct-database.ts` or run `make db-start-direct`. Then take the new script. If `GOTRUE_DB_DATABASE_URL` or `PGRST_DB_URI` was set in your shell when you ran it, look at the database it named. Supabase Auth may have created its tables there.
