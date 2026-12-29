@@ -28,7 +28,7 @@ import {
 import { isGreetingOrOpener, keywordLayerClears } from "./closed-vocabulary";
 import { AGENT_MANIFEST, type AgentManifest } from "./manifest";
 import { createSentenceGate, withoutOmitted, type SentenceGate, type SentenceScreen } from "./reply-stream";
-import { formatWhen, introduction, MESSAGES } from "./messages";
+import { formatLocalIso, formatWhen, introduction, MESSAGES } from "./messages";
 import type { ConversationMessage, LanguageModel, ModelRequest, ModelResponse, ModelUsage } from "./model";
 import { smsSegments } from "../domain/sms-segments";
 import { EMPTY_GUIDANCE, guidancePromptLines, slotGuardFor } from "../supervision/guidance";
@@ -698,6 +698,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
         mayRelease: async () => {
           if (injectionSignals.length > 0 || STEERING_FLAGS.some((flag) => accumulator.flags.has(flag))) return false;
           if (turnsWithoutAction >= manifest.budgets.turnsWithoutActionBeforeHandoff) return false;
+          if (executor.rescheduleRefusedAsOutsidePolicy) return false;
           if (!REQUEST_OR_DETAIL.test(input.message) && !isNothingElse(input.message) && state.unclearTurnsInRow + 1 >= manifest.budgets.unclearTurnsBeforeHandoff) return false;
           if (await classifierHandsOff()) return false;
           if (supersededNow()) return false;
@@ -843,6 +844,19 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       return executed;
     };
 
+    /**
+     * Lists open times after a pick was refused, from the refused time's day
+     * first, and from the default window when that finds none. The model
+     * isn't asked again, so it can't book a time the policyholder hasn't
+     * heard, or say that the refused one is booked.
+     */
+    const listAfterRefusedPick = async (refused: OfferedSlot) => {
+      const id = "refused_pick_list";
+      const nearby = await runTool({ id: `${id}_1`, name: "list_open_slots", arguments: { earliest_date: formatLocalIso(refused.startsAt, zone).slice(0, 10) } });
+      if (nearby.outcome.kind === "refuse" || executor.listedSlots.length > 0) return nearby.outcome;
+      return (await runTool({ id: `${id}_2`, name: "list_open_slots", arguments: {} })).outcome;
+    };
+
     /** A write the executor stopped: the classifier handed off, or a newer message arrived. */
     const stoppedWrite = async () => {
       if (await classifierHandsOff()) return classifierHandoff();
@@ -852,6 +866,7 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
 
     // ---------------------------------------------------------- a choice of an offered time, in code
     let choiceTried = false;
+    let listedInCode = false;
     if (injectionSignals.length === 0 && offered.length > 0) {
       const choice = resolveSlotChoice(input.message, offered, zone);
       if (choice.kind === "ambiguous") {
@@ -868,8 +883,15 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           if (executor.flags.includes("write_stopped")) return stoppedWrite();
           return handOff("guardrail", `A tool call was refused: ${executed.outcome.detail.slice(0, 200)}`, MESSAGES.handoffAfterFailure(firmName));
         }
-        // Not finished (the slot was taken, or the change is outside
-        // policy): the model reads the tool result and goes on from there.
+        if (executed.outcome.kind === "pick_refused") {
+          const listed = await listAfterRefusedPick(executed.outcome.slot);
+          if (listed.kind === "refuse") {
+            return handOff("guardrail", `A tool call was refused: ${listed.detail.slice(0, 200)}`, MESSAGES.handoffAfterFailure(firmName));
+          }
+          listedInCode = true;
+        }
+        // Not finished (the change is outside policy): the model reads the
+        // tool result and goes on from there.
       }
     }
 
@@ -892,7 +914,6 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       moveToDay.kind === "day" &&
       (policy.weekendsAllowed || !isWeekend(moveToDay.date)) &&
       (deadline === null || isoDate(moveToDay.date) <= isoDate(deadline));
-    let listedInCode = false;
     /** The id of a tool call the code made, replayed to the model when it didn't finish the turn. */
     let codeCallId: string | null = choiceTried ? "choice_1" : null;
     const today: LocalDate = { year: localNow.year, month: localNow.month, day: localNow.day };
@@ -1155,6 +1176,12 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
           refusedDetail = executed.outcome.detail;
           break;
         }
+        if (executed.outcome.kind === "pick_refused") {
+          const listed = await listAfterRefusedPick(executed.outcome.slot);
+          if (listed.kind === "refuse") refusedDetail = listed.detail;
+          listCalled = true;
+          break;
+        }
         results.push(executed.outcome.result);
       }
       if (refusedDetail !== null) {
@@ -1222,11 +1249,12 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
         return noAction({ reply: MESSAGES.ownWords(currentWhen), outcome: "clarifying", offeredSlots: offered });
       }
       const slots = executor.listedSlots;
+      const lead = executor.flags.includes("pick_refused") ? `${MESSAGES.timeNotOpen} ` : "";
       if (slots.length === 0) {
-        return noAction({ reply: MESSAGES.noSlots(context.appointment.adjusterName), outcome: "clarifying" });
+        return noAction({ reply: `${lead}${MESSAGES.noSlots(context.appointment.adjusterName)}`, outcome: "clarifying" });
       }
       return noAction({
-        reply: MESSAGES.slotsOffered(context.appointment.adjusterName, slots.map((slot) => formatWhen(slot.startsAt, zone))),
+        reply: `${lead}${MESSAGES.slotsOffered(context.appointment.adjusterName, slots.map((slot) => formatWhen(slot.startsAt, zone)))}`,
         outcome: "clarifying",
         actions: [{ kind: "slots_offered", slots }],
         offeredSlots: slots,
@@ -1260,11 +1288,15 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
     }
     // After an action, or in answer to "no, I'm good", "confirm it or move
     // it?" makes no sense. The record's own sentence asks what else is
-    // needed instead.
-    const replacement = () =>
-      actionDone || isNothingElse(input.message)
+    // needed instead. After a pick the firm's policy refused, the reply says
+    // so, whatever the model wrote: nothing was moved.
+    const outsidePolicy = executor.rescheduleRefusedAsOutsidePolicy;
+    const replacement = () => {
+      if (outsidePolicy) return MESSAGES.timeNeedsApproval(currentWhen);
+      return actionDone || isNothingElse(input.message)
         ? MESSAGES.currentState(currentWhen, activeContext.appointment.adjusterName, activeContext.appointment.status === "confirmed")
         : MESSAGES.clarify(currentWhen);
+    };
     const screenOf = (reply: string) =>
       screenReply({
         reply,
@@ -1317,7 +1349,8 @@ export const handleTurn = async (input: TurnInput, dependencies: TurnDependencie
       const reply = injectionSignals.length > 0 ? MESSAGES.ownWords(currentWhen) : replacement();
       return noAction({ reply, outcome: "clarifying", unclearTurnsInRow, offeredSlots: offered });
     }
-    return noAction({ reply: text, outcome: "clarifying", unclearTurnsInRow, offeredSlots: offered });
+    if (outsidePolicy) accumulator.flags.add("reply_replaced");
+    return noAction({ reply: outsidePolicy ? replacement() : text, outcome: "clarifying", unclearTurnsInRow, offeredSlots: offered });
   } catch {
     accumulator.flags.add("internal_error");
     return handOff(

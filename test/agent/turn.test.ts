@@ -72,8 +72,8 @@ describe("moving within policy", () => {
     expect(world.writes[0]).toMatchObject({ operation: "reschedule", startsAt: "2026-12-17T13:00:00.000Z" });
   });
 
-  it("lists and rebooks in one turn when the model picks a slot in the same response", async () => {
-    const { result, world } = await runTurn("Is Thursday morning open instead?", [
+  it("lists and rebooks in one turn when the message names the time the model picks", async () => {
+    const { result, world } = await runTurn("Can you move it to Thursday at 8am?", [
       {
         toolCalls: [
           { name: "list_open_slots", arguments: { earliest_date: "2026-12-17", part_of_day: "morning" } },
@@ -82,7 +82,8 @@ describe("moving within policy", () => {
       },
     ]);
     expect(result.outcome).toBe("rescheduled");
-    expect(world.writes[0]).toMatchObject({ operation: "reschedule", startsAt: "2026-12-17T13:00:00.000Z" });  });
+    expect(world.writes[0]).toMatchObject({ operation: "reschedule", startsAt: "2026-12-17T13:00:00.000Z" });
+  });
 
   it("refuses a slot id that no list returned", async () => {
     const { result, world } = await runTurn("slot 3", [

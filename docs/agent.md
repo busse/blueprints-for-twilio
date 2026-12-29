@@ -53,6 +53,7 @@ A turn never throws. Malformed tool calls, unknown tools, port failures, and loo
 | `topic-classifier.ts` | The model-based topic classifier |
 | `tools.ts` | Tool definitions, argument validation, and the executor |
 | `prompt.ts`, `messages.ts`, `slots.ts`, and `turn.ts` | The prompt and the conversation record, the reply templates, open-slot search, and the turn |
+| `requested-time.ts` | Whether a message asks for one exact time, checked in code before a time nobody was offered is booked |
 | `dates.ts` and `slot-choice.ts` | Days and times of day as people say them, and a choice of an offered time, both resolved in code |
 | `plain-intents.ts` | A plain yes to the question whether the time still works, and a move to one named day, both read in code |
 
@@ -184,6 +185,25 @@ The reader splits the message into sentences at each period, question mark, and 
 
 That is how it tells the same request said twice from a second, different question. "Can you move my inspection? What open times do you have?" is two sentences that each ask for times in listed words, so it's one request. "Can you move my inspection? Who is the adjuster?" has a sentence with words off the list, so it's a second question, and the model reads the message. When in doubt the reader says no. The list has no day, part of the day, clock word, "earlier" or "later", insurance word, person, reason ("because"), or joining word that opens a second request ("also", "and"). So "Can you move it because the roof collapsed?", "Can I move it later?", "Can you move it and also confirm it?", and "Can you change the adjuster?" go to the model. `test/agent/plain-intents.test.ts` lists 14 phrases on each side.
 
+## A time that can't be booked
+
+A policyholder can pick a time that was taken since it was offered, has passed, or breaks guidance published since. Nothing is booked, and the turn ends there. The code lists open times itself, from the refused time's day first, and writes the reply. A text says "That time is no longer open. Corin has these open times: 1) ...", and a caller hears "That time is no longer open. Corin is free Thursday at 9 AM or 10 AM. Which would you like?" The model isn't asked again, so it can't book another time or say the refused one is booked.
+
+A time the firm's policy refuses (`VL001`) still goes to the model, which can file a proposal. If it writes a reply instead, that reply isn't sent or spoken. The policyholder hears that the time needs a supervisor's approval and that their inspection stays booked.
+
+A model can also list times and pick one in the same response. The code books that time only when one of these is true:
+
+- The policyholder was offered it before, and its number hasn't come to mean another time.
+- Their message names it. Code can't tell what a sentence means, so `requested-time.ts` checks something narrower: the message has one clock time and a day, both match the slot, and every other word is on a short list. "Can you move it to Tuesday at 9am?" passes. "Tuesday at 9am doesn't work for me" doesn't.
+
+Otherwise the policyholder gets the list and picks.
+
+This is what stays possible:
+
+- When the code can't read a choice, the model picks among the times on offer, and it can pick the wrong one. The reply names the time that was booked.
+- A message can name a time in listed words and mean something else.
+- In a turn with no refused pick, a model that calls no tool writes the reply. The reply screen catches "You're all set for Tuesday", but not every wording of a false claim.
+
 ## Turns the code resolves with no model call
 
 Every kind of turn below ends without a model call for the main reply. Each runs only after the inbound checks: a person-only topic the keywords find hands off first. A row marked "classifier" also waits for the topic classifier when the message has a word outside the fixed scheduling words, and hands off if it says yes. A turn whose message carries an injection signal writes nothing, whatever the row ("A flagged turn writes nothing").
@@ -212,6 +232,8 @@ Before the core runs, channel code also answers some messages with no model: on 
 | The assistant acts only on the policyholder's own appointment in its own firm | No tool takes an id. The executor reads the appointment id from the context. The Supabase port signs in as the firm's agent account, so row-level security and the audited functions refuse any other firm's rows with `P0002`. |
 | The assistant can confirm, reschedule within policy, file proposals, and hand off, and nothing else | The manifest lists five tools, and the executor refuses any other name. The agent role holds nine permissions: three for the tools that change appointments and proposals, `handoffs.create` for handoffs (about a policyholder, or about a number that isn't on file), and five for the host's records: `receipts.create`, `conversations.record`, `channel_conversations.record` for the Twilio conversation a message or call belongs to, `intelligence_events.record` for Twilio Conversation Intelligence results routed to the firm, and `supervision_flags.record` for a flag a fixed rule raises from those results ([docs/supervision.md](supervision.md)). The `role_permissions_agent_limited` CHECK keeps it from ever holding `proposals.decide`, `policies.update`, or `handoffs.manage`. |
 | A move outside policy becomes a proposal | `appointment_reschedule` refuses it with `VL001`. The executor never retries a refused reschedule in the same turn, so `file_proposal` is the only way forward. |
+| A refused pick books nothing else in the turn, and code writes the reply | The executor in `tools.ts` and the turn in `turn.ts` ([A time that can't be booked](#a-time-that-cant-be-booked)). Tests in `test/agent/refused-picks.test.ts`. |
+| A time listed in a turn is booked in that turn only when the policyholder was offered it before or named it | The executor in `tools.ts`, with `requested-time.ts` |
 | One action per turn, and bounded work | The executor allows one action that writes and 4 tool calls per turn. The turn allows 4 model calls, 12,000 tokens per turn, 60,000 tokens per conversation, 8 seconds per model call, and 1,024 output tokens per call over SMS or 600 on a call. The classifier adds at most 1 call, 5 output tokens, and 1,500 tokens, and its tokens count toward the turn and the conversation. |
 | Conversations end | Two unclear turns in a row, or 6 turns in a row without an action, hand off to a person. A message that only says no more is never unclear, and at the sixth turn it gets the closing reply in place of a handoff. |
 | Replies stay plain and short | Model text over 320 characters, or text that claims an action, repeats the instructions, names a tool, or carries an id or another claim number, is replaced. |
@@ -274,7 +296,7 @@ The fifth conversation on the real calls of December 10, 2026, on Claude Haiku 5
 | A clarifying question the model writes | 2 | 2, or 1 in plain scheduling words |
 | A person-only topic the keywords find, or a question about other customers | 0 or 1 | 0 or 1, unchanged |
 
-The call after a list of open times is gone because its words were never sent: the reply is the template that lists the times. A confirmation, a move, and a filed proposal already ended the loop with their templates. The tradeoff is that a model can no longer list and then rebook in two calls of the same turn. The policyholder hears the times and picks one, which the code resolves with no model call. A model that lists and rebooks in one response still can.
+The call after a list of open times is gone because its words were never sent: the reply is the template that lists the times. A confirmation, a move, and a filed proposal already ended the loop with their templates. The tradeoff is that a model can no longer list and then rebook in two calls of the same turn. The policyholder hears the times and picks one, which the code resolves with no model call. A model that lists and picks in one response books only a time the policyholder was offered before or named (see [A time that can't be booked](#a-time-that-cant-be-booked)).
 
 ### Why the topic check stays outside the main call
 

@@ -752,3 +752,29 @@ describe("a call on the public demo line", () => {
     expect(session.snapshot().ending).toBe("time_limit");
   });
 });
+
+describe("a time that was taken since it was offered", () => {
+  it("tells the caller, offers new times on the same call, and books the one they pick next", async () => {
+    // Given the chance, this model would say the visit moved.
+    const scripted = createScriptedModel([{ text: "You're good to go for Thursday at 8:00am." }]);
+    const setup = createWorld({ model: scripted.model });
+    const session = await startCall(setup);
+    const runtime = setup.runtimes[0]!;
+    const { reschedule } = setup.world.port;
+    const spoken = () => runtime.sent.map((sent) => sent.token).join("");
+    await say(runtime, "Can I move it to Thursday?");
+    setup.world.port.reschedule = async () => ({ kind: "slot_taken" });
+    runtime.sent.length = 0;
+    await say(runtime, "The first one, please.");
+    expect(setup.world.writes).toEqual([]);
+    expect(spoken()).toMatch(/^That time is no longer open\. Corin is free .+\. Which would you like\?$/);
+    expect(session.snapshot().ending).toBeNull();
+
+    setup.world.port.reschedule = reschedule;
+    runtime.sent.length = 0;
+    await say(runtime, "The first one, please.");
+    expect(setup.world.writes).toMatchObject([{ operation: "reschedule" }]);
+    expect(spoken()).toContain("Your inspection is now on ");
+    expect(scripted.requests).toHaveLength(0);
+  });
+});

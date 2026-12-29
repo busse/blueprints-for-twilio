@@ -43,6 +43,11 @@ export const MESSAGES = {
     `Your inspection is now ${when} with ${adjuster}. Reply here if you need to change it.`,
   slotsOffered: (adjuster: string, options: readonly string[]) =>
     `${adjuster} has these open times: ${options.map((option, index) => `${index + 1}) ${option}`).join(", ")}. Reply with the number that works for you.`,
+  /** Said ahead of the open times when the time the policyholder picked can't be booked. */
+  timeNotOpen: "That time is no longer open.",
+  /** The reply when the picked time is outside policy and the model filed no proposal. */
+  timeNeedsApproval: (when: string) =>
+    `That time needs a supervisor's approval, so your inspection on ${when} stays booked. Would you like me to ask a supervisor?`,
   noSlots: (adjuster: string) =>
     `I didn't find an open time with ${adjuster} before your inspection deadline. Tell me a day and time that works, and I'll ask a supervisor.`,
   proposalMove: (firmName: string, requested: string, decideBy: string, current: string) =>

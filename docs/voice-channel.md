@@ -189,6 +189,7 @@ The core's templates in `src/agent/messages.ts` are written for SMS. `src/channe
 
 - The greeting, sent as Conversation Relay's `welcomeGreeting`, says "This is the automated scheduling assistant for" and the firm's name. Nothing the caller's line picks up can stop it (see "Line noise and the greeting"). The core's own SMS introduction is dropped from the first reply, since the caller already heard it. The first reply opens with it again only when the caller may have missed the greeting.
 - Every date and time is rewritten for speech right before it's sent, in the templates and in model text alike: "8:00am" and "8 00am" become "8 AM", "2:30pm" becomes "2 30 PM", "12:00pm" becomes "noon", and "December 19" becomes "December 19th". A text-to-speech voice read "8 00am" as "eight zero AM" on a real call.
+- When the time the caller picked can't be booked, they hear "That time is no longer open." and then the open times. The code writes both, so no words from the model are spoken in that turn.
 - Open times are offered in one sentence, grouped by day: "Corin is free tomorrow at 8 AM or 9 AM, or Monday at 8 AM. Which would you like?" A day in the coming week is named by its weekday, and a later one by its date.
 - The caller can pick by position, day, or time ("the second one", "the Monday one", "noon"). The core resolves the choice in code and asks again only when it fits more than one time.
 - Model text, which only appears in a clarifying question and passes the core's reply screens a sentence at a time, is read without URLs, email addresses, or symbols.

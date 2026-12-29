@@ -182,6 +182,50 @@ describe("a conversation as Harbor Ridge's agent", () => {
     state = picked.result.nextState;
   }, 60_000);
 
+  it.each(["sms", "voice"] as const)("books nothing on %s when the time was taken or has passed, and offers times that are open", async (channel) => {
+    const before = await appointmentRow(appointmentId);
+    const taken = await service
+      .from("appointments")
+      .select("starts_at, ends_at")
+      .eq("adjuster_id", before.adjuster_id)
+      .in("status", ["scheduled", "confirmed"])
+      .neq("id", appointmentId)
+      .gt("starts_at", new Date().toISOString())
+      .order("starts_at")
+      .limit(1)
+      .single();
+    expect(taken.error).toBeNull();
+    const busy = taken.data as { starts_at: string; ends_at: string };
+    const passed = { starts_at: new Date(Date.now() - 7_200_000).toISOString(), ends_at: new Date(Date.now() - 3_600_000).toISOString() };
+    const list = { name: "list_open_slots", arguments: {} };
+    const pick = { name: "reschedule_appointment", arguments: { slot_id: "slot-1" } };
+    for (const slot of [busy, passed]) {
+      for (const steps of [[{ toolCalls: [list, pick] }], [{ text: "You're good to go." }]] satisfies ScriptStep[][]) {
+        const spoken: string[] = [];
+        const result = await handleTurn(
+          {
+            firmId: harborRidgeId,
+            senderPhone: phone,
+            message: "The first one",
+            channel,
+            receivedAt: new Date(),
+            state: { ...state, offeredSlots: [{ slotId: "slot-1", startsAt: slot.starts_at, endsAt: slot.ends_at }] },
+          },
+          { port: port(), model: createScriptedModel(steps).model, ...(channel === "voice" ? { onReplySentence: (sentence: string) => spoken.push(sentence) } : {}) },
+        );
+        expect(result.flags).toContain("pick_refused");
+        expect(result.reply).toMatch(/^That time is no longer open\. .+ has these open times: 1\) /);
+        expect(spoken).toEqual([]);
+        expect(result.nextState.offeredSlots.length).toBeGreaterThan(0);
+        expect(await appointmentRow(appointmentId)).toEqual(before);
+      }
+    }
+    // A list and a pick in one turn, for a message that names no time.
+    const unasked = await turn("Would another day be open?", [{ toolCalls: [list, pick] }], { ...state, offeredSlots: [] });
+    expect(unasked.result.flags).toContain("slot_not_shown");
+    expect(await appointmentRow(appointmentId)).toEqual(before);
+  }, 60_000);
+
   it("files a proposal for a weekend request, with the expiry from the firm's policy", async () => {
     const saturday = resolveSlot({ day: "saturday", at: "09:00", minutes: 60 }, new Date(), harborRidge.timeZone);
     const local = formatLocalIso(saturday.startsAt, harborRidge.timeZone);
