@@ -46,6 +46,7 @@ If you copied the code, these also changed:
 - `TurnResult` can end with a new reason, `no_answer`.
 - `axios`, which the Agent Connect SDK already installs, is a development dependency for the new tests.
 - `ConversationState` has three new optional fields: `heardTimes`, `earlier`, and `cutShort`.
+- `make conversation SCENARIO=someone-else` now says "No, she's not here". To its old line, "This is her husband", the call asks once more who it's speaking with. The scenarios' lines are now in `scripts/scenarios.ts`.
 
 ## 0.3.0, December 29, 2026
 

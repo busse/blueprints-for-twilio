@@ -20,14 +20,7 @@ import { parseArgs } from "node:util";
 import type { PlacedCall } from "../fakes/twilio";
 import { BUSINESS_NUMBER, CUSTOMERS, FAKE_ACCOUNT_SID } from "../fakes/values";
 import { localStack, outboundCallFields, resetToDaytime, signedForm, table } from "../test/helpers";
-
-const SCENARIOS: Record<string, readonly string[]> = {
-  reschedule: ["Yes, this is Becky.", "No, could we move it to another day?", "The second one."],
-  confirm: ["Speaking.", "Yes, that works."],
-  "someone-else": ["This is her husband. What's it about?"],
-  stop: ["Please stop calling me."],
-  voicemail: [],
-};
+import { SCENARIOS } from "./scenarios";
 
 const { values } = parseArgs({ options: { scenario: { type: "string", default: "reschedule" }, port: { type: "string", default: "8792" } } });
 const lines = SCENARIOS[values.scenario];

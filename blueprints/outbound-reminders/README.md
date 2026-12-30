@@ -218,6 +218,7 @@ fakes/                    The fake-backed Worker for make dev and the tests: a f
 supabase/                 Local stack config, the migration with every rule, and the seed
 test/                     The claim test, the call test, the call on a fake clock, and the unit tests
 scripts/conversation.ts   Fires the cron and plays one reminder call against make dev
+scripts/scenarios.ts      What the customer says in each make conversation scenario
 scripts/direct-database.ts  Runs the database without Docker (make db-start-direct)
 scripts/local.ts          The local stack's address and keys, which scripts/stack-env.ts prints for make dev
 docs/architecture.md      Components, the call's sequence, and where each rule is enforced

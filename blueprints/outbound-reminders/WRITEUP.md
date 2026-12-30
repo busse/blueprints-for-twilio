@@ -191,7 +191,7 @@ None of these steps has run for this blueprint.
 
 ## What to try
 
-- Run `make conversation SCENARIO=someone-else`, then change the line in `scripts/conversation.ts` to your own answer and see whether the check lets it through.
+- Run `make conversation SCENARIO=someone-else`, then change the line in `scripts/scenarios.ts` to your own answer and see whether the check lets it through.
 - Add your own quiet-hours setting to the list in `test/claim.test.ts`, run `make check`, and see the reminders wait.
 - Add a phrase to the spoken opt-out list in `src/opt-out.ts` and a test for it.
 
