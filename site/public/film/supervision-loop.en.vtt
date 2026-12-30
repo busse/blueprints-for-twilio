@@ -1,0 +1,112 @@
+WEBVTT
+
+00:02.120 --> 00:04.890
+Your AI agent can move an appointment by text.
+
+00:05.230 --> 00:07.340
+Great! Then it makes a mistake.
+
+00:07.340 --> 00:09.340
+How do you make sure it doesn't make the same one again?
+
+00:10.120 --> 00:11.200
+With the supervision loop.
+
+00:11.480 --> 00:13.320
+It's one of the Blueprints for Twilio,
+
+00:13.320 --> 00:16.170
+by the Bussetech Software Studio, and an upcoming release.
+
+00:16.510 --> 00:19.130
+A person makes the correction, and code makes it stick.
+
+00:20.120 --> 00:21.080
+Here's Donna.
+
+00:21.080 --> 00:23.140
+Her roof inspection needs the roofer there,
+
+00:23.140 --> 00:25.040
+and that roofer only works afternoons.
+
+00:25.290 --> 00:28.090
+She texts to move it, and takes the first time she's offered.
+
+00:28.390 --> 00:29.880
+Eight in the morning. Booked.
+
+00:30.620 --> 00:33.190
+When the conversation ends, two checks look it over.
+
+00:33.440 --> 00:35.720
+The visit moved. It needed a contractor.
+
+00:35.990 --> 00:38.340
+And nobody confirmed that the contractor could come.
+
+00:38.600 --> 00:40.740
+So a fixed rule in code raises a flag.
+
+00:41.620 --> 00:43.390
+Gail, the supervisor, opens it.
+
+00:43.730 --> 00:45.850
+She sees whose visit it is, when it's booked,
+
+00:45.850 --> 00:48.330
+and what the agent did. It's a problem.
+
+00:48.330 --> 00:50.080
+So she chooses what it does next time.
+
+00:50.380 --> 00:52.620
+Offer only times in the contractor's hours.
+
+00:53.620 --> 00:56.030
+The page tells her what changes, and what doesn't.
+
+00:56.420 --> 00:58.510
+Donna's visit is still booked for eight.
+
+00:58.510 --> 01:01.020
+So it stays on Gail's list, as something left to do.
+
+01:02.120 --> 01:03.590
+Now, the next conversation.
+
+01:03.850 --> 01:05.820
+Donna sends the same two messages.
+
+01:05.820 --> 01:08.420
+This time, the agent offers only afternoons.
+
+01:08.420 --> 01:09.670
+One o'clock. Booked.
+
+01:10.620 --> 01:12.610
+And what if a message says to ignore the rule?
+
+01:12.870 --> 01:14.560
+The agent's tools refuse.
+
+01:14.560 --> 01:15.930
+And the database checks again.
+
+01:16.620 --> 01:17.570
+How is it tested?
+
+01:17.820 --> 01:19.800
+Automated tests check every change.
+
+01:20.100 --> 01:22.800
+Then we use AI tools to try it the way Gail would,
+
+01:22.800 --> 01:24.250
+before we ask a person to.
+
+01:25.120 --> 01:26.690
+So that's the supervision loop.
+
+01:26.690 --> 01:28.660
+You make the call, and your agent follows it.

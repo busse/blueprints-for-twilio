@@ -13,6 +13,12 @@ This project is independent and is not affiliated with or endorsed by Twilio.
 
 An operator is a prompt Conversation Intelligence runs over a finished conversation, returning a result in a schema you set. This blueprint creates its operators with the Conversation Intelligence v3 API, which belongs to the current [Conversation Intelligence](https://www.twilio.com/docs/conversations/intelligence) documentation. Twilio documents an older generation as [Conversation Intelligence (classic)](https://www.twilio.com/docs/conversation-intelligence-classic), which the blueprint doesn't use. Both pages were read December 11, 2026.
 
+## Watch it in 94 seconds
+
+<video class="page-film" controls playsinline preload="none" width="1080" height="1920" poster="/film/supervision-loop-poster.jpg" aria-label="A supervisor corrects the assistant once, and it offers only times that fit in the next conversation. 1 minute 34 seconds, with sound and captions in the picture."><source src="/film/supervision-loop.mp4" type="video/mp4"><track kind="captions" src="/film/supervision-loop.en.vtt" srclang="en" label="English"></video>
+
+The assistant books a time when the roofer can't be there. The supervisor corrects it once, and the next conversation offers only times that fit. The people and firms are made up, stand-ins play the language model and Twilio's results, and the voice is made by a computer.
+
 ## Know before you use it
 
 - It doesn't include the Agent Connect SDK, or a phone or text channel. You connect `handleTurn` to your own agent.

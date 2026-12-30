@@ -189,6 +189,16 @@
   background: #0f1c1b;
 }
 
+/* An upright film. Narrow enough that all of it fits on a large screen. */
+.page-film {
+  display: block;
+  width: min(100%, 22rem);
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 0.75rem;
+  background: #0f1c1b;
+}
+
 .blueprint-card .blueprint-name {
   margin-top: auto !important;
   padding-top: 0.25rem;
