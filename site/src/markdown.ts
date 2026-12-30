@@ -19,6 +19,7 @@ const absolute = (target: string): string => {
 const convertProse = (text: string): string =>
   text
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "Picture: $1")
+    .replace(/<video\b[^>]*aria-label="([^"]*)"[^>]*>[\s\S]*?<source src="([^"]*)"[\s\S]*?<\/video>/g, "Film: [$1]($2)")
     .replace(/<h([234])\b[^>]*>([\s\S]*?)<\/h\1>/g, (_match, level: string, words: string) => `\n${"#".repeat(Number(level))} ${words}\n`)
     .replace(/<summary>([\s\S]*?)<\/summary>/g, "\n## $1\n")
     .replace(/<a\b[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, "[$2]($1)")

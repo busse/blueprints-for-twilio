@@ -7,6 +7,18 @@ import { blueprintOf, folderUrl, leadName, leadUrl, markdownPath, siteName, site
 
 const studio = { "@type": "Organization", name: studioName, founder: { "@type": "Person", name: leadName, sameAs: leadUrl } };
 const picture = `${siteUrl}/link-preview.png`;
+/** The films on blueprint pages, by the page's id. */
+const blueprintFilms: Record<string, object> = {
+  "blueprints/supervision-loop": {
+    "@type": "VideoObject",
+    name: "The supervision loop: correct your AI agent once",
+    description: "A supervisor corrects an assistant that booked a time the roofer couldn't come, and the next conversation offers only times that fit.",
+    thumbnailUrl: `${siteUrl}/film/supervision-loop-poster.jpg`,
+    contentUrl: `${siteUrl}/film/supervision-loop.mp4`,
+    uploadDate: "2026-12-30",
+    duration: "PT1M34S",
+  },
+};
 const film = {
   "@type": "VideoObject",
   name: "Blueprints for Twilio: what each one does, how they fit together, and how to use them",
@@ -25,6 +37,7 @@ export const onRequest = defineRouteMiddleware((context) => {
   const address = `${siteUrl}/${isHome ? "" : `${pageId}/`}`;
   const { title, description = "" } = entry.data;
   const blueprint = blueprintOf(pageId);
+  const pageFilm = blueprintFilms[pageId];
   const about = { name: title, headline: title, description, url: address, inLanguage: "en", license: "https://opensource.org/license/mit", author: studio, publisher: studio, image: picture };
   const facts = isHome
     ? [
@@ -36,6 +49,7 @@ export const onRequest = defineRouteMiddleware((context) => {
       ? [
           { "@type": "TechArticle", ...about },
           { "@type": "SoftwareSourceCode", ...about, codeRepository: folderUrl(blueprint), programmingLanguage: "TypeScript", runtimePlatform: "Cloudflare Workers" },
+          ...(pageFilm ? [pageFilm] : []),
         ]
       : [{ "@type": "TechArticle", ...about }];
   const type = head.find(({ attrs }) => attrs?.["property"] === "og:type");
