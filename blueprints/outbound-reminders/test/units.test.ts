@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BUSINESS_NUMBER, localBindings } from "../fakes/values";
+import { SCENARIOS } from "../scripts/scenarios";
 import { spokenNumber } from "../src/call-back";
 import { createCallSession, REFUSAL } from "../src/call-session";
 import {
@@ -68,6 +69,10 @@ describe("the identity check", () => {
     expect(["wrong_person", "unconfirmed"]).toContain(result.outcome);
     // The gate holds no visit, so nothing it says can name one.
     for (const line of result.said) expect(line).not.toMatch(/Rick|boiler service on|\d:\d\d|Monday|Tuesday|Wednesday|Thursday|Friday/);
+  });
+
+  it.each([["reschedule", "yes"], ["confirm", "yes"], ["someone-else", "someone_else"]])("reads the first line of make conversation's %s scenario as %s", (scenario, expected) => {
+    expect(classifyIdentityAnswer(SCENARIOS[scenario]?.[0] ?? "", CONTEXT.customerName)).toBe(expected);
   });
 
   it.each(["Yes.", "Speaking.", "This is Becky.", "Yes, it's me.", "Yeah, Becky Turner speaking", "Hi, yes, this is she"])("confirms a plain yes: %s", (answer) => {
