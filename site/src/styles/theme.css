@@ -92,6 +92,14 @@
   }
 }
 
+/* A page with the side menu has less room in its header, and that menu has the same links */
+
+@media (max-width: 77.99rem) {
+  [data-has-sidebar] .header-links {
+    display: none;
+  }
+}
+
 /* The same links on the home page, where a narrow header has no room for them */
 
 .phone-links p {
@@ -197,6 +205,11 @@
   aspect-ratio: 9 / 16;
   border-radius: 0.75rem;
   background: #0f1c1b;
+}
+
+.page-film-square {
+  width: min(100%, 32rem);
+  aspect-ratio: 1;
 }
 
 .blueprint-card .blueprint-name {

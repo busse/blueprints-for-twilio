@@ -19,7 +19,7 @@ const blueprintFilms: Record<string, object> = {
     duration: "PT1M34S",
   },
 };
-const film = {
+const overviewFilm = {
   "@type": "VideoObject",
   name: "Blueprints for Twilio: what each one does, how they fit together, and how to use them",
   description: "What the six blueprints do, how Visitline uses all six, and how to run one.",
@@ -43,7 +43,7 @@ export const onRequest = defineRouteMiddleware((context) => {
     ? [
         { "@type": "WebSite", name: siteName, url: address, description, publisher: studio },
         { "@type": "SoftwareSourceCode", ...about, codeRepository: sourceRepositoryUrl, programmingLanguage: "TypeScript" },
-        film,
+        overviewFilm,
       ]
     : blueprint
       ? [
@@ -51,7 +51,9 @@ export const onRequest = defineRouteMiddleware((context) => {
           { "@type": "SoftwareSourceCode", ...about, codeRepository: folderUrl(blueprint), programmingLanguage: "TypeScript", runtimePlatform: "Cloudflare Workers" },
           ...(pageFilm ? [pageFilm] : []),
         ]
-      : [{ "@type": "TechArticle", ...about }];
+      : pageId === "demo-videos"
+        ? [{ "@type": "CollectionPage", ...about }, overviewFilm, ...Object.values(blueprintFilms)]
+        : [{ "@type": "TechArticle", ...about }];
   const type = head.find(({ attrs }) => attrs?.["property"] === "og:type");
   if (isHome && type?.attrs) type.attrs["content"] = "website";
   // A shared link shows this title without the site around it.

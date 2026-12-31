@@ -60,6 +60,7 @@ export default defineConfig({
           label: "Start here",
           items: [
             { label: "Overview", link: "/" },
+            "demo-videos",
             "build-with-ai",
             "getting-started",
             "how-they-fit-together",

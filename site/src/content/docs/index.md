@@ -24,7 +24,7 @@ hero:
 
 <div class="phone-links">
 
-[Blueprints](/blueprints/) [Build with AI](/build-with-ai/) [What we learned](/what-we-learned/) [To production](/production/) [Versions](/versions/)
+[Blueprints](/blueprints/) [Demo videos](/demo-videos/) [Build with AI](/build-with-ai/) [What we learned](/what-we-learned/) [To production](/production/) [Versions](/versions/)
 
 </div>
 

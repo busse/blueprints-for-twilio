@@ -25,6 +25,7 @@ describe("every built page", () => {
       "index.html",
       "404.html",
       "build-with-ai/index.html",
+      "demo-videos/index.html",
       "blueprints/index.html",
       "blueprints/multi-tenant-agent-connect/index.html",
       "blueprints/outbound-reminders-and-rescheduling/index.html",
