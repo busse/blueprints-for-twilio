@@ -1,0 +1,118 @@
+WEBVTT
+
+00:02.120 --> 00:04.670
+Your AI agent can move an appointment by text.
+
+00:04.980 --> 00:05.720
+Great!
+
+00:05.720 --> 00:08.430
+Then a customer asks for something outside your rules.
+
+00:08.430 --> 00:09.070
+Who decides?
+
+00:09.620 --> 00:11.770
+A person does. That's human approval.
+
+00:12.080 --> 00:13.750
+It's one of the Blueprints for Twilio,
+
+00:13.750 --> 00:15.280
+by the Bussetech Software Studio.
+
+00:15.560 --> 00:17.450
+The agent asks, a person decides,
+
+00:17.450 --> 00:19.400
+and nothing changes until they do.
+
+00:20.120 --> 00:20.950
+Here's Mark.
+
+00:20.950 --> 00:22.800
+His chimney inspection is on a Wednesday,
+
+00:22.800 --> 00:23.890
+but he works weekdays.
+
+00:24.150 --> 00:26.370
+So he texts, and asks for Saturday at ten.
+
+00:27.120 --> 00:29.890
+This firm doesn't book weekends without a supervisor.
+
+00:29.890 --> 00:31.510
+So the agent doesn't move the visit.
+
+00:31.820 --> 00:33.800
+It asks for a decision, and tells Mark.
+
+00:34.190 --> 00:36.030
+The supervisor has four hours.
+
+00:36.030 --> 00:38.730
+And if nobody decides, his visit stays as booked.
+
+00:39.620 --> 00:41.880
+Greg, the supervisor, opens the request.
+
+00:42.140 --> 00:44.380
+He sees what's booked, and what Mark wants.
+
+00:44.380 --> 00:46.060
+He sees why it needs a person.
+
+00:46.060 --> 00:47.740
+And he can read Mark's own words.
+
+00:48.620 --> 00:51.420
+Greg selects approve, and the page asks for his passkey.
+
+00:51.700 --> 00:53.740
+It signs this one decision, and no other.
+
+00:54.030 --> 00:56.120
+He confirms with a fingerprint, a face,
+
+00:56.120 --> 00:58.120
+or the code that unlocks his device.
+
+00:58.440 --> 00:59.040
+Approved.
+
+01:00.120 --> 01:01.520
+Then Mark asks what happened.
+
+01:01.520 --> 01:03.520
+It's approved. See you Saturday, at ten.
+
+01:04.620 --> 01:06.350
+And what if a program skips the page,
+
+01:06.350 --> 01:08.200
+and marks it approved in the database?
+
+01:08.490 --> 01:10.270
+No passkey, no approval.
+
+01:10.270 --> 01:11.520
+The database refuses.
+
+01:12.620 --> 01:13.790
+How is it tested?
+
+01:13.790 --> 01:15.710
+Automated tests check every change,
+
+01:15.710 --> 01:17.540
+with a passkey made in software.
+
+01:17.880 --> 01:20.320
+And a person has approved a request with a real one.
+
+01:21.120 --> 01:23.460
+So that's human approval. Your agent asks.
+
+01:23.460 --> 01:24.470
+A person decides.

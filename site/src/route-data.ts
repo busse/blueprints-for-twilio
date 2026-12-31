@@ -9,6 +9,15 @@ const studio = { "@type": "Organization", name: studioName, founder: { "@type": 
 const picture = `${siteUrl}/link-preview.png`;
 /** The films on blueprint pages, by the page's id. */
 const blueprintFilms: Record<string, object> = {
+  "blueprints/human-approval": {
+    "@type": "VideoObject",
+    name: "Human approval: your agent asks, a person decides",
+    description: "A customer asks for a visit outside the rules. The assistant asks a supervisor, who approves it with a passkey.",
+    thumbnailUrl: `${siteUrl}/film/human-approval-poster.jpg`,
+    contentUrl: `${siteUrl}/film/human-approval.mp4`,
+    uploadDate: "2026-12-31",
+    duration: "PT1M30S",
+  },
   "blueprints/supervision-loop": {
     "@type": "VideoObject",
     name: "The supervision loop: correct your AI agent once",
