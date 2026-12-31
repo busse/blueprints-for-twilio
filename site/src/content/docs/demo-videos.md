@@ -1,11 +1,11 @@
 ---
 title: Demo videos
-description: Short films that show what the Twilio Agent Connect blueprints do, each with one made-up story and what hasn't been tested yet.
+description: Short films that show what the Twilio Agent Connect blueprints do, with made-up people and firms, and what hasn't been tested yet.
 ---
 
-Each film tells one story from beginning to end, in about a minute and a half. All of them have sound and captions, so you can follow them either way.
+Start with the overview, or go to the blueprint you need. A blueprint's film tells one story from beginning to end, in about a minute and a half. Every film has sound and captions, so you can follow it either way.
 
-The people and firms are made up, and a computer makes the voice. Each film's page says what hasn't been tested yet. This project is independent and is not affiliated with or endorsed by Twilio.
+The people and firms are made up, and a computer makes the voice. No blueprint has run on a real Twilio account as its own project yet, and each blueprint's page says what has been tested. This project is independent and is not affiliated with or endorsed by Twilio.
 
 ## All six blueprints
 
@@ -17,7 +17,7 @@ The people and firms are made up, and a computer makes the voice. Each film's pa
 
 <video class="page-film" controls playsinline preload="none" width="1080" height="1920" poster="/film/human-approval-poster.jpg" aria-label="A customer asks for a Saturday visit, and a supervisor approves it with a passkey. 1 minute 30 seconds, with sound and captions in the picture."><source src="/film/human-approval.mp4" type="video/mp4"><track kind="captions" src="/film/human-approval.en.vtt" srclang="en" label="English"></video>
 
-**1 minute 30 seconds.** A customer asks for a Saturday, which the rules don't allow without a supervisor. The assistant asks one, who approves with a passkey. Then a program tries to skip the page, and the database refuses. Next, [read about human approval](/blueprints/human-approval/).
+**1 minute 30 seconds.** A customer asks for a Saturday, which the rules don't allow without a supervisor. The assistant asks one, who approves with a passkey. Then a program tries to skip the page, and the database refuses. It calls no Twilio service, and it hasn't run on a real Cloudflare account. Next, [read about human approval](/blueprints/human-approval/).
 
 ## Supervision loop
 
