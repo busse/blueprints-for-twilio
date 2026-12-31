@@ -86,9 +86,17 @@
   text-decoration: underline;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 72rem) {
   .header-links {
     display: flex;
+  }
+}
+
+/* A page with the side menu has less room in its header, and that menu has the same links */
+
+@media (max-width: 77.99rem) {
+  [data-has-sidebar] .header-links {
+    display: none;
   }
 }
 
@@ -100,7 +108,7 @@
   gap: 0.5rem 1.25rem;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 72rem) {
   .phone-links {
     display: none;
   }
@@ -197,6 +205,11 @@
   aspect-ratio: 9 / 16;
   border-radius: 0.75rem;
   background: #0f1c1b;
+}
+
+.page-film-square {
+  width: min(100%, 32rem);
+  aspect-ratio: 1;
 }
 
 .blueprint-card .blueprint-name {

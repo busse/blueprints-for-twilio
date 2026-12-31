@@ -9,6 +9,12 @@ This pattern blueprint shows how an automated assistant asks a person to approve
 
 This project is independent and is not affiliated with or endorsed by Twilio.
 
+## Watch it in 90 seconds
+
+<video class="page-film" controls playsinline preload="none" width="1080" height="1920" poster="/film/human-approval-poster.jpg" aria-label="A customer asks for a Saturday visit, and a supervisor approves it with a passkey. 1 minute 30 seconds, with sound and captions in the picture."><source src="/film/human-approval.mp4" type="video/mp4"><track kind="captions" src="/film/human-approval.en.vtt" srclang="en" label="English"></video>
+
+A customer asks for a Saturday, which the rules don't allow without a supervisor. The assistant asks one, who approves with a passkey, and the visit moves. The people and the firm are made up, software plays the passkey, and the voice is made by a computer.
+
 ## Know before you use it
 
 - It doesn't include the Agent Connect SDK, and it calls no Twilio service. You call it from your own agent.

@@ -9,6 +9,15 @@ const studio = { "@type": "Organization", name: studioName, founder: { "@type": 
 const picture = `${siteUrl}/link-preview.png`;
 /** The films on blueprint pages, by the page's id. */
 const blueprintFilms: Record<string, object> = {
+  "blueprints/human-approval": {
+    "@type": "VideoObject",
+    name: "Human approval: your agent asks, a person decides",
+    description: "A customer asks for a visit outside the rules. The assistant asks a supervisor, who approves it with a passkey.",
+    thumbnailUrl: `${siteUrl}/film/human-approval-poster.jpg`,
+    contentUrl: `${siteUrl}/film/human-approval.mp4`,
+    uploadDate: "2026-12-31",
+    duration: "PT1M30S",
+  },
   "blueprints/supervision-loop": {
     "@type": "VideoObject",
     name: "The supervision loop: correct your AI agent once",
@@ -19,7 +28,7 @@ const blueprintFilms: Record<string, object> = {
     duration: "PT1M34S",
   },
 };
-const film = {
+const overviewFilm = {
   "@type": "VideoObject",
   name: "Blueprints for Twilio: what each one does, how they fit together, and how to use them",
   description: "What the six blueprints do, how Visitline uses all six, and how to run one.",
@@ -43,7 +52,7 @@ export const onRequest = defineRouteMiddleware((context) => {
     ? [
         { "@type": "WebSite", name: siteName, url: address, description, publisher: studio },
         { "@type": "SoftwareSourceCode", ...about, codeRepository: sourceRepositoryUrl, programmingLanguage: "TypeScript" },
-        film,
+        overviewFilm,
       ]
     : blueprint
       ? [
@@ -51,7 +60,9 @@ export const onRequest = defineRouteMiddleware((context) => {
           { "@type": "SoftwareSourceCode", ...about, codeRepository: folderUrl(blueprint), programmingLanguage: "TypeScript", runtimePlatform: "Cloudflare Workers" },
           ...(pageFilm ? [pageFilm] : []),
         ]
-      : [{ "@type": "TechArticle", ...about }];
+      : pageId === "demo-videos"
+        ? [{ "@type": "CollectionPage", ...about }, overviewFilm, ...Object.values(blueprintFilms)]
+        : [{ "@type": "TechArticle", ...about }];
   const type = head.find(({ attrs }) => attrs?.["property"] === "og:type");
   if (isHome && type?.attrs) type.attrs["content"] = "website";
   // A shared link shows this title without the site around it.

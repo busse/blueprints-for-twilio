@@ -12,6 +12,7 @@ const order = [
   "how-they-fit-together",
   "production",
   "blueprints",
+  "demo-videos",
   ...blueprints.map(({ page }) => `blueprints/${page}`),
   "what-we-learned",
   "costs",
